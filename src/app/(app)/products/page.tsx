@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import { requirePermission } from "@/server/auth/current-user";
+import { listCategories, listProducts, type ProductSort } from "@/server/services/products";
+import { PageHeader } from "@/components/app/page-header";
+import { Pill } from "@/components/app/status-badge";
+import { EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatINR, formatNumber, formatPercent } from "@/lib/format";
+import { oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
+
+export const metadata: Metadata = { title: "Products" };
+
+const SORTS: ProductSort[] = ["revenue", "units", "rating", "price", "name"];
+
+export default async function ProductsPage({ searchParams }: { searchParams: RawSearchParams }) {
+  await requirePermission("products.read");
+  const params = await readParams(searchParams);
+  const categories = await listCategories();
+  const category = oneOf(params.category, categories.map((c) => c.category));
+  const sort = oneOf(params.sort, SORTS) ?? "revenue";
+  const shortOnly = params.stock === "short";
+  const q = params.q?.slice(0, 80) || undefined;
+  const { rows, total, page, pageSize } = await listProducts({ category, q, shortOnly }, { page: pageParam(params.page), sort });
+  const clean = { category, sort: sort === "revenue" ? undefined : sort, stock: shortOnly ? "short" : undefined, q };
+
+  return (
+    <>
+      <PageHeader
+        title="Products"
+        description="Catalog with all-time sales, return rate and live stock position."
+        actions={<SearchBox base="/products" params={clean} placeholder="Search name, SKU, brand…" />}
+      />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <FilterTabs base="/products" params={clean} name="category" options={[{ label: "All" }, ...categories.map((c) => ({ value: c.category, label: c.category, count: c.count }))]} />
+        <FilterTabs base="/products" params={clean} name="stock" options={[{ label: "Any stock" }, { value: "short", label: "Shortage" }]} />
+        <FilterTabs
+          base="/products"
+          params={clean}
+          name="sort"
+          options={SORTS.map((s) => ({ value: s === "revenue" ? undefined : s, label: `By ${s}` }))}
+        />
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState title="No products found" description="Try another category or search term." />
+      ) : (
+        <div className="rounded-xl border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">Product</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead className="text-right">Price</TableHead>
+                <TableHead className="text-right">Rating</TableHead>
+                <TableHead className="text-right">Units sold</TableHead>
+                <TableHead className="text-right">Revenue</TableHead>
+                <TableHead className="text-right">Return rate</TableHead>
+                <TableHead className="pr-4 text-right">Stock</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((p) => (
+                <TableRow key={p.id}>
+                  <TableCell className="pl-4">
+                    <p className="max-w-72 truncate font-medium">{p.name}</p>
+                    <p className="font-mono text-[11px] text-muted-foreground">{p.sku}</p>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{p.category}</TableCell>
+                  <TableCell className="text-right tabular">{formatINR(p.price)}</TableCell>
+                  <TableCell className="text-right tabular">
+                    {p.rating.toFixed(1)} <span className="text-xs text-muted-foreground">({formatNumber(p.reviewCount)})</span>
+                  </TableCell>
+                  <TableCell className="text-right tabular">{formatNumber(p.units)}</TableCell>
+                  <TableCell className="text-right tabular">{formatINR(p.revenue)}</TableCell>
+                  <TableCell className="text-right tabular">{formatPercent(p.returnRate)}</TableCell>
+                  <TableCell className="pr-4 text-right">
+                    {p.shortage > 0 ? (
+                      <Pill tone="danger">
+                        Short {p.shortage} · {p.onHand}/{p.reserved}
+                      </Pill>
+                    ) : (
+                      <span className="tabular text-sm">
+                        {p.onHand} <span className="text-xs text-muted-foreground">({p.reserved} reserved)</span>
+                      </span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <div className="border-t px-3 pb-3">
+            <Pagination base="/products" params={clean} page={page} pageSize={pageSize} total={total} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

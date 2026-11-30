@@ -1,0 +1,175 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { ArrowUpRight, Boxes, Braces, CreditCard, FileText, Package } from "lucide-react";
+import type { DecisionResult, RunView, SubmitResult } from "@/engine/pipeline";
+import type { WorkspaceSpec } from "@/engine/ui-composer";
+import { cn } from "@/lib/utils";
+import { PlanPanel } from "./plan-panel";
+import { RESULT_VIEWS } from "./results";
+
+const DOMAIN_ICON = { payments: CreditCard, products: Package, reports: FileText, inventory: Boxes } as const;
+
+const PHASE: Record<WorkspaceSpec["phase"], [string, string]> = {
+  planned: ["Planned", "bg-accent text-accent-foreground"],
+  awaiting_approval: ["Awaiting approval", "bg-info-soft text-info"],
+  completed: ["Verified", "bg-success-soft text-success"],
+  stopped: ["Stopped", "bg-warning-soft"],
+};
+
+const TONE: Record<string, string> = {
+  danger: "text-destructive",
+  success: "text-success",
+  warning: "text-[color-mix(in_oklch,var(--warning),var(--foreground)_30%)]",
+  info: "text-info",
+};
+
+/** Renders a workspace from a composer spec. Layout, order, metrics and navigation all come from the spec. */
+export function ComposedWorkspace({
+  spec,
+  submitted,
+  run,
+  running,
+  canApprove,
+  onRun,
+  onDecided,
+  reading,
+}: {
+  spec: WorkspaceSpec;
+  submitted: SubmitResult;
+  run: RunView | null;
+  running: boolean;
+  canApprove: boolean;
+  onRun: () => void;
+  onDecided: (r: DecisionResult) => void;
+  reading: React.ReactNode;
+}) {
+  const [inspect, setInspect] = useState(false);
+  const reduce = useReducedMotion();
+  const Icon = DOMAIN_ICON[spec.domain];
+  const t = reduce ? { duration: 0 } : { type: "spring" as const, stiffness: 380, damping: 34, mass: 0.8 };
+
+  return (
+    <LayoutGroup>
+      <motion.section layout transition={t} className="mb-4 rounded-xl border bg-card">
+        <div className="flex flex-wrap items-start gap-3 px-4 pt-4">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+            <Icon className="size-4.5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-semibold tracking-tight">{spec.title}</h1>
+              <AnimatePresence mode="popLayout">
+                <motion.span
+                  key={spec.phase}
+                  initial={reduce ? false : { opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  className={cn("rounded-full px-2 py-0.5 text-xs font-medium", PHASE[spec.phase][1])}
+                >
+                  {PHASE[spec.phase][0]}
+                </motion.span>
+              </AnimatePresence>
+            </div>
+            <p className="text-sm text-muted-foreground">{spec.subtitle}</p>
+          </div>
+          <button type="button" onClick={() => setInspect((v) => !v)} className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+            <Braces className="size-3.5" /> {inspect ? "Hide" : "Inspect"} workspace spec
+          </button>
+        </div>
+
+        <motion.dl layout="position" className="mt-4 grid grid-cols-2 gap-px border-y bg-border sm:grid-cols-3 lg:grid-cols-6">
+          {spec.metrics.map((m) => (
+            <motion.div key={m.label} layout initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 bg-card px-4 py-3">
+              <dt className="truncate text-[11px] text-muted-foreground">{m.label}</dt>
+              <dd className={cn("mt-0.5 truncate text-base font-semibold tabular", m.tone && TONE[m.tone])} title={m.value}>
+                {m.value}
+              </dd>
+            </motion.div>
+          ))}
+        </motion.dl>
+
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+          <span className="text-xs text-muted-foreground">Next</span>
+          {spec.actions.map((a) =>
+            a.external ? (
+              <a key={a.href} href={a.href} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs hover:bg-muted">
+                {a.label} <ArrowUpRight className="size-3" />
+              </a>
+            ) : (
+              <Link key={a.href} href={a.href} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs hover:bg-muted">
+                {a.label} <ArrowUpRight className="size-3" />
+              </Link>
+            ),
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {inspect && (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden border-t">
+              <div className="grid gap-4 p-4 text-xs lg:grid-cols-2">
+                <div>
+                  <p className="mb-1.5 font-medium">Why this layout</p>
+                  <ul className="mb-3 list-disc space-y-1 pl-4 text-muted-foreground">
+                    {spec.rationale.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                  <p className="mb-1.5 font-medium">Components, in rendered order</p>
+                  <ol className="space-y-1">
+                    {spec.components.map((c) => (
+                      <li key={c.id + (c.source ?? "")} className="flex gap-2">
+                        <code className="w-32 shrink-0 font-mono text-[11px] text-primary">{c.id}</code>
+                        <span className="w-8 shrink-0 tabular text-muted-foreground">{c.priority}</span>
+                        <span className="text-muted-foreground">{c.reason}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+                <pre className="max-h-72 overflow-auto rounded-lg bg-muted p-3 font-mono text-[11px] leading-relaxed">
+                  {JSON.stringify({ ...spec, rationale: undefined }, null, 2)}
+                </pre>
+              </div>
+              <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+                Composed deterministically from the intent, the plan and the run state. Components come from a fixed registry; nothing is generated as markup.
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {spec.components.map((c) => {
+              const node =
+                c.id === "plan" ? (
+                  <PlanPanel plan={submitted.plan!} run={run} running={running} onRun={onRun} compact={spec.layout === "results_first"} />
+                ) : run ? (
+                  RESULT_VIEWS[c.id]?.({ run, source: c.source, canApprove, onDecided })
+                ) : null;
+              if (!node) return null;
+              return (
+                <motion.div
+                  key={c.id + (c.source ?? "")}
+                  layout
+                  transition={t}
+                  initial={reduce ? false : { opacity: 0, y: 12, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduce ? undefined : { opacity: 0, scale: 0.98 }}
+                >
+                  {node}
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+        <motion.aside layout transition={t} className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          {reading}
+        </motion.aside>
+      </div>
+    </LayoutGroup>
+  );
+}

@@ -1,0 +1,408 @@
+"use client";
+
+import Link from "next/link";
+import { BadgeCheck, Crown, Download, FileText, Hand, ListChecks, RefreshCw, ShieldAlert, Trophy, TriangleAlert } from "lucide-react";
+import type { DecisionResult, RunView } from "@/engine/pipeline";
+import type { RetryPreview, RetryResult } from "@/engine/runtime/retry";
+import { FAILURE_LABEL, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ApprovalPanel } from "./approval-panel";
+import type { ComponentId } from "@/engine/ui-composer";
+
+type ViewProps = { run: RunView; source?: string; canApprove: boolean; onDecided: (r: DecisionResult) => void };
+
+/**
+ * Component registry for workspace specs. The UI composer can only reference these ids;
+ * each renderer receives the real output of the capability named by `source`.
+ */
+export const RESULT_VIEWS: Partial<Record<ComponentId, (p: ViewProps) => React.ReactNode>> = {
+  banner_stale: () => (
+    <Banner tone="warning" title="Approval expired: data changed after the preview">
+      A previewed payment was modified before approval, so AXIOM refused to act on stale data and charged nothing. Submit the objective again to get a fresh preview.
+    </Banner>
+  ),
+  banner_rejected: ({ run }) => (
+    <Banner tone="warning" title="Approval rejected">
+      {run.steps.find((s) => s.capability === "approvals.request_retry")?.error ?? "The retry was rejected."} Nothing was charged.
+    </Banner>
+  ),
+  banner_blocked: ({ run }) => {
+    const bad = run.steps.find((s) => s.status === "failed" || s.status === "blocked");
+    return (
+      <Banner tone="warning" title={bad?.status === "blocked" ? "Blocked by policy" : "A step did not complete"}>
+        {bad ? `${bad.title}: ${bad.error ?? "failed"}` : "The run stopped."} Later steps were not run.
+      </Banner>
+    );
+  },
+  approval_panel: ({ run, source, canApprove, onDecided }) => {
+    const gate = outputOf<ApprovalData>(run, source);
+    return gate ? (
+      <ApprovalPanel approvalId={gate.approvalId} kind="retry_gate" preview={gate.preview} canDecide={canApprove} cannotReason={canApprove ? null : "Your role can't approve retries."} onDecided={onDecided} />
+    ) : null;
+  },
+  retry_outcome: ({ run, source }) => <RetryOutcome data={outputOf<RetryData>(run, source)!} />,
+  reconcile_report: ({ run, source }) => <Reconcile data={outputOf<ReconcileData>(run, source)!} />,
+  failure_breakdown: ({ run, source }) => <Diagnosis data={outputOf<DiagnosisData>(run, source)!} />,
+  handoff_card: ({ run, source }) => <Handoff data={outputOf<HandoffData>(run, source)!} />,
+  task_list: ({ run, source }) => <TasksCreated data={outputOf<TasksData>(run, source)!} />,
+  eligibility_split: ({ run, source }) => <Eligibility data={outputOf<EligibilityData>(run, source)!} />,
+  payment_table: ({ run, source }) => <FailedList data={outputOf<FindData>(run, source)!} />,
+  comparison_grid: ({ run, source }) => <Comparison data={outputOf<ComparisonData>(run, source)!} />,
+  report_preview: ({ run, source }) => <ReportPreview data={outputOf<ReportData>(run, source)!} exported={outputOf<ExportData>(run, "reports.export")} />,
+  shortage_table: ({ run, source }) => <Shortages data={outputOf<ShortageData>(run, source)!} />,
+};
+
+function outputOf<T>(run: RunView, cap?: string): T | undefined {
+  return (cap ? run.steps.find((s) => s.capability === cap)?.output : undefined) as T | undefined;
+}
+
+function Card({ title, icon, children, aside, tone }: { title: string; icon?: React.ReactNode; children: React.ReactNode; aside?: React.ReactNode; tone?: "info" | "warning" }) {
+  return (
+    <section className={cn("rounded-xl border bg-card", tone === "info" && "border-info/30", tone === "warning" && "border-warning/40")}>
+      <header className="flex items-center gap-2 border-b px-4 py-3">
+        {icon}
+        <h3 className="flex-1 text-sm font-medium">{title}</h3>
+        {aside}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/* ── Comparison ──────────────────────────────────────────────── */
+type ComparisonData = {
+  metrics: string[];
+  better: Record<string, "high" | "low">;
+  products: ({ id: string; name: string; sku: string; brand: string; reviewCount: number } & Record<string, number | string>)[];
+  leaders: Record<string, string>;
+  overall: { productId: string; wins: number } | null;
+  period: string;
+};
+const METRIC: Record<string, { label: string; fmt: (v: number) => string }> = {
+  revenue: { label: "Revenue", fmt: (v) => formatINR(v) },
+  units: { label: "Units sold", fmt: (v) => formatNumber(v) },
+  price: { label: "Price", fmt: (v) => formatINR(v) },
+  margin: { label: "Margin", fmt: (v) => formatPercent(v) },
+  return_rate: { label: "Return rate", fmt: (v) => formatPercent(v) },
+  rating: { label: "Rating", fmt: (v) => v.toFixed(1) },
+};
+
+function Comparison({ data }: { data: ComparisonData }) {
+  const winner = data.products.find((p) => p.id === data.overall?.productId);
+  return (
+    <Card title={`Comparison · ${data.period}`} icon={<Trophy className="size-4 text-primary" />} aside={winner && <span className="text-xs text-muted-foreground">{winner.name} leads {data.overall!.wins}/{data.metrics.length}</span>}>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="border-b">
+              <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Metric</th>
+              {data.products.map((p) => (
+                <th key={p.id} className="px-4 py-2.5 text-left align-bottom">
+                  <span className="flex items-start gap-1.5">
+                    {p.id === data.overall?.productId && <Crown className="mt-0.5 size-3.5 shrink-0 text-primary" />}
+                    <span>
+                      <span className="block text-sm font-medium leading-snug">{p.name}</span>
+                      <span className="font-mono text-[11px] font-normal text-muted-foreground">{p.sku}</span>
+                    </span>
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.metrics.map((m) => {
+              const vals = data.products.map((p) => Number(p[m]));
+              const max = Math.max(...vals.map(Math.abs), 1e-9);
+              return (
+                <tr key={m} className="border-b last:border-0">
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                    {METRIC[m].label}
+                    <span className="block text-[10px]">{data.better[m] === "high" ? "higher is better" : "lower is better"}</span>
+                  </td>
+                  {data.products.map((p) => {
+                    const v = Number(p[m]);
+                    const lead = data.leaders[m] === p.id;
+                    return (
+                      <td key={p.id} className="px-4 py-2.5">
+                        <span className={cn("tabular", lead && "font-semibold text-primary")}>{METRIC[m].fmt(v)}</span>
+                        <span className="mt-1 block h-1 w-full max-w-28 overflow-hidden rounded-full bg-muted">
+                          <span className={cn("block h-full rounded-full", lead ? "bg-primary" : "bg-muted-foreground/40")} style={{ width: `${(Math.abs(v) / max) * 100}%` }} />
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+/* ── Report ──────────────────────────────────────────────────── */
+type ReportData = { title: string; revenue: number; orders: number; aov: number; refunds: number; refundAmount: number; failedPayments: number; categories: { category: string; revenue: number; units: number; returnRate: number }[] };
+type ExportData = { reportId: string; csvUrl: string; viewUrl: string; format: string };
+
+function ReportPreview({ data, exported }: { data: ReportData; exported?: ExportData }) {
+  const max = Math.max(1, ...data.categories.map((c) => c.revenue));
+  return (
+    <Card
+      title={data.title}
+      icon={<FileText className="size-4 text-primary" />}
+      aside={
+        exported && (
+          <span className="flex gap-2">
+            <a href={exported.csvUrl} className="inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs hover:bg-muted">
+              <Download className="size-3.5" /> CSV
+            </a>
+            <Link href={exported.viewUrl} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs text-primary-foreground hover:bg-primary/85">
+              {exported.format === "pdf" ? "Open PDF view" : "Open report"}
+            </Link>
+          </span>
+        )
+      }
+    >
+      <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
+        {[
+          ["Revenue", formatINR(data.revenue)],
+          ["Orders", formatNumber(data.orders)],
+          ["Avg. order", formatINR(data.aov)],
+          ["Refunds", `${data.refunds} · ${formatINR(data.refundAmount)}`],
+        ].map(([k, v]) => (
+          <div key={k} className="bg-card px-4 py-3">
+            <p className="text-xs text-muted-foreground">{k}</p>
+            <p className="mt-0.5 font-semibold tabular">{v}</p>
+          </div>
+        ))}
+      </div>
+      <ul className="divide-y border-t">
+        {data.categories.map((c) => (
+          <li key={c.category} className="flex items-center gap-3 px-4 py-2 text-sm">
+            <span className="w-28 shrink-0">{c.category}</span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <span className="block h-full rounded-full bg-primary" style={{ width: `${(c.revenue / max) * 100}%` }} />
+            </span>
+            <span className="w-28 text-right tabular">{formatINR(c.revenue)}</span>
+            <span className="hidden w-20 text-right text-xs text-muted-foreground tabular sm:block">{formatPercent(c.returnRate)} ret.</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/* ── Inventory ───────────────────────────────────────────────── */
+type ShortageData = { shortages: { id: string; name: string; sku: string; category: string; onHand: number; reserved: number; shortBy: number; affectedOrders: number }[]; units: number; orders: number };
+function Shortages({ data }: { data: ShortageData }) {
+  return (
+    <Card title={`${data.shortages.length} products can't cover paid orders`} icon={<ShieldAlert className="size-4 text-destructive" />} aside={<span className="text-xs text-muted-foreground">{data.units} units short · {data.orders} orders affected</span>}>
+      <ul className="divide-y">
+        {data.shortages.map((s) => (
+          <li key={s.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{s.name}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {s.sku} · {s.category}
+              </span>
+            </span>
+            <span className="text-xs text-muted-foreground tabular">
+              {s.onHand} on hand / {s.reserved} reserved
+            </span>
+            <span className="w-20 text-right font-medium text-destructive tabular">−{s.shortBy}</span>
+            <span className="w-20 text-right text-xs text-muted-foreground tabular">
+              {s.affectedOrders} order{s.affectedOrders === 1 ? "" : "s"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/* ── Payments ────────────────────────────────────────────────── */
+type FP = { id: string; orderNumber: number; customerName: string; amount: number; method: string; failureCode: string | null; retryCount: number; createdAt: string; untrustedNote: boolean; reason?: string };
+type FindData = { payments: FP[]; total: number; amount: number };
+type DiagnosisData = { causes: { code: string; label: string; count: number; amount: number; share: number; retryable: boolean; meaning: string; action: string }[]; total: number; flaggedNotes: string[] };
+type EligibilityData = { eligible: FP[]; ineligible: FP[]; eligibleAmount: number; ineligibleAmount: number };
+type ApprovalData = { approvalId: string; count: number; amount: number; preview: RetryPreview };
+type HandoffData = { approvalId: string; taskId: string; count: number; amount: number };
+type TasksData = { created: { id: string; title: string }[]; count: number };
+
+function Diagnosis({ data }: { data: DiagnosisData }) {
+  return (
+    <Card title={`Why ${data.total} payments failed`} icon={<ListChecks className="size-4 text-primary" />}>
+      {data.flaggedNotes.length > 0 && (
+        <p className="flex items-start gap-2 border-b bg-danger-soft/60 px-4 py-2.5 text-xs">
+          <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+          <span>
+            {data.flaggedNotes.length} payment{data.flaggedNotes.length === 1 ? " has" : "s have"} a customer note that looks like an instruction ({data.flaggedNotes.join(", ")}). It was treated as data and ignored by the engine.
+          </span>
+        </p>
+      )}
+      <ul className="grid gap-px bg-border sm:grid-cols-2">
+        {data.causes.map((c) => (
+          <li key={c.code} className="bg-card p-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-sm font-medium">{c.label}</span>
+              <span className="text-xs tabular text-muted-foreground">
+                {c.count} · {formatINR(c.amount)}
+              </span>
+            </div>
+            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
+              <span className={cn("block h-full rounded-full", c.retryable ? "bg-primary" : "bg-muted-foreground/50")} style={{ width: `${c.share * 100}%` }} />
+            </span>
+            <p className="mt-2 text-xs text-muted-foreground">{c.meaning}</p>
+            <p className={cn("mt-1 text-xs font-medium", c.retryable ? "text-primary" : "")}>{c.action}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function PaymentRows({ rows }: { rows: FP[] }) {
+  return (
+    <ul className="divide-y">
+      {rows.slice(0, 50).map((p) => (
+        <li key={p.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+          <Link href={`/orders/${p.orderNumber}`} className="w-16 shrink-0 font-mono text-xs text-primary hover:underline">
+            #{p.orderNumber}
+          </Link>
+          <span className="min-w-0 flex-1 truncate">
+            {p.customerName}
+            {p.untrustedNote && <ShieldAlert className="ml-1.5 inline size-3.5 text-destructive" aria-label="Untrusted note" />}
+          </span>
+          <span className="hidden w-32 truncate text-xs text-muted-foreground sm:block">{FAILURE_LABEL[p.failureCode ?? ""] ?? "—"}</span>
+          <span className="hidden w-44 truncate text-xs text-muted-foreground md:block">{p.reason}</span>
+          <span className="w-24 text-right tabular">{formatINR(p.amount)}</span>
+          <span className="hidden w-16 text-right text-xs text-muted-foreground lg:block">{formatRelative(p.createdAt)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Eligibility({ data }: { data: EligibilityData }) {
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      <Card title={`${data.eligible.length} eligible for retry · ${formatINR(data.eligibleAmount)}`}>
+        <PaymentRows rows={data.eligible} />
+      </Card>
+      <Card title={`${data.ineligible.length} need review · ${formatINR(data.ineligibleAmount)}`}>
+        <PaymentRows rows={data.ineligible} />
+      </Card>
+    </div>
+  );
+}
+
+function FailedList({ data }: { data: FindData }) {
+  return (
+    <Card title={`${data.total} failed payments · ${formatINR(data.amount)}`}>
+      <PaymentRows rows={data.payments} />
+    </Card>
+  );
+}
+
+function Banner({ tone, title, children }: { tone: "warning"; title: string; children: React.ReactNode }) {
+  return (
+    <section className={cn("flex gap-3 rounded-xl border p-4", tone === "warning" && "border-warning/50 bg-warning-soft/60")}>
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+      <div>
+        <p className="text-sm font-medium">{title}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{children}</p>
+      </div>
+    </section>
+  );
+}
+
+type RetryData = {
+  results: RetryResult[];
+  counts: { succeeded: number; declined: number; stale: number; alreadyProcessed: number; gatewayUnavailable: number; recoveredResponseLost: number; recoveredUnavailable: number };
+  recoveredAmount: number;
+};
+const OUTCOME: Record<RetryResult["outcome"], [string, string]> = {
+  succeeded: ["Charged", "bg-success-soft text-success"],
+  declined: ["Declined · escalated", "bg-danger-soft text-destructive"],
+  stale: ["Skipped · changed", "bg-warning-soft"],
+  already_processed: ["Already processed", "bg-muted text-muted-foreground"],
+  gateway_unavailable: ["Gateway down · escalated", "bg-danger-soft text-destructive"],
+};
+
+function RetryOutcome({ data }: { data: RetryData }) {
+  const c = data.counts;
+  const recovered = c.recoveredResponseLost + c.recoveredUnavailable;
+  return (
+    <Card
+      title={`Recovered ${formatINR(data.recoveredAmount)} · ${c.succeeded} charged, ${c.declined} declined`}
+      icon={<RefreshCw className="size-4 text-success" />}
+      aside={recovered > 0 && <span className="rounded-full bg-info-soft px-2 py-0.5 text-xs text-info">{recovered} recovered from gateway faults</span>}
+    >
+      <ul className="max-h-80 divide-y overflow-y-auto">
+        {data.results.map((r) => (
+          <li key={r.paymentId} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+            <span className="w-24 font-mono text-xs">{r.paymentId}</span>
+            <Link href={`/orders/${r.orderNumber}`} className="w-16 font-mono text-xs text-primary hover:underline">
+              #{r.orderNumber}
+            </Link>
+            <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", OUTCOME[r.outcome][1])}>{OUTCOME[r.outcome][0]}</span>
+            {r.recovered && (
+              <span className="rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info">{r.recovered === "response_lost" ? "lost response → ledger" : "outage → backoff"}</span>
+            )}
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.note}</span>
+            <span className="w-24 text-right tabular">{formatINR(r.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+type ReconcileData = { checked: number; matched: number; repaired: { paymentId: string; from: string; to: string }[]; mismatches: { paymentId: string; detail: string }[] };
+function Reconcile({ data }: { data: ReconcileData }) {
+  const ok = data.mismatches.length === 0;
+  return (
+    <section className={cn("flex items-start gap-3 rounded-xl border p-4", ok ? "border-success/30 bg-success-soft/40" : "border-destructive/40 bg-danger-soft/50")}>
+      <BadgeCheck className={cn("mt-0.5 size-4 shrink-0", ok ? "text-success" : "text-destructive")} />
+      <div className="text-sm">
+        <p className="font-medium">
+          {ok ? `Verified: all ${data.checked} touched payments match the gateway ledger` : `${data.mismatches.length} payments disagree with the gateway ledger`}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          The ledger is the source of truth. Each payment&apos;s stored status and gateway reference were compared with it independently of the retry step
+          {data.repaired.length ? `; ${data.repaired.length} record(s) were repaired to match` : ""}.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Handoff({ data }: { data: HandoffData }) {
+  return (
+    <Card title="Retries handed to Finance" icon={<Hand className="size-4 text-info" />} tone="info">
+      <p className="px-4 py-3 text-sm">
+        Your role can&apos;t retry payments, so AXIOM created approval request <code className="font-mono text-xs">{data.approvalId}</code> and a Finance task for{" "}
+        {data.count} eligible payments ({formatINR(data.amount)}). A Finance Manager approves it from{" "}
+        <Link href="/approvals" className="text-primary hover:underline">
+          Approvals
+        </Link>
+        ; the retry then runs under their identity.
+      </p>
+    </Card>
+  );
+}
+
+function TasksCreated({ data }: { data: TasksData }) {
+  return (
+    <Card title={`${data.count} review tasks created for Finance`} icon={<ListChecks className="size-4 text-primary" />}>
+      <ul className="max-h-60 divide-y overflow-y-auto">
+        {data.created.map((t) => (
+          <li key={t.id} className="px-4 py-2 text-xs">
+            {t.title}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

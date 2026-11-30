@@ -1,0 +1,227 @@
+"use client";
+
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Calculator,
+  Check,
+  ChevronDown,
+  CircleDashed,
+  Database,
+  FileOutput,
+  Hand,
+  Loader2,
+  Lock,
+  PencilLine,
+  Play,
+  ShieldCheck,
+  X,
+  Pause,
+} from "lucide-react";
+import type { RunView, SubmitResult } from "@/engine/pipeline";
+
+const PlanGraph = dynamic(() => import("./plan-graph").then((m) => m.PlanGraph), {
+  ssr: false,
+  loading: () => <div className="h-64 animate-pulse bg-muted/40" />,
+});
+import { cn } from "@/lib/utils";
+
+type Plan = NonNullable<SubmitResult["plan"]>;
+
+const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
+  read: Database,
+  compute: Calculator,
+  validate: ShieldCheck,
+  write: PencilLine,
+  verify: BadgeCheck,
+  approval: Hand,
+  generate: FileOutput,
+};
+
+const STATUS_ICON: Record<string, React.ReactNode> = {
+  pending: <CircleDashed className="size-4 text-muted-foreground" />,
+  running: <Loader2 className="size-4 animate-spin text-primary" />,
+  succeeded: <Check className="size-4 text-success" />,
+  failed: <X className="size-4 text-destructive" />,
+  blocked: <Lock className="size-4 text-destructive" />,
+  skipped: <CircleDashed className="size-4 text-muted-foreground" />,
+  awaiting: <Pause className="size-4 text-info" />,
+};
+
+export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan: Plan; run: RunView | null; running: boolean; onRun: () => void; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"list" | "graph">("list");
+  const byIdx = new Map(run?.steps.map((s) => [s.idx, s]));
+  const awaitingIdx = run?.status === "awaiting_approval" ? run.steps.find((s) => s.status === "pending" && s.output)?.idx : undefined;
+  const writes = plan.steps.filter((s) => s.kind === "write" || s.kind === "approval").length;
+
+  return (
+    <section className="rounded-xl border bg-card">
+      <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-medium">{compact ? "Execution log" : plan.ok ? "Planned workflow" : "Partial plan"}</h2>
+          <p className="text-xs text-muted-foreground">
+            {plan.steps.length} steps · cost {plan.cost} · {plan.expanded} states explored · {plan.alternatives.length} alternative{plan.alternatives.length === 1 ? "" : "s"}
+          </p>
+        </div>
+        <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs" role="tablist" aria-label="Plan view">
+          {(["list", "graph"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={cn("rounded-md px-2 py-1 capitalize text-muted-foreground", view === v && "bg-background text-foreground shadow-sm")}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        {!run && (
+          <button
+            type="button"
+            onClick={onRun}
+            disabled={running || plan.steps.length === 0}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-50"
+          >
+            {running ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+            {running ? "Running…" : writes ? "Run (stops at approvals)" : "Run plan"}
+          </button>
+        )}
+        {run && <RunBadge status={run.status} />}
+      </header>
+
+      {!plan.ok && plan.unmet.length > 0 && (
+        <div className="border-b bg-warning-soft/60 px-4 py-3 text-sm">
+          <p className="flex items-center gap-1.5 font-medium">
+            <AlertTriangle className="size-4" /> Part of this objective can&apos;t be done with your permissions
+          </p>
+          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+            {plan.unmet.map((u) => (
+              <li key={u.label}>
+                <span className="font-medium text-foreground">{u.label}:</span> {u.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {plan.initialFacts.length > 0 && (
+        <p className="border-b px-4 py-2 text-xs text-muted-foreground">
+          Already known from your context: <span className="text-foreground">{plan.initialFacts.join(", ")}</span>
+        </p>
+      )}
+
+      {view === "graph" && (
+        <div className="border-b">
+          <PlanGraph plan={plan} run={run} />
+          <p className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2 text-[11px] text-muted-foreground">
+            <span>
+              <span className="mr-1 inline-block h-0.5 w-4 bg-primary align-middle" />
+              chosen path
+            </span>
+            <span>
+              <span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-muted-foreground align-middle" />
+              alternative or dependency not taken
+            </span>
+            <span className="text-destructive">dashed red: ruled out by policy</span>
+          </p>
+        </div>
+      )}
+      <ol className={cn("divide-y", view === "graph" && "hidden")}>
+        {plan.steps.map((s, i) => {
+          const r = byIdx.get(i);
+          const Icon = KIND_ICON[s.kind] ?? Database;
+          const status = i === awaitingIdx ? "awaiting" : (r?.status ?? null);
+          return (
+            <li key={i} className={cn("flex gap-3 px-4 py-3 transition-colors", status === "running" && "bg-accent/40")}>
+              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md border bg-background text-[11px] font-medium tabular text-muted-foreground">
+                {status ? STATUS_ICON[status] : i + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Icon className="size-3.5 text-muted-foreground" />
+                  <span className="text-sm font-medium">{s.title}</span>
+                  <code className="font-mono text-[11px] text-muted-foreground">{s.capability}</code>
+                  {s.approval && <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info">approval gate</span>}
+                  {s.kind === "write" && <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium">writes data</span>}
+                </div>
+                {r?.summary && <p className="mt-1 text-xs">{r.summary}</p>}
+                {r?.error && <p className="mt-1 text-xs text-destructive">{r.error}</p>}
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck className="size-3 text-success" /> {s.permission ?? "any signed-in user"}
+                  </span>
+                  {r?.verification && (
+                    <span className={cn("inline-flex items-center gap-1", r.verification.passed ? "text-success" : "text-destructive")} title={r.verification.detail}>
+                      <BadgeCheck className="size-3" /> {r.verification.passed ? "verified" : "verification failed"}: {r.verification.detail}
+                    </span>
+                  )}
+                  {r?.durationMs != null && <span className="tabular">{r.durationMs} ms</span>}
+                  {!r && <span>cost {s.cost}</span>}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      {(plan.alternatives.length > 0 || plan.pruned.length > 0) && (
+        <div className="border-t">
+          <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground">
+            <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+            Why this plan: {plan.alternatives.length} alternative{plan.alternatives.length === 1 ? "" : "s"}, {plan.pruned.length} capabilit{plan.pruned.length === 1 ? "y" : "ies"} ruled out
+          </button>
+          {open && (
+            <div className="grid gap-4 px-4 pb-4 text-xs sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 font-medium">Alternatives considered</p>
+                {plan.alternatives.length ? (
+                  <ul className="space-y-2">
+                    {plan.alternatives.map((a, k) => (
+                      <li key={k} className="rounded-lg border p-2">
+                        <p className="text-muted-foreground">
+                          Cost {a.cost} · {a.reason}
+                        </p>
+                        <p className="mt-1 font-mono text-[10px] leading-relaxed">{a.steps.join(" → ")}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground">No other valid path exists.</p>
+                )}
+              </div>
+              <div>
+                <p className="mb-1.5 font-medium">Ruled out</p>
+                <ul className="space-y-1.5">
+                  {plan.pruned.map((p) => (
+                    <li key={p.capability} className="flex gap-2">
+                      {p.reason === "Not permitted" ? <Lock className="mt-0.5 size-3 shrink-0 text-destructive" /> : <CircleDashed className="mt-0.5 size-3 shrink-0 text-muted-foreground" />}
+                      <span>
+                        <span className="font-medium">{p.title}</span> — {p.detail ?? p.reason}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RunBadge({ status }: { status: string }) {
+  const map: Record<string, [string, string]> = {
+    succeeded: ["Completed and verified", "bg-success-soft text-success"],
+    awaiting_approval: ["Waiting for approval", "bg-info-soft text-info"],
+    failed: ["Stopped", "bg-danger-soft text-destructive"],
+    running: ["Running", "bg-accent text-accent-foreground"],
+  };
+  const [label, cls] = map[status] ?? [status, "bg-muted"];
+  return <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", cls)}>{label}</span>;
+}

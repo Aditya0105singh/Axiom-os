@@ -1,0 +1,77 @@
+import { z } from "zod";
+import { RANGE_KEYS } from "@/server/services/time";
+
+export const GOAL_KINDS = [
+  "investigate_payment_failures",
+  "resolve_payment_failures",
+  "compare_products",
+  "sales_report",
+  "inventory_shortages",
+] as const;
+export type GoalKind = (typeof GOAL_KINDS)[number];
+
+export const OUTCOMES = ["identify", "diagnose", "check_eligibility", "retry", "escalate", "compare", "aggregate", "export", "find_shortages"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+export const FAILURE_CODE_VALUES = ["gateway_timeout", "bank_unavailable", "insufficient_funds", "card_declined", "expired_card", "fraud_suspected"] as const;
+export const COMPARE_METRICS = ["revenue", "units", "price", "margin", "return_rate", "rating"] as const;
+export const RANK_BY = ["revenue", "units", "rating", "price"] as const;
+
+export const RangeSchema = z.object({
+  key: z.enum(RANGE_KEYS).optional(),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  label: z.string(),
+});
+
+export const ScopeSchema = z.object({
+  range: RangeSchema.optional(),
+  failureCodes: z.array(z.enum(FAILURE_CODE_VALUES)).optional(),
+  paymentIds: z.array(z.string().regex(/^pay_\d+$/)).max(500).optional(),
+  orderNumber: z.number().int().positive().optional(),
+  category: z.string().optional(),
+  productIds: z.array(z.string().regex(/^prd_\d+$/)).max(10).optional(),
+  productQuery: z.string().max(80).optional(),
+  topN: z.number().int().min(2).max(10).optional(),
+  rankBy: z.enum(RANK_BY).optional(),
+  metrics: z.array(z.enum(COMPARE_METRICS)).optional(),
+  exportFormat: z.enum(["csv", "pdf"]).optional(),
+  minAmount: z.number().nonnegative().optional(),
+});
+
+export const TraceSchema = z.object({ slot: z.string(), value: z.string(), matched: z.string() });
+
+/** The only shape an objective can take after compilation. Validated on every path, whatever produced it. */
+export const CompiledIntentSchema = z.object({
+  goal: z.enum(GOAL_KINDS),
+  outcomes: z.array(z.enum(OUTCOMES)).min(1),
+  scope: ScopeSchema,
+  summary: z.string().max(240),
+  trace: z.array(TraceSchema),
+});
+export type CompiledIntent = z.infer<typeof CompiledIntentSchema>;
+
+export const ClarificationSchema = z.object({
+  question: z.string(),
+  slot: z.string(),
+  /** Each option appends a phrase to the original objective, which is then recompiled. Transparent and replayable. */
+  options: z.array(z.object({ label: z.string(), append: z.string() })).min(1),
+});
+export type Clarification = z.infer<typeof ClarificationSchema>;
+
+export type CompileResult =
+  | { status: "compiled"; intent: CompiledIntent; confidence: number }
+  | { status: "clarification"; partial: Partial<CompiledIntent>; clarification: Clarification; confidence: number }
+  | { status: "unsupported"; reason: string; suggestions: string[]; confidence: number }
+  | { status: "rejected"; reason: string; confidence: number };
+
+/** Structured application context sent by the client. Identity never comes from here. */
+export const ContextSchema = z.object({
+  route: z.string().max(200).default("/"),
+  selection: z
+    .array(z.object({ type: z.enum(["order", "payment", "product"]), id: z.string().max(40) }))
+    .max(50)
+    .default([]),
+  filters: z.record(z.string(), z.string().max(80)).default({}),
+});
+export type AppContext = z.infer<typeof ContextSchema>;

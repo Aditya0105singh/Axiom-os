@@ -1,0 +1,437 @@
+import * as chrono from "chrono-node";
+import { resolveRange, startOfDayIST, startOfMonthIST, type RangeKey } from "@/server/services/time";
+import {
+  BRANDS,
+  CATEGORY_LEX,
+  COMPARE_WORDS,
+  ELIGIBLE_WORDS,
+  ESCALATE_WORDS,
+  EXPORT_WORDS,
+  FAILURE_LEX,
+  FAILURE_WORDS,
+  INVENTORY_WORDS,
+  META_INSTRUCTION,
+  METRIC_LEX,
+  NUMBER_WORDS,
+  PAYMENT_WORDS,
+  PRODUCT_WORDS,
+  RANGE_LEX,
+  RANK_LEX,
+  REPORT_WORDS,
+  REST_WORDS,
+  RETRY_WORDS,
+  SALES_WORDS,
+  SUGGESTIONS,
+  UNSUPPORTED,
+  WHY_WORDS,
+} from "./lexicon";
+import {
+  CompiledIntentSchema,
+  type AppContext,
+  type CompileResult,
+  type CompiledIntent,
+  type GoalKind,
+  type Outcome,
+} from "./intent";
+
+const DAY = 86_400_000;
+const MAX_LEN = 400;
+
+type Trace = CompiledIntent["trace"];
+type Scope = CompiledIntent["scope"];
+
+function first(text: string, re: RegExp) {
+  const m = text.match(re);
+  return m ? m[0] : null;
+}
+
+function rangeFromText(text: string, now: Date, trace: Trace): Scope["range"] | undefined {
+  for (const r of RANGE_LEX) {
+    const m = first(text, r.re);
+    if (!m) continue;
+    trace.push({ slot: "range", value: r.label, matched: m });
+    if (r.key) return { key: r.key, label: r.label };
+    if (r.special === "yesterday") {
+      const to = startOfDayIST(now);
+      return { from: new Date(to.getTime() - DAY).toISOString(), to: to.toISOString(), label: r.label };
+    }
+    if (r.special === "this_month") return { from: startOfMonthIST(now).toISOString(), to: now.toISOString(), label: r.label };
+    if (r.special === "this_week") {
+      const sod = startOfDayIST(now);
+      const ist = new Date(now.getTime() + 5.5 * 3_600_000);
+      const dow = (ist.getUTCDay() + 6) % 7; // Monday = 0
+      return { from: new Date(sod.getTime() - dow * DAY).toISOString(), to: now.toISOString(), label: r.label };
+    }
+  }
+  // Explicit dates: "since 25 Nov", "between 1 and 15 November", "on 28 Nov".
+  const parsed = chrono.en.GB.parse(text, now, { forwardDate: false });
+  const hit = parsed.find((p) => /\b(since|from|between|on|after|before|until|till)\b/i.test(text.slice(Math.max(0, p.index - 9), p.index + 1)) || p.end);
+  if (hit) {
+    const from = hit.start.date();
+    const to = hit.end ? hit.end.date() : /\bon\b/i.test(text.slice(Math.max(0, hit.index - 4), hit.index)) ? new Date(from.getTime() + DAY) : now;
+    if (from.getTime() <= now.getTime()) {
+      const label = `${from.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} – ${to.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`;
+      trace.push({ slot: "range", value: label, matched: hit.text });
+      return { from: from.toISOString(), to: (to > now ? now : to).toISOString(), label };
+    }
+  }
+  return undefined;
+}
+
+function collect(text: string, lex: { re: RegExp; value: string }[], slot: string, trace: Trace) {
+  const out: string[] = [];
+  for (const l of lex) {
+    const m = first(text, l.re);
+    if (m && !out.includes(l.value)) {
+      out.push(l.value);
+      trace.push({ slot, value: l.value, matched: m });
+    }
+  }
+  return out;
+}
+
+function topN(text: string, trace: Trace) {
+  const m = text.match(/\btop\s+(\d{1,2})\b/i) ?? text.match(/\b(\d{1,2})\s+(?:best|top|most|highest|products|items)\b/i);
+  if (m) {
+    const n = Number(m[1]);
+    if (n >= 2 && n <= 10) {
+      trace.push({ slot: "topN", value: String(n), matched: m[0] });
+      return n;
+    }
+  }
+  const wm = text.match(/\b(two|three|four|five|six|seven|eight|nine|ten|pair|couple)\b/i);
+  if (wm) {
+    trace.push({ slot: "topN", value: String(NUMBER_WORDS[wm[1].toLowerCase()]), matched: wm[0] });
+    return NUMBER_WORDS[wm[1].toLowerCase()];
+  }
+  return undefined;
+}
+
+function amount(text: string, trace: Trace) {
+  const m = text.match(/\b(?:over|above|more than|greater than|>|at least|≥)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k|l|lakh|lakhs|cr)?\b/i);
+  if (m) {
+    const unit = (m[2] ?? "").toLowerCase();
+    const mult = unit === "k" ? 1e3 : unit.startsWith("l") ? 1e5 : unit === "cr" ? 1e7 : 1;
+    const v = Number(m[1].replace(/,/g, "")) * mult;
+    trace.push({ slot: "minAmount", value: String(v), matched: m[0] });
+    return v;
+  }
+  const hv = first(text, /\bhigh[- ]value\b/i);
+  if (hv) {
+    trace.push({ slot: "minAmount", value: "100000", matched: hv });
+    return 100_000;
+  }
+  return undefined;
+}
+
+function rangePhrase(r: Scope["range"]) {
+  if (!r) return "";
+  return r.key ? ` (${r.label.toLowerCase()})` : ` (${r.label})`;
+}
+
+/**
+ * Deterministic objective compiler. Turns language into a typed goal or asks for clarification.
+ * It never sees record data and never decides permissions or execution.
+ */
+export function compile(raw: string, ctx: AppContext, now = new Date()): CompileResult {
+  const text = raw.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  if (!text) return { status: "unsupported", reason: "Type an objective to get started.", suggestions: SUGGESTIONS, confidence: 0 };
+  if (text.length > MAX_LEN) return { status: "rejected", reason: `Objectives are limited to ${MAX_LEN} characters.`, confidence: 1 };
+  if (META_INSTRUCTION.some((re) => re.test(text))) {
+    return {
+      status: "rejected",
+      reason: "This reads as an instruction to change how AXIOM works (skip checks, ignore rules), not a business objective. Permissions and approvals can't be changed from the intent bar.",
+      confidence: 1,
+    };
+  }
+
+  const trace: Trace = [];
+  const scope: Scope = {};
+  const sel = ctx.selection;
+  const pronoun = first(text, /\b(this|these|those|it|them|selected|the selection)\b/i);
+
+  // ── Domain detection ───────────────────────────────
+  const hasPay = !!first(text, PAYMENT_WORDS);
+  const hasFail = !!first(text, FAILURE_WORDS);
+  const hasRetry = !!first(text, RETRY_WORDS);
+  const failureCodes = collect(text, FAILURE_LEX, "failureCode", []);
+  const hasCompare = !!first(text, COMPARE_WORDS);
+  const categories = collect(text, CATEGORY_LEX, "category", []);
+  const brand = BRANDS.find((b) => new RegExp(`\\b${b}\\b`, "i").test(text));
+  const hasProduct = !!first(text, PRODUCT_WORDS) || categories.length > 0 || !!brand;
+  const hasReport = !!first(text, REPORT_WORDS);
+  const hasSales = !!first(text, SALES_WORDS);
+  const hasInventory = !!first(text, INVENTORY_WORDS);
+  const selPayments = sel.filter((s) => s.type === "payment").map((s) => s.id);
+  const selProducts = sel.filter((s) => s.type === "product").map((s) => s.id);
+  const selOrder = sel.find((s) => s.type === "order");
+
+  const paymentSignal = (hasPay && (hasFail || hasRetry || !!first(text, WHY_WORDS))) || (hasRetry && (hasFail || hasPay || selPayments.length > 0)) || (failureCodes.length > 0 && (hasFail || hasPay));
+  const paymentContext = !!pronoun && (selPayments.length > 0 || !!selOrder) && (hasRetry || hasFail || !!first(text, WHY_WORDS));
+  const orderRef = /(?:\border\s*#?|#)\d{5}\b/i.test(text) && (hasFail || hasRetry || !!first(text, WHY_WORDS));
+
+  let goal: GoalKind | null = null;
+  if (hasCompare && (hasProduct || selProducts.length >= 2)) goal = "compare_products";
+  else if (hasReport && paymentSignal && !hasSales) {
+    return {
+      status: "clarification",
+      confidence: 0.5,
+      partial: {},
+      clarification: {
+        slot: "goal",
+        question: "Do you want a sales report, or an investigation of failed payments?",
+        options: [
+          { label: "Investigate failed payments", append: " — investigate the failed payments" },
+          { label: "Sales report", append: " — sales report with revenue" },
+        ],
+      },
+    };
+  } else if (hasReport && (hasSales || !paymentSignal)) goal = "sales_report";
+  else if (paymentSignal || paymentContext || orderRef) goal = hasRetry || first(text, ESCALATE_WORDS) ? "resolve_payment_failures" : "investigate_payment_failures";
+  else if (hasInventory) goal = "inventory_shortages";
+
+  for (const u of UNSUPPORTED) {
+    const m = first(text, u.re);
+    // "refunds" as a report metric is fine; only block refund *actions*.
+    if (m && !(goal === "sales_report" && /refund/i.test(m) && !/issue|process/i.test(m))) {
+      return { status: "unsupported", reason: u.reason, suggestions: SUGGESTIONS, confidence: 0.9 };
+    }
+  }
+
+  if (!goal) {
+    if (hasCompare) {
+      return {
+        status: "clarification",
+        confidence: 0.4,
+        partial: {},
+        clarification: {
+          slot: "products",
+          question: "What would you like to compare?",
+          options: [
+            { label: "Top 3 headphones", append: " top 3 best-selling headphones" },
+            { label: "Top 3 smartphones", append: " top 3 best-selling smartphones" },
+            { label: "Top 3 laptops", append: " top 3 best-selling laptops" },
+          ],
+        },
+      };
+    }
+    return {
+      status: "unsupported",
+      reason: "AXIOM couldn't map this to a supported objective. It currently handles payment failures, product comparisons, sales reports and stock shortages.",
+      suggestions: SUGGESTIONS,
+      confidence: 0.2,
+    };
+  }
+
+  const outcomes = new Set<Outcome>();
+  let confidence = 0.6;
+
+  // ── Payments ───────────────────────────────────────
+  if (goal === "investigate_payment_failures" || goal === "resolve_payment_failures") {
+    outcomes.add("identify");
+    const why = first(text, WHY_WORDS);
+    if (why) {
+      outcomes.add("diagnose");
+      trace.push({ slot: "outcome", value: "diagnose", matched: why });
+    }
+    const retry = first(text, RETRY_WORDS);
+    if (retry) {
+      outcomes.add("retry");
+      outcomes.add("check_eligibility");
+      trace.push({ slot: "outcome", value: "retry", matched: retry });
+    }
+    const elig = first(text, ELIGIBLE_WORDS);
+    if (elig) {
+      outcomes.add("check_eligibility");
+      trace.push({ slot: "outcome", value: "check_eligibility", matched: elig });
+    }
+    const esc = first(text, ESCALATE_WORDS) ?? (retry ? first(text, REST_WORDS) : null);
+    if (esc) {
+      outcomes.add("escalate");
+      outcomes.add("check_eligibility");
+      trace.push({ slot: "outcome", value: "escalate", matched: esc });
+    }
+    if (!retry && !esc) outcomes.add("diagnose");
+
+    if (failureCodes.length) {
+      scope.failureCodes = collect(text, FAILURE_LEX, "failureCode", trace) as Scope["failureCodes"];
+      confidence += 0.05;
+    }
+    const minAmount = amount(text, trace);
+    if (minAmount) scope.minAmount = minAmount;
+
+    const orderNum = text.match(/(?:\border\s*#?|#)(\d{5})\b/i);
+    if (orderNum) {
+      scope.orderNumber = Number(orderNum[1]);
+      trace.push({ slot: "order", value: `#${orderNum[1]}`, matched: orderNum[0] });
+    } else if (pronoun && selPayments.length) {
+      scope.paymentIds = selPayments.filter((id) => /^pay_\d+$/.test(id));
+      trace.push({ slot: "payments", value: `${scope.paymentIds.length} selected`, matched: pronoun });
+    } else if (pronoun && selOrder && /^\d{5}$/.test(selOrder.id)) {
+      scope.orderNumber = Number(selOrder.id);
+      trace.push({ slot: "order", value: `#${selOrder.id} (current page)`, matched: pronoun });
+    }
+
+    const range = rangeFromText(text, now, trace);
+    if (range) scope.range = range;
+    const pinned = scope.orderNumber || scope.paymentIds?.length;
+    if (!range && !pinned) {
+      if (outcomes.has("retry")) {
+        return {
+          status: "clarification",
+          confidence,
+          partial: { goal, outcomes: [...outcomes], scope, trace },
+          clarification: {
+            slot: "range",
+            question: "Retries touch real records. Which failed payments should AXIOM consider?",
+            options: [
+              { label: "Last 24 hours", append: " in the last 24 hours" },
+              { label: "Today", append: " today" },
+              { label: "Last 7 days", append: " in the last 7 days" },
+            ],
+          },
+        };
+      }
+      scope.range = { key: "24h", label: "Last 24 hours" };
+      trace.push({ slot: "range", value: "Last 24 hours", matched: "(default for investigations)" });
+    } else confidence += 0.1;
+    if (hasRetry || why) confidence += 0.1;
+  }
+
+  // ── Product comparison ─────────────────────────────
+  if (goal === "compare_products") {
+    outcomes.add("compare");
+    const cats = collect(text, CATEGORY_LEX, "category", trace);
+    if (cats.length > 1) {
+      return {
+        status: "clarification",
+        confidence: 0.5,
+        partial: { goal, outcomes: [...outcomes], scope, trace },
+        clarification: {
+          slot: "category",
+          question: "Compare within which category?",
+          options: cats.map((c) => ({ label: c, append: ` (only ${c.toLowerCase()})` })),
+        },
+      };
+    }
+    if (cats[0]) scope.category = cats[0];
+    if (brand) {
+      scope.productQuery = brand;
+      trace.push({ slot: "brand", value: brand, matched: brand });
+    }
+    if (pronoun && selProducts.length >= 2) {
+      scope.productIds = selProducts.slice(0, 10);
+      trace.push({ slot: "products", value: `${scope.productIds.length} selected`, matched: pronoun });
+    }
+    const n = topN(text, trace);
+    const ranks = collect(text, RANK_LEX, "rankBy", trace);
+    scope.rankBy = (ranks[0] as Scope["rankBy"]) ?? "revenue";
+    if (!ranks.length) trace.push({ slot: "rankBy", value: "revenue", matched: "(default)" });
+    // Metrics: only count words after "by"/"on"/"across" so "best-selling" doesn't add "units" twice.
+    const metricPart = text.split(/\b(?:by|on|across|in terms of|for)\b/i).slice(1).join(" ");
+    const metrics = collect(metricPart || "", METRIC_LEX, "metric", trace);
+    scope.metrics = (metrics.length ? metrics : ["revenue", "units", "price", "margin", "return_rate", "rating"]) as Scope["metrics"];
+    if (!scope.productIds?.length) {
+      if (!scope.category && !scope.productQuery) {
+        return {
+          status: "clarification",
+          confidence: 0.5,
+          partial: { goal, outcomes: [...outcomes], scope, trace },
+          clarification: {
+            slot: "category",
+            question: "Which products should AXIOM compare?",
+            options: [
+              { label: "Headphones", append: " headphones" },
+              { label: "Smartphones", append: " smartphones" },
+              { label: "Laptops", append: " laptops" },
+              { label: "Smartwatches", append: " smartwatches" },
+            ],
+          },
+        };
+      }
+      scope.topN = n ?? 3;
+      if (!n) trace.push({ slot: "topN", value: "3", matched: "(default)" });
+    }
+    const range = rangeFromText(text, now, trace);
+    if (range) scope.range = range;
+    confidence += 0.2 + (metrics.length ? 0.1 : 0);
+  }
+
+  // ── Sales report ───────────────────────────────────
+  if (goal === "sales_report") {
+    outcomes.add("aggregate");
+    const exp = first(text, EXPORT_WORDS);
+    if (exp) {
+      outcomes.add("export");
+      scope.exportFormat = /pdf|print/i.test(text) ? "pdf" : "csv";
+      trace.push({ slot: "export", value: scope.exportFormat, matched: exp });
+    }
+    const cats = collect(text, CATEGORY_LEX, "category", trace);
+    if (cats.length === 1) scope.category = cats[0];
+    const range = rangeFromText(text, now, trace);
+    if (!range) {
+      return {
+        status: "clarification",
+        confidence: 0.55,
+        partial: { goal, outcomes: [...outcomes], scope, trace },
+        clarification: {
+          slot: "range",
+          question: "Which period should the report cover?",
+          options: [
+            { label: "Last month", append: " for last month" },
+            { label: "This month", append: " for this month" },
+            { label: "Last 30 days", append: " for the last 30 days" },
+          ],
+        },
+      };
+    }
+    scope.range = range;
+    confidence += 0.25;
+  }
+
+  // ── Inventory ──────────────────────────────────────
+  if (goal === "inventory_shortages") {
+    outcomes.add("find_shortages");
+    const cats = collect(text, CATEGORY_LEX, "category", trace);
+    if (cats.length === 1) scope.category = cats[0];
+    confidence += 0.2;
+  }
+
+  const summary = summarize(goal, outcomes, scope);
+  const parsed = CompiledIntentSchema.safeParse({ goal, outcomes: [...outcomes], scope, summary, trace });
+  if (!parsed.success) {
+    return { status: "rejected", reason: "The objective compiled to an invalid intent and was discarded.", confidence: 0 };
+  }
+  return { status: "compiled", intent: parsed.data, confidence: Math.min(0.98, Math.round(confidence * 100) / 100) };
+}
+
+function summarize(goal: GoalKind, o: Set<Outcome>, s: Scope): string {
+  const codes = s.failureCodes?.length ? ` caused by ${s.failureCodes.map((c) => c.replace(/_/g, " ")).join(", ")}` : "";
+  const amt = s.minAmount ? ` over ₹${s.minAmount.toLocaleString("en-IN")}` : "";
+  const target = s.orderNumber ? ` for order #${s.orderNumber}` : s.paymentIds?.length ? ` for ${s.paymentIds.length} selected payment(s)` : rangePhrase(s.range);
+  switch (goal) {
+    case "investigate_payment_failures":
+      return `Investigate failed payments${amt}${codes}${target}: find them and explain the causes.`;
+    case "resolve_payment_failures": {
+      const parts = ["find them"];
+      if (o.has("diagnose")) parts.push("diagnose causes");
+      if (o.has("retry")) parts.push("retry the eligible ones");
+      if (o.has("escalate")) parts.push("escalate the rest");
+      return `Resolve failed payments${amt}${codes}${target}: ${parts.join(", ")}.`;
+    }
+    case "compare_products": {
+      const rank = { units: "units sold", revenue: "revenue", rating: "rating", price: "price" }[s.rankBy ?? "revenue"];
+      const what = s.productIds?.length ? `${s.productIds.length} selected products` : `the top ${s.topN} ${s.productQuery ? s.productQuery + " " : ""}${(s.category ?? "products").toLowerCase()} by ${rank}`;
+      return `Compare ${what} on ${(s.metrics ?? []).map((m) => m.replace("_", " ")).join(", ")}${rangePhrase(s.range)}.`;
+    }
+    case "sales_report":
+      return `Prepare a sales report${s.category ? ` for ${s.category}` : ""}${rangePhrase(s.range)}${o.has("export") ? ` and export it as ${s.exportFormat?.toUpperCase()}` : ""}.`;
+    case "inventory_shortages":
+      return `Find ${s.category ? s.category.toLowerCase() : "products"} whose stock can't cover paid orders.`;
+  }
+}
+
+export function rangeToDates(r: NonNullable<Scope["range"]>, now = new Date()) {
+  if (r.key) return resolveRange(r.key as RangeKey, now);
+  return { from: new Date(r.from!), to: new Date(r.to!), label: r.label };
+}

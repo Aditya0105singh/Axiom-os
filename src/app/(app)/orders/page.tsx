@@ -1,0 +1,82 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { requirePermission } from "@/server/auth/current-user";
+import { listOrders } from "@/server/services/orders";
+import { resolveRange, RANGE_KEYS } from "@/server/services/time";
+import { schema } from "@/server/db";
+import { PageHeader } from "@/components/app/page-header";
+import { OrderStatus } from "@/components/app/status-badge";
+import { EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ORDER_STATUS_LABEL, formatDateTime, formatINR } from "@/lib/format";
+import { oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
+
+export const metadata: Metadata = { title: "Orders" };
+
+export default async function OrdersPage({ searchParams }: { searchParams: RawSearchParams }) {
+  await requirePermission("orders.read");
+  const params = await readParams(searchParams);
+  const status = oneOf(params.status, schema.ORDER_STATUSES);
+  const rangeKey = oneOf(params.range, RANGE_KEYS);
+  const q = params.q?.slice(0, 80) || undefined;
+  const { rows, total, page, pageSize } = await listOrders(
+    { status, q, range: rangeKey ? resolveRange(rangeKey) : undefined },
+    { page: pageParam(params.page) },
+  );
+  const clean = { status, range: rangeKey, q };
+
+  return (
+    <>
+      <PageHeader title="Orders" description="Search by order number, customer name or email." actions={<SearchBox base="/orders" params={clean} placeholder="Search orders…" />} />
+      <div className="mb-3">
+        <FilterTabs
+          base="/orders"
+          params={clean}
+          name="status"
+          options={[{ label: "All" }, ...schema.ORDER_STATUSES.filter((s) => s !== "pending").map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] }))]}
+        />
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState title="No orders found" description={q ? `Nothing matches “${q}”.` : "No orders match these filters."} />
+      ) : (
+        <div className="rounded-xl border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">Order</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>City</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Items</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="pr-4 text-right">Placed</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((o) => (
+                <TableRow key={o.id} className="group">
+                  <TableCell className="pl-4">
+                    <Link href={`/orders/${o.number}`} className="font-mono text-xs text-primary hover:underline">
+                      #{o.number}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="max-w-52 truncate">{o.customerName}</TableCell>
+                  <TableCell className="text-muted-foreground">{o.city}</TableCell>
+                  <TableCell>
+                    <OrderStatus status={o.status} />
+                  </TableCell>
+                  <TableCell className="text-right tabular">{o.items}</TableCell>
+                  <TableCell className="text-right tabular">{formatINR(o.total)}</TableCell>
+                  <TableCell className="pr-4 text-right text-xs text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <div className="border-t px-3 pb-3">
+            <Pagination base="/orders" params={clean} page={page} pageSize={pageSize} total={total} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

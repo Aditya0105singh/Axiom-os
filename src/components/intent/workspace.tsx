@@ -1,0 +1,181 @@
+"use client";
+
+import { useMemo, useRef, useState, useTransition, useEffect } from "react";
+import { ArrowUp, Loader2, MapPin, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { runPlanAction, submitObjectiveAction } from "@/app/actions/intent";
+import type { DecisionResult, RunView, SubmitResult } from "@/engine/pipeline";
+import { composeWorkspace } from "@/engine/ui-composer";
+import type { AppContext } from "@/engine/intent";
+import { cn } from "@/lib/utils";
+import { ReadingPanel } from "./reading-panel";
+import { ComposedWorkspace } from "./composed-workspace";
+import { Pipeline, type StageState } from "./pipeline";
+
+const SUGGESTIONS = [
+  "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest",
+  "Compare our top 3 best-selling headphones by revenue, price, return rate and rating",
+  "Prepare last month's sales report with category performance and refunds, and export it",
+  "Which products can't fulfil paid orders right now?",
+];
+
+export function IntentWorkspace({ initialText, context, role, canApprove }: { initialText: string; context: AppContext; role: string; canApprove: boolean }) {
+  const [text, setText] = useState(initialText);
+  const [submitted, setSubmitted] = useState<SubmitResult | null>(null);
+  const [run, setRun] = useState<RunView | null>(null);
+  const [compiling, startCompile] = useTransition();
+  const [running, startRun] = useTransition();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const autoRan = useRef(false);
+
+  const submit = (value = text) => {
+    const v = value.trim();
+    if (!v) return;
+    setText(v);
+    setRun(null);
+    startCompile(async () => {
+      const r = await submitObjectiveAction(v, context);
+      if ("error" in r) toast.error(r.error);
+      else setSubmitted(r.ok);
+    });
+  };
+
+  useEffect(() => {
+    if (initialText && !autoRan.current) {
+      autoRan.current = true;
+      submit(initialText);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const execute = () => {
+    if (!submitted?.plan) return;
+    const planId = submitted.plan.id;
+    startRun(async () => {
+      const r = await runPlanAction(planId);
+      if ("error" in r) toast.error(r.error);
+      else setRun(r.ok);
+    });
+  };
+
+  const stages = stageStates(submitted, run, compiling, running);
+  const spec = useMemo(
+    () => (submitted?.plan && submitted.compile.status === "compiled" ? composeWorkspace(submitted.compile.intent, submitted.plan, run) : null),
+    [submitted, run],
+  );
+  const onDecided = (r: DecisionResult) => {
+    if (r.run) setRun(r.run);
+  };
+  const selection = context.selection[0];
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-5">
+        <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <Sparkles className="size-3.5 text-primary" /> Intent workspace · acting as {role}
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="group relative rounded-xl border bg-card shadow-sm transition-colors focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/20"
+        >
+          <label htmlFor="objective" className="sr-only">
+            Objective
+          </label>
+          <textarea
+            id="objective"
+            ref={inputRef}
+            value={text}
+            maxLength={400}
+            rows={2}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            placeholder="Describe what you want to accomplish…"
+            className="block w-full resize-none bg-transparent px-4 pt-3.5 pb-12 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground"
+          />
+          <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+              {selection ? (
+                <>
+                  <MapPin className="size-3.5 shrink-0" /> Context: {selection.type} {selection.type === "order" ? `#${selection.id}` : selection.id}
+                </>
+              ) : (
+                <>Enter to plan · Shift+Enter for a new line</>
+              )}
+            </span>
+            <button
+              type="submit"
+              disabled={compiling || !text.trim()}
+              aria-label="Plan objective"
+              className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:bg-primary/85 disabled:opacity-40"
+            >
+              {compiling ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
+            </button>
+          </div>
+        </form>
+        {!submitted && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {SUGGESTIONS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => submit(s)}
+                className="rounded-full border bg-background px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:border-ring/40 hover:text-foreground"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {(submitted || compiling) && <Pipeline stages={stages} />}
+
+      {submitted && (
+        <div className={cn("mt-4", compiling && "opacity-60 transition-opacity")}>
+          {submitted.plan && spec ? (
+            <ComposedWorkspace
+              spec={spec}
+              submitted={submitted}
+              run={run}
+              running={running}
+              canApprove={canApprove}
+              onRun={execute}
+              onDecided={onDecided}
+              reading={<ReadingPanel result={submitted} onClarify={(append) => submit(`${submitted.text}${append}`)} onSuggest={(s) => submit(s)} />}
+            />
+          ) : (
+            <div className="max-w-xl">
+              <ReadingPanel result={submitted} onClarify={(append) => submit(`${submitted.text}${append}`)} onSuggest={(s) => submit(s)} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function stageStates(s: SubmitResult | null, run: RunView | null, compiling: boolean, running: boolean): StageState[] {
+  if (compiling) return ["active", "idle", "idle", "idle", "idle"];
+  if (!s) return ["idle", "idle", "idle", "idle", "idle"];
+  const c = s.compile.status;
+  if (c !== "compiled") return [c === "clarification" ? "waiting" : "blocked", "idle", "idle", "idle", "idle"];
+  const p = s.plan!;
+  const planState: StageState = p.steps.length ? (p.ok ? "done" : "partial") : "blocked";
+  const auth: StageState = p.pruned.some((x) => x.reason === "Not permitted") ? "partial" : "done";
+  if (running) return ["done", planState, auth, "active", "idle"];
+  if (!run) return ["done", planState, auth, "idle", "idle"];
+  const anyFail = run.steps.some((x) => x.status === "failed" || x.status === "blocked");
+  const exec: StageState =
+    run.status === "succeeded" ? "done" : run.status === "awaiting_approval" ? "waiting" : run.status === "stale" || run.status === "rejected" ? "partial" : "blocked";
+  const verified = run.steps.filter((x) => x.verification);
+  const ver: StageState = anyFail ? "blocked" : verified.length && verified.every((x) => x.verification!.passed) ? (run.status === "succeeded" ? "done" : "partial") : "idle";
+  return ["done", planState, auth, exec, ver];
+}

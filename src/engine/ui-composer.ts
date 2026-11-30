@@ -1,0 +1,198 @@
+import type { CompiledIntent } from "./intent";
+import type { PlanResult } from "./types";
+
+/**
+ * UI composer. A pure, deterministic function from (compiled intent, plan, run state) to a declarative
+ * workspace specification. The client renders the spec from a fixed component registry; nothing here
+ * (and nothing from the compiler) can produce markup or code.
+ */
+
+export const COMPONENT_IDS = [
+  "plan",
+  "banner_stale",
+  "banner_rejected",
+  "banner_blocked",
+  "approval_panel",
+  "retry_outcome",
+  "reconcile_report",
+  "failure_breakdown",
+  "handoff_card",
+  "task_list",
+  "eligibility_split",
+  "payment_table",
+  "comparison_grid",
+  "report_preview",
+  "shortage_table",
+] as const;
+export type ComponentId = (typeof COMPONENT_IDS)[number];
+
+export type SpecComponent = { id: ComponentId; source?: string; priority: number; width: "full" | "half"; reason: string };
+export type SpecMetric = { label: string; value: string; tone?: "danger" | "success" | "warning" | "info" };
+export type SpecAction = { label: string; href: string; external?: boolean };
+
+export type WorkspaceSpec = {
+  version: 1;
+  domain: "payments" | "products" | "reports" | "inventory";
+  phase: "planned" | "awaiting_approval" | "completed" | "stopped";
+  title: string;
+  subtitle: string;
+  layout: "plan_first" | "results_first";
+  metrics: SpecMetric[];
+  components: SpecComponent[];
+  actions: SpecAction[];
+  /** Why the composer chose this arrangement, shown in the "workspace spec" inspector. */
+  rationale: string[];
+};
+
+export type RunLike = { id: string; status: string; steps: { capability: string; status: string; output: unknown }[] } | null;
+
+const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+const compactInr = (n: number) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(2)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : inr(n));
+
+/** Capability output → presentation component. Mirrors `ui` on the registry entries. */
+const OUTPUT_COMPONENT: Record<string, { id: ComponentId; width: "full" | "half" }> = {
+  "payments.retry": { id: "retry_outcome", width: "full" },
+  "payments.reconcile": { id: "reconcile_report", width: "full" },
+  "payments.diagnose": { id: "failure_breakdown", width: "full" },
+  "approvals.delegate_retry": { id: "handoff_card", width: "full" },
+  "tasks.create_review": { id: "task_list", width: "full" },
+  "payments.check_eligibility": { id: "eligibility_split", width: "full" },
+  "payments.find_failed": { id: "payment_table", width: "full" },
+  "products.compare": { id: "comparison_grid", width: "full" },
+  "reports.aggregate": { id: "report_preview", width: "full" },
+  "inventory.calculate_shortage": { id: "shortage_table", width: "full" },
+};
+
+/** Base priority per domain: what matters most for this kind of objective (higher = earlier). */
+const PRIORITY: Record<WorkspaceSpec["domain"], Partial<Record<ComponentId, number>>> = {
+  payments: { retry_outcome: 90, reconcile_report: 88, failure_breakdown: 80, handoff_card: 75, eligibility_split: 60, task_list: 55, payment_table: 50 },
+  products: { comparison_grid: 90 },
+  reports: { report_preview: 90 },
+  inventory: { shortage_table: 90 },
+};
+
+function domainOf(i: CompiledIntent): WorkspaceSpec["domain"] {
+  if (i.goal === "compare_products") return "products";
+  if (i.goal === "sales_report") return "reports";
+  if (i.goal === "inventory_shortages") return "inventory";
+  return "payments";
+}
+
+const TITLE: Record<CompiledIntent["goal"], string> = {
+  investigate_payment_failures: "Payment investigation",
+  resolve_payment_failures: "Payment resolution",
+  compare_products: "Product comparison",
+  sales_report: "Sales report",
+  inventory_shortages: "Stock shortages",
+};
+
+export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id?: string }, run: RunLike): WorkspaceSpec {
+  const domain = domainOf(intent);
+  const out = (cap: string) => run?.steps.find((s) => s.capability === cap)?.output as Record<string, unknown> | undefined;
+  const rationale: string[] = [];
+  const components: SpecComponent[] = [];
+
+  const phase: WorkspaceSpec["phase"] = !run
+    ? "planned"
+    : run.status === "awaiting_approval"
+      ? "awaiting_approval"
+      : run.status === "succeeded"
+        ? "completed"
+        : "stopped";
+
+  // 1. Phase decides the arrangement.
+  if (phase === "planned") {
+    components.push({ id: "plan", priority: 100, width: "full", reason: "Nothing has run yet: the plan is the primary content" });
+    rationale.push("Before execution the workspace leads with the plan so it can be reviewed.");
+  } else {
+    if (run!.status === "stale") components.push({ id: "banner_stale", priority: 120, width: "full", reason: "Approval expired; user must re-plan" });
+    if (run!.status === "rejected") components.push({ id: "banner_rejected", priority: 120, width: "full", reason: "Approval was rejected" });
+    if (run!.status === "failed") components.push({ id: "banner_blocked", priority: 120, width: "full", reason: "A step failed or was blocked" });
+    if (phase === "awaiting_approval" && out("approvals.request_retry")) {
+      components.push({ id: "approval_panel", source: "approvals.request_retry", priority: 110, width: "full", reason: "A human decision is the only thing blocking progress" });
+      rationale.push("Run is paused at an approval gate, so the approval panel is pinned to the top.");
+    }
+    for (const s of run!.steps) {
+      const c = OUTPUT_COMPONENT[s.capability];
+      if (!c || !s.output) continue;
+      // Suppress redundant views: the eligibility split already lists every failed payment.
+      if (c.id === "payment_table" && out("payments.check_eligibility")) continue;
+      components.push({ id: c.id, source: s.capability, priority: PRIORITY[domain][c.id] ?? 10, width: c.width, reason: `Output of ${s.capability}` });
+    }
+    components.push({ id: "plan", priority: 5, width: "full", reason: "Execution log moves below the results once the run has produced them" });
+    rationale.push(phase === "completed" ? "Run completed: outcomes and verification lead, diagnostics follow." : "Results so far are shown in order of relevance to the objective.");
+  }
+  components.sort((a, b) => b.priority - a.priority);
+
+  // 2. Metrics strip from real outputs.
+  const metrics: SpecMetric[] = [];
+  if (domain === "payments") {
+    const f = out("payments.find_failed") as { total?: number; amount?: number } | undefined;
+    const e = out("payments.check_eligibility") as { eligible?: unknown[]; ineligible?: unknown[] } | undefined;
+    const r = out("payments.retry") as { counts?: { succeeded: number; declined: number }; recoveredAmount?: number } | undefined;
+    const rec = out("payments.reconcile") as { matched?: number; checked?: number } | undefined;
+    // Outcome metrics lead once they exist; investigation metrics fill the remaining slots.
+    if (r?.counts) metrics.push({ label: "Recovered", value: compactInr(r.recoveredAmount ?? 0), tone: "success" }, { label: "Charged / declined", value: `${r.counts.succeeded} / ${r.counts.declined}` });
+    if (rec?.checked != null) metrics.push({ label: "Ledger match", value: `${rec.matched}/${rec.checked}`, tone: rec.matched === rec.checked ? "success" : "danger" });
+    if (f?.total != null) metrics.push({ label: "Failed payments", value: String(f.total), tone: "danger" }, { label: "At risk", value: compactInr(f.amount ?? 0) });
+    if (e?.eligible) metrics.push({ label: "Eligible to retry", value: String(e.eligible.length), tone: "info" }, { label: "Need review", value: String(e.ineligible?.length ?? 0) });
+  } else if (domain === "products") {
+    const c = out("products.compare") as { products?: { id: string; name: string }[]; overall?: { productId: string; wins: number } | null; metrics?: string[] } | undefined;
+    if (c?.products) {
+      const lead = c.products.find((p) => p.id === c.overall?.productId);
+      metrics.push({ label: "Products", value: String(c.products.length) }, { label: "Metrics", value: String(c.metrics?.length ?? 0) });
+      if (lead) metrics.push({ label: "Overall leader", value: lead.name, tone: "success" });
+    }
+  } else if (domain === "reports") {
+    const a = out("reports.aggregate") as { revenue?: number; orders?: number; aov?: number; refunds?: number } | undefined;
+    if (a?.revenue != null) metrics.push({ label: "Revenue", value: compactInr(a.revenue), tone: "success" }, { label: "Orders", value: String(a.orders) }, { label: "Avg. order", value: compactInr(a.aov ?? 0) }, { label: "Refunds", value: String(a.refunds) });
+  } else {
+    const s = out("inventory.calculate_shortage") as { shortages?: unknown[]; units?: number; orders?: number } | undefined;
+    if (s?.shortages) metrics.push({ label: "Short products", value: String(s.shortages.length), tone: s.shortages.length ? "danger" : "success" }, { label: "Units missing", value: String(s.units) }, { label: "Orders affected", value: String(s.orders) });
+  }
+  if (!metrics.length) metrics.push({ label: "Steps", value: String(plan.steps.length) }, { label: "Plan cost", value: String(plan.cost) }, { label: "States explored", value: String(plan.expanded) });
+
+  // 3. Task-specific navigation: where the user would go next, prefiltered.
+  const actions: SpecAction[] = [];
+  const s = intent.scope;
+  if (domain === "payments") {
+    const range = s.range?.key ?? "24h";
+    actions.push({ label: "Failed payments in Payments", href: `/payments?status=failed&range=${range}` });
+    if (out("approvals.delegate_retry") || out("approvals.request_retry")) actions.push({ label: "Approvals", href: "/approvals" });
+  } else if (domain === "products") {
+    actions.push({ label: `${s.category ?? "All"} products by ${s.rankBy ?? "revenue"}`, href: `/products?${new URLSearchParams({ ...(s.category && { category: s.category }), ...(s.rankBy && s.rankBy !== "revenue" && { sort: s.rankBy }) })}` });
+  } else if (domain === "reports") {
+    const e = out("reports.export") as { viewUrl?: string; csvUrl?: string } | undefined;
+    if (e?.viewUrl) actions.push({ label: "Open printable report", href: e.viewUrl }, { label: "Download CSV", href: e.csvUrl!, external: true });
+    actions.push({ label: "Orders in this period", href: `/orders?range=${s.range?.key ?? "30d"}` });
+  } else {
+    actions.push({ label: "Products with shortages", href: `/products?stock=short${s.category ? `&category=${s.category}` : ""}` });
+  }
+  if (run) actions.push({ label: "Audit trail for this run", href: `/audit?run=${run.id}` });
+
+  const subtitle =
+    phase === "planned"
+      ? `${plan.steps.length} steps planned · review, then run`
+      : phase === "awaiting_approval"
+        ? "Paused for approval · nothing has been charged"
+        : phase === "completed"
+          ? "Completed and verified against the database"
+          : run!.status === "stale"
+            ? "Stopped: data changed after the preview"
+            : run!.status === "rejected"
+              ? "Stopped: approval rejected"
+              : "Stopped: a step did not complete";
+
+  return {
+    version: 1,
+    domain,
+    phase,
+    title: TITLE[intent.goal],
+    subtitle,
+    layout: phase === "planned" ? "plan_first" : "results_first",
+    metrics: metrics.slice(0, 6),
+    components,
+    actions,
+    rationale,
+  };
+}

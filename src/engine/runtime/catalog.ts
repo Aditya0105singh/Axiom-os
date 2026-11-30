@@ -1,0 +1,216 @@
+import "server-only";
+import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { schema } from "@/server/db";
+import { listProducts } from "@/server/services/products";
+import { rangeToDates } from "../compiler";
+import type { Implementation, RunCtx } from "./types";
+
+const { orders, orderItems, products, payments, reports, inventory } = schema;
+const SOLD = ["paid", "shipped", "delivered", "refunded"] as const;
+const REVENUE = ["paid", "shipped", "delivered"] as const;
+
+type ProductRow = Awaited<ReturnType<typeof listProducts>>["rows"][number];
+
+const rangeOf = (ctx: RunCtx) => (ctx.intent.scope.range ? rangeToDates(ctx.intent.scope.range, ctx.now) : undefined);
+
+/** Metric direction: which value "wins" a comparison. */
+const BETTER: Record<string, "high" | "low"> = { revenue: "high", units: "high", price: "low", margin: "high", return_rate: "low", rating: "high" };
+const metricValue = (p: ProductRow, m: string) =>
+  m === "revenue" ? p.revenue : m === "units" ? p.units : m === "price" ? p.price : m === "margin" ? p.margin : m === "return_rate" ? p.returnRate : p.rating;
+
+export const catalogImpl: Record<string, Implementation> = {
+  "products.resolve": {
+    async run(ctx) {
+      const s = ctx.intent.scope;
+      const pinned = s.productIds?.length ? s.productIds : ctx.appContext.selection.filter((x) => x.type === "product").map((x) => x.id);
+      const { rows } = await listProducts(
+        pinned.length ? { ids: pinned } : { category: s.category, q: s.productQuery },
+        { pageSize: pinned.length || s.topN || 3, sort: s.rankBy ?? "revenue", range: rangeOf(ctx) },
+      );
+      return {
+        output: { productIds: rows.map((r) => r.id), products: rows.map((r) => ({ id: r.id, name: r.name, sku: r.sku, category: r.category })), rankedBy: s.rankBy ?? "revenue" },
+        summary: `Resolved ${rows.length} product${rows.length === 1 ? "" : "s"}: ${rows.map((r) => r.name).join(", ")}`,
+        resourceType: "product",
+        resourceIds: rows.map((r) => r.id),
+      };
+    },
+    async verify(ctx, r) {
+      const ids = (r.output as { productIds: string[] }).productIds;
+      const [{ n }] = await ctx.db.select({ n: count() }).from(products).where(inArray(products.id, ids.length ? ids : ["__none__"]));
+      const wanted = ctx.intent.scope.productIds?.length ?? ctx.intent.scope.topN ?? 3;
+      return { passed: Number(n) === ids.length && ids.length >= Math.min(2, wanted), detail: `${n} of ${ids.length} resolved products exist; at least 2 needed to compare` };
+    },
+  },
+
+  "products.compare": {
+    async run(ctx) {
+      const ids = (ctx.outputs["products.resolve"] as { productIds: string[] } | undefined)?.productIds ?? ctx.intent.scope.productIds ?? [];
+      const { rows } = await listProducts({ ids }, { pageSize: ids.length || 1, sort: ctx.intent.scope.rankBy ?? "revenue", range: rangeOf(ctx) });
+      const metrics = ctx.intent.scope.metrics ?? ["revenue", "units", "price", "margin", "return_rate", "rating"];
+      const leaders: Record<string, string> = {};
+      for (const m of metrics) {
+        const sorted = [...rows].sort((a, b) => (BETTER[m] === "high" ? metricValue(b, m) - metricValue(a, m) : metricValue(a, m) - metricValue(b, m)));
+        if (sorted[0]) leaders[m] = sorted[0].id;
+      }
+      const wins = new Map<string, number>();
+      for (const id of Object.values(leaders)) wins.set(id, (wins.get(id) ?? 0) + 1);
+      const overall = [...wins.entries()].sort((a, b) => b[1] - a[1])[0];
+      return {
+        output: {
+          metrics,
+          better: BETTER,
+          products: rows.map((p) => ({ id: p.id, name: p.name, sku: p.sku, category: p.category, brand: p.brand, revenue: p.revenue, units: p.units, price: p.price, margin: p.margin, return_rate: p.returnRate, rating: p.rating, reviewCount: p.reviewCount, onHand: p.onHand })),
+          leaders,
+          overall: overall ? { productId: overall[0], wins: overall[1] } : null,
+          period: rangeOf(ctx)?.label ?? "All time",
+        },
+        summary: overall ? `${rows.find((r) => r.id === overall[0])?.name} leads on ${overall[1]} of ${metrics.length} metrics` : "Nothing to compare",
+        resourceType: "product",
+        resourceIds: rows.map((r) => r.id),
+      };
+    },
+    async verify(_ctx, r) {
+      const o = r.output as { products: Record<string, unknown>[]; metrics: string[] };
+      const complete = o.products.every((p) => o.metrics.every((m) => typeof p[m] === "number" && Number.isFinite(p[m] as number)));
+      return { passed: o.products.length >= 2 && complete, detail: `${o.products.length} products × ${o.metrics.length} metrics computed` };
+    },
+  },
+
+  "reports.aggregate": {
+    async run(ctx) {
+      const r = rangeOf(ctx)!;
+      const cat = ctx.intent.scope.category;
+      const inRange = and(gte(orders.createdAt, r.from), lt(orders.createdAt, r.to));
+      const catCond = cat ? eq(products.category, cat) : undefined;
+      const [totals] = await ctx.db
+        .select({
+          revenue: sql<number>`coalesce(sum(${orders.total}) filter (where ${inArray(orders.status, [...REVENUE])}),0)::float`,
+          orders: sql<number>`count(*) filter (where ${inArray(orders.status, [...REVENUE])})::int`,
+          refunds: sql<number>`count(*) filter (where ${eq(orders.status, "refunded")})::int`,
+          refundAmount: sql<number>`coalesce(sum(${orders.total}) filter (where ${eq(orders.status, "refunded")}),0)::float`,
+          cancelled: sql<number>`count(*) filter (where ${eq(orders.status, "cancelled")})::int`,
+        })
+        .from(orders)
+        .where(cat ? and(inRange, sql`exists (select 1 from ${orderItems} oi join ${products} p on p.id = oi.product_id where oi.order_id = ${orders.id} and p.category = ${cat})`) : inRange);
+      const byCategory = await ctx.db
+        .select({
+          category: products.category,
+          revenue: sql<number>`coalesce(sum(${orderItems.qty} * ${orderItems.unitPrice}) filter (where ${inArray(orders.status, [...REVENUE])}),0)::float`,
+          units: sql<number>`coalesce(sum(${orderItems.qty}) filter (where ${inArray(orders.status, [...SOLD])}),0)::int`,
+          returned: sql<number>`coalesce(sum(${orderItems.returnedQty}),0)::int`,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orders.id, orderItems.orderId))
+        .innerJoin(products, eq(products.id, orderItems.productId))
+        .where(and(inRange, catCond))
+        .groupBy(products.category)
+        .orderBy(sql`2 desc`);
+      const [fail] = await ctx.db
+        .select({ n: count(), amount: sql<number>`coalesce(sum(${payments.amount}),0)::float` })
+        .from(payments)
+        .where(and(eq(payments.status, "failed"), gte(payments.createdAt, r.from), lt(payments.createdAt, r.to)));
+      const categories = byCategory.map((c) => ({ ...c, revenue: Number(c.revenue), returnRate: c.units ? c.returned / c.units : 0 }));
+      const revenue = Number(totals.revenue);
+      const report = {
+        title: `Sales report${cat ? ` · ${cat}` : ""} · ${r.label}`,
+        period: { label: r.label, from: r.from.toISOString(), to: r.to.toISOString() },
+        revenue,
+        orders: totals.orders,
+        aov: totals.orders ? revenue / totals.orders : 0,
+        refunds: totals.refunds,
+        refundAmount: Number(totals.refundAmount),
+        cancelled: totals.cancelled,
+        failedPayments: Number(fail.n),
+        failedAmount: Number(fail.amount),
+        categories,
+      };
+      return { output: report, summary: `${report.title}: ₹${Math.round(revenue).toLocaleString("en-IN")} from ${report.orders} orders` };
+    },
+    async verify(ctx, r) {
+      const o = r.output as { revenue: number; categories: { revenue: number }[] };
+      if (ctx.intent.scope.category) return { passed: true, detail: "Category-filtered report; line totals not compared with order totals" };
+      const lines = o.categories.reduce((a, c) => a + c.revenue, 0);
+      const ok = Math.abs(lines - o.revenue) <= Math.max(1, o.revenue * 0.0001);
+      return { passed: ok, detail: `Category lines sum to ₹${Math.round(lines).toLocaleString("en-IN")}; order totals ₹${Math.round(o.revenue).toLocaleString("en-IN")}` };
+    },
+  },
+
+  "reports.export": {
+    async run(ctx) {
+      const data = ctx.outputs["reports.aggregate"] as { title: string };
+      const id = `rpt_${ctx.runId}`;
+      await ctx.db
+        .insert(reports)
+        .values({ id, userId: ctx.actor.id, title: data.title, params: { scope: ctx.intent.scope }, data, workflowRunId: ctx.runId, createdAt: ctx.now })
+        .onConflictDoNothing();
+      const format = ctx.intent.scope.exportFormat ?? "csv";
+      return {
+        output: { reportId: id, format, csvUrl: `/api/reports/${id}/csv`, viewUrl: `/reports/${id}` },
+        summary: `Saved "${data.title}" (${format.toUpperCase()})`,
+        resourceType: "report",
+        resourceIds: [id],
+        before: null,
+        after: { report: id },
+      };
+    },
+    async verify(ctx, r) {
+      const o = r.output as { reportId: string };
+      const [row] = await ctx.db.select({ data: reports.data }).from(reports).where(eq(reports.id, o.reportId));
+      const agg = ctx.outputs["reports.aggregate"] as { revenue: number };
+      const stored = row?.data as { revenue?: number } | undefined;
+      return { passed: !!stored && stored.revenue === agg.revenue, detail: stored ? "Stored report matches the computed figures" : "Report not found after export" };
+    },
+  },
+
+  "inventory.check_stock": {
+    async run(ctx) {
+      const cat = ctx.intent.scope.category;
+      const rows = await ctx.db
+        .select({ id: products.id, name: products.name, sku: products.sku, category: products.category, onHand: inventory.onHand, reserved: inventory.reserved, reorderPoint: inventory.reorderPoint })
+        .from(inventory)
+        .innerJoin(products, eq(products.id, inventory.productId))
+        .where(cat ? eq(products.category, cat) : undefined);
+      return { output: { stock: rows, total: rows.length }, summary: `Checked stock for ${rows.length} products`, resourceType: "product", resourceIds: [] };
+    },
+    async verify(ctx, r) {
+      const cat = ctx.intent.scope.category;
+      const [{ n }] = await ctx.db.select({ n: count() }).from(products).where(cat ? eq(products.category, cat) : undefined);
+      const got = (r.output as { total: number }).total;
+      return { passed: Number(n) === got, detail: `Stock read for ${got} of ${n} products in scope` };
+    },
+  },
+
+  "inventory.calculate_shortage": {
+    async run(ctx) {
+      const { stock } = ctx.outputs["inventory.check_stock"] as { stock: { id: string; name: string; sku: string; category: string; onHand: number; reserved: number }[] };
+      const short = stock.filter((s) => s.onHand < s.reserved).map((s) => ({ ...s, shortBy: s.reserved - s.onHand }));
+      const ids = short.map((s) => s.id);
+      const affected = ids.length
+        ? await ctx.db
+            .select({ productId: orderItems.productId, orders: sql<number>`count(distinct ${orders.id})::int` })
+            .from(orderItems)
+            .innerJoin(orders, eq(orders.id, orderItems.orderId))
+            .where(and(inArray(orderItems.productId, ids), eq(orders.status, "paid")))
+            .groupBy(orderItems.productId)
+        : [];
+      const byId = new Map(affected.map((a) => [a.productId, a.orders]));
+      const rows = short.map((s) => ({ ...s, affectedOrders: byId.get(s.id) ?? 0 })).sort((a, b) => b.shortBy - a.shortBy);
+      return {
+        output: { shortages: rows, units: rows.reduce((a, r) => a + r.shortBy, 0), orders: rows.reduce((a, r) => a + r.affectedOrders, 0) },
+        summary: rows.length ? `${rows.length} products short by ${rows.reduce((a, r) => a + r.shortBy, 0)} units across ${rows.reduce((a, r) => a + r.affectedOrders, 0)} paid orders` : "No shortages",
+        resourceType: "product",
+        resourceIds: ids,
+      };
+    },
+    async verify(ctx, r) {
+      const o = r.output as { shortages: unknown[] };
+      const cat = ctx.intent.scope.category;
+      const [{ n }] = await ctx.db
+        .select({ n: count() })
+        .from(inventory)
+        .innerJoin(products, eq(products.id, inventory.productId))
+        .where(and(sql`${inventory.onHand} < ${inventory.reserved}`, cat ? eq(products.category, cat) : undefined));
+      return { passed: Number(n) === o.shortages.length, detail: `Independent query finds ${n} short products; step found ${o.shortages.length}` };
+    },
+  },
+};
