@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run db:ensure && npm run build",
+  "crons": [{ "path": "/api/cron/reset", "schedule": "30 19 * * *" }]
+}

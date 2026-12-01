@@ -6,6 +6,7 @@ import { requireUser } from "@/server/auth/current-user";
 import { ROLES } from "@/server/auth/permissions";
 import { getRun, startRun, submitObjective } from "@/engine/pipeline";
 import { simulateScenario } from "@/engine/counterfactual";
+import { limited } from "@/server/security/rate-limit";
 
 const TextSchema = z.string().trim().min(1).max(400);
 /** Steps are paced for visibility in the UI only; recorded durations exclude the pacing. */
@@ -13,6 +14,8 @@ const UI_PACE_MS = 280;
 
 export async function submitObjectiveAction(text: string, context: unknown) {
   const user = await requireUser();
+  const rl = await limited("objective");
+  if (rl) return { error: rl } as const;
   const parsed = TextSchema.safeParse(text);
   if (!parsed.success) return { error: "Objectives must be between 1 and 400 characters." } as const;
   try {
@@ -25,6 +28,8 @@ export async function submitObjectiveAction(text: string, context: unknown) {
 /** Starts a run in the background and returns immediately; poll `getRunAction` for live status. */
 export async function runPlanAction(planId: string, opts: { live?: boolean } = {}) {
   const user = await requireUser();
+  const rl = await limited("run");
+  if (rl) return { error: rl } as const;
   if (!/^pln_[a-f0-9]{16}$/.test(planId)) return { error: "Invalid plan id." } as const;
   try {
     return { ok: await startRun(user, planId, opts.live ? { schedule: after, paceMs: UI_PACE_MS } : {}) } as const;
@@ -53,6 +58,8 @@ const ScenarioSchema = z.object({
 /** IntentLens: re-plan under hypothetical conditions. Read-only; nothing it returns can be executed. */
 export async function simulateScenarioAction(planId: string, scenario: z.input<typeof ScenarioSchema>) {
   const user = await requireUser();
+  const rl = await limited("scenario");
+  if (rl) return { error: rl } as const;
   const s = ScenarioSchema.safeParse(scenario);
   if (!/^pln_[a-f0-9]{16}$/.test(planId) || !s.success) return { error: "Invalid scenario." } as const;
   try {

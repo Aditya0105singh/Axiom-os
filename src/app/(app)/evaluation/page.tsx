@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { EvaluationLab } from "./evaluation-lab";
 
 export const metadata: Metadata = { title: "Evaluation Lab" };
+// The benchmark runs in after() from a server action on this page; give it room on serverless.
+export const maxDuration = 300;
 
 export default async function EvaluationPage() {
   await requireUser();

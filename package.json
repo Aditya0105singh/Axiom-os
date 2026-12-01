@@ -11,8 +11,10 @@
     "db:generate": "drizzle-kit generate",
     "db:setup": "tsx scripts/db.ts setup",
     "db:seed": "tsx scripts/db.ts seed",
+    "db:ensure": "tsx scripts/db.ts ensure",
     "db:inspect": "tsx scripts/inspect.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -45,6 +47,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite-socket": "^0.3.1",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
     "@types/react": "^19",

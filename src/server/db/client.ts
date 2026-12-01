@@ -14,10 +14,12 @@ export function createDb(): PostgresJsDatabase<typeof schema> {
   const url = process.env.DATABASE_URL;
   if (url) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const postgres = require("postgres");
+    const pg = require("postgres");
+    const postgres = pg.default ?? pg; // CJS/ESM interop differs between tsx scripts and the Next bundle
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { drizzle } = require("drizzle-orm/postgres-js");
-    const client = postgres(url, { prepare: false, max: 5 });
+    // prepare:false for Neon's PgBouncer pooler. DB_POOL_MAX tunes connections per server instance.
+    const client = postgres(url, { prepare: false, max: Number(process.env.DB_POOL_MAX) || 5 });
     return drizzle(client, { schema });
   }
   // eslint-disable-next-line @typescript-eslint/no-require-imports

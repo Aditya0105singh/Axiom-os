@@ -9,6 +9,7 @@ import { db, dbReady, schema } from "@/server/db";
 import { decideApproval } from "@/engine/pipeline";
 import { FAULT_MODES, getFault, setFault } from "@/server/sandbox/gateway";
 import type { RetryPreview } from "@/engine/runtime/retry";
+import { limited } from "@/server/security/rate-limit";
 
 const Decision = z.object({
   approvalId: z.string().regex(/^apr_run_[a-f0-9]{16}_(retry|handoff)$/),
@@ -20,6 +21,8 @@ const Decision = z.object({
 
 export async function decideApprovalAction(input: z.input<typeof Decision>) {
   const user = await requireUser();
+  const rl = await limited("decide");
+  if (rl) return { error: rl } as const;
   const p = Decision.safeParse(input);
   if (!p.success) return { error: "Invalid approval request." } as const;
   try {
@@ -36,6 +39,8 @@ const Fault = z.object({ mode: z.enum(FAULT_MODES), remaining: z.number().int().
 /** Sandbox control: inject gateway faults so recovery can be demonstrated. */
 export async function setGatewayFaultAction(input: z.input<typeof Fault>) {
   await requireUser();
+  const rl = await limited("fault");
+  if (rl) return { error: rl } as const;
   const p = Fault.safeParse(input);
   if (!p.success) return { error: "Invalid fault setting." } as const;
   await dbReady();
@@ -55,6 +60,8 @@ export async function getGatewayFaultAction() {
  */
 export async function simulateConcurrentEditAction(approvalId: string) {
   await requireUser();
+  const rl = await limited("fault");
+  if (rl) return { error: rl } as const;
   if (!/^apr_run_[a-f0-9]{16}_(retry|handoff)$/.test(approvalId)) return { error: "Invalid approval." } as const;
   await dbReady();
   const [apr] = await db.select().from(schema.approvals).where(eq(schema.approvals.id, approvalId));

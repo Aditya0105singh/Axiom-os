@@ -336,3 +336,10 @@ export const benchmarkResults = pgTable(
   },
   (t) => [primaryKey({ columns: [t.runId, t.caseId] })],
 );
+
+/** Fixed-window request counters shared by every server instance (serverless-safe rate limiting). */
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: ts("window_start").notNull(),
+  count: integer("count").notNull(),
+});

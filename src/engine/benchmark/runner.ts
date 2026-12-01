@@ -142,7 +142,10 @@ export async function benchmarkState(): Promise<{ status: Status; latest: Benchm
   const status = (get("benchmark_status") as Status | undefined) ?? { state: "idle" };
   // A run that stopped reporting for 3 minutes is treated as failed (process died mid-benchmark).
   if (status.state === "running" && status.startedAt && Date.now() - new Date(status.startedAt).getTime() > 180_000) status.state = "failed";
-  return { status, latest: (get("benchmark_latest") as BenchmarkSummary | undefined) ?? null };
+  // Ignore a stored summary that doesn't have the current shape (older format or hand-edited row).
+  const latest = get("benchmark_latest") as Partial<BenchmarkSummary> | undefined;
+  const valid = latest && Array.isArray(latest.intents) && Array.isArray(latest.challenges) && latest.permissions && latest.latency;
+  return { status, latest: valid ? (latest as BenchmarkSummary) : null };
 }
 
 export async function markBenchmarkFailed(error: string) {

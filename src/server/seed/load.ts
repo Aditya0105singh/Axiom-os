@@ -6,7 +6,6 @@ import { generateDataset } from "./generate";
 type DB = PostgresJsDatabase<typeof S>;
 
 const ALL_TABLES = [
-  "benchmark_results",
   "demo_settings",
   "gateway_attempts",
   "idempotency_keys",
@@ -43,18 +42,26 @@ export const BENCH_SIZE: SeedSize = { customers: 400, products: 240, orders: 150
 export async function resetAndSeed(db: DB, now = new Date(), size?: SeedSize) {
   const started = Date.now();
   const d = generateDataset(now, size);
-  await db.execute(sql.raw(`TRUNCATE ${ALL_TABLES.map((t) => `"${t}"`).join(", ")} CASCADE`));
-  await insertChunked(db, S.users, d.users);
-  await insertChunked(db, S.customers, d.customers);
-  await insertChunked(db, S.products, d.products);
-  await insertChunked(db, S.inventory, d.inventory);
-  await insertChunked(db, S.orders, d.orders);
-  await insertChunked(db, S.orderItems, d.orderItems);
-  await insertChunked(db, S.payments, d.payments);
-  await db.insert(S.demoSettings).values([
-    { key: "seeded_at", value: now.toISOString() },
-    { key: "gateway_fault", value: { mode: "off" } },
-  ]);
+  // One transaction: concurrent readers keep seeing the old data until the new set commits.
+  // Benchmark evidence (results table + latest summary) describes the code, not the data, so it survives resets.
+  await db.transaction(async (tx) => {
+    const kept = await tx.select().from(S.demoSettings).where(sql`${S.demoSettings.key} like 'benchmark_%'`);
+    await tx.execute(sql.raw(`TRUNCATE ${ALL_TABLES.map((t) => `"${t}"`).join(", ")} CASCADE`));
+    const t = tx as unknown as DB;
+    await insertChunked(t, S.users, d.users);
+    await insertChunked(t, S.customers, d.customers);
+    await insertChunked(t, S.products, d.products);
+    await insertChunked(t, S.inventory, d.inventory);
+    await insertChunked(t, S.orders, d.orders);
+    await insertChunked(t, S.orderItems, d.orderItems);
+    await insertChunked(t, S.payments, d.payments);
+    await tx.insert(S.demoSettings).values([
+      { key: "seeded_at", value: now.toISOString() },
+      { key: "gateway_fault", value: { mode: "off" } },
+      // A benchmark that was mid-run when the data was reset is reported as interrupted, not left "running".
+      ...kept.filter((k) => k.key !== "benchmark_status" || (k.value as { state?: string })?.state !== "running"),
+    ]);
+  });
   return {
     ms: Date.now() - started,
     counts: {
