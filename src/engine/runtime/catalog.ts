@@ -5,7 +5,7 @@ import { listProducts } from "@/server/services/products";
 import { rangeToDates } from "../compiler";
 import type { Implementation, RunCtx } from "./types";
 
-const { orders, orderItems, products, payments, reports, inventory } = schema;
+const { orders, orderItems, products, payments, reports, inventory, restockDrafts } = schema;
 const SOLD = ["paid", "shipped", "delivered", "refunded"] as const;
 const REVENUE = ["paid", "shipped", "delivered"] as const;
 
@@ -177,6 +177,50 @@ export const catalogImpl: Record<string, Implementation> = {
       const [{ n }] = await ctx.db.select({ n: count() }).from(products).where(cat ? eq(products.category, cat) : undefined);
       const got = (r.output as { total: number }).total;
       return { passed: Number(n) === got, detail: `Stock read for ${got} of ${n} products in scope` };
+    },
+  },
+
+  "inventory.create_restock_draft": {
+    async run(ctx) {
+      const { shortages } = ctx.outputs["inventory.calculate_shortage"] as { shortages: { id: string; name: string; sku: string; shortBy: number; affectedOrders: number }[] };
+      if (!shortages.length) return { output: { drafts: [], units: 0, cost: 0 }, summary: "No shortages, so no restock drafts were needed", halt: "Nothing to restock" };
+      const stock = await ctx.db
+        .select({ id: products.id, cost: products.cost, reorderPoint: inventory.reorderPoint })
+        .from(products)
+        .innerJoin(inventory, eq(inventory.productId, products.id))
+        .where(inArray(products.id, shortages.map((x) => x.id)));
+      const byId = new Map(stock.map((x) => [x.id, x]));
+      const rows = shortages.map((sh) => {
+        const p = byId.get(sh.id)!;
+        const quantity = sh.shortBy + p.reorderPoint; // cover paid orders, then restore the buffer
+        return {
+          id: `rsd_${ctx.runId}_${sh.id}`,
+          productId: sh.id,
+          quantity,
+          unitCost: p.cost,
+          reason: `Short ${sh.shortBy} for ${sh.affectedOrders} paid order(s); +${p.reorderPoint} reorder buffer`,
+          status: "draft" as const,
+          createdBy: ctx.actor.id,
+          workflowRunId: ctx.runId,
+          createdAt: ctx.now,
+        };
+      });
+      await ctx.db.insert(restockDrafts).values(rows).onConflictDoNothing();
+      const cost = rows.reduce((a, r) => a + r.quantity * r.unitCost, 0);
+      return {
+        output: { drafts: rows.map((r) => ({ ...r, name: shortages.find((x) => x.id === r.productId)!.name, sku: shortages.find((x) => x.id === r.productId)!.sku, total: r.quantity * r.unitCost })), units: rows.reduce((a, r) => a + r.quantity, 0), cost },
+        summary: `Drafted ${rows.length} restock orders (${rows.reduce((a, r) => a + r.quantity, 0)} units, ₹${Math.round(cost).toLocaleString("en-IN")} at cost)`,
+        resourceType: "restock_draft",
+        resourceIds: rows.map((r) => r.id),
+        before: null,
+        after: rows.map((r) => ({ id: r.id, product: r.productId, quantity: r.quantity })),
+      };
+    },
+    async verify(ctx, r) {
+      const o = r.output as { drafts: { id: string }[] };
+      if (!o.drafts.length) return { passed: true, detail: "No drafts expected" };
+      const [{ n }] = await ctx.db.select({ n: count() }).from(restockDrafts).where(eq(restockDrafts.workflowRunId, ctx.runId));
+      return { passed: Number(n) === o.drafts.length, detail: `${n} drafts stored for this run, expected ${o.drafts.length}` };
     },
   },
 

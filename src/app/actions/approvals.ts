@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { eq, sql } from "drizzle-orm";
 import { requireUser } from "@/server/auth/current-user";
@@ -13,6 +14,8 @@ const Decision = z.object({
   approvalId: z.string().regex(/^apr_run_[a-f0-9]{16}_(retry|handoff)$/),
   decision: z.enum(["approved", "rejected"]),
   note: z.string().max(280).optional(),
+  /** Continue execution in the background and let the caller poll (workspace). */
+  live: z.boolean().optional(),
 });
 
 export async function decideApprovalAction(input: z.input<typeof Decision>) {
@@ -20,7 +23,7 @@ export async function decideApprovalAction(input: z.input<typeof Decision>) {
   const p = Decision.safeParse(input);
   if (!p.success) return { error: "Invalid approval request." } as const;
   try {
-    const r = await decideApproval(user, p.data.approvalId, p.data.decision, p.data.note);
+    const r = await decideApproval(user, p.data.approvalId, p.data.decision, p.data.note, p.data.live ? { schedule: after, paceMs: 280 } : {});
     revalidatePath("/approvals");
     return { ok: r } as const;
   } catch (e) {

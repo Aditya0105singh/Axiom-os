@@ -155,8 +155,21 @@ const toStep = (c: CapabilityMeta): PlanStep => ({
  * Plans the cheapest valid workflow for `goal` given the actor's permissions and the facts that already hold.
  * Optimality is relative to the registered capabilities, the fact model and the declared costs.
  */
-export function plan(goal: Goal, actor: Actor, initial: Fact[] = [], pool: CapabilityMeta[] = CAPABILITIES): PlanResult {
+export function plan(
+  goal: Goal,
+  actor: Actor,
+  initial: Fact[] = [],
+  pool: CapabilityMeta[] = CAPABILITIES,
+  opts: { unavailable?: { capability: string; reason: string }[] } = {},
+): PlanResult {
   const pruned: PrunedAction[] = [];
+  // Scenario constraints (IntentLens): capabilities that exist but can't be used under the hypothetical conditions.
+  const fullPool = pool; // kept for explaining blockers, including scenario-unavailable capabilities
+  const off = new Map((opts.unavailable ?? []).map((u) => [u.capability, u.reason]));
+  if (off.size) {
+    for (const c of pool) if (off.has(c.id)) pruned.push({ capability: c.id, title: c.title, reason: "Unavailable in scenario", detail: off.get(c.id) });
+    pool = pool.filter((c) => !off.has(c.id));
+  }
   const relevant = relevantFacts(goal, pool);
   const candidates: CapabilityMeta[] = [];
   for (const c of pool) {
@@ -226,8 +239,8 @@ export function plan(goal: Goal, actor: Actor, initial: Fact[] = [], pool: Capab
   const reachable = goal.requirements.filter((r) => {
     if (r.anyOf.some((f) => reach & BIT.get(f)!)) return true;
     // Walk the whole dependency chain: a requirement can be blocked by a step several hops upstream.
-    const chain = relevantFacts({ requirements: [r] }, pool);
-    const blockers = pruned.filter((p) => pool.find((c) => c.id === p.capability)?.produces.some((f) => chain.has(f)));
+    const chain = relevantFacts({ requirements: [r] }, fullPool);
+    const blockers = pruned.filter((p) => fullPool.find((c) => c.id === p.capability)?.produces.some((f) => chain.has(f)));
     unmet.push({
       label: r.label,
       reason: blockers.length ? blockers.map((b) => `${b.title}: ${b.detail ?? b.reason}`).join("; ") : "No registered capability can achieve this",

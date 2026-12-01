@@ -24,6 +24,7 @@ export function ApprovalPanel({
   canDecide,
   cannotReason,
   onDecided,
+  live = false,
 }: {
   approvalId: string;
   kind: "retry_gate" | "retry_handoff";
@@ -32,6 +33,7 @@ export function ApprovalPanel({
   canDecide: boolean;
   cannotReason?: string | null;
   onDecided: (r: DecisionResult) => void;
+  live?: boolean;
 }) {
   const [note, setNote] = useState("");
   const [pending, start] = useTransition();
@@ -47,7 +49,7 @@ export function ApprovalPanel({
   const decide = (decision: "approved" | "rejected") => {
     setActing(decision);
     start(async () => {
-      const r = await decideApprovalAction({ approvalId, decision, note: note.trim() || undefined });
+      const r = await decideApprovalAction({ approvalId, decision, note: note.trim() || undefined, live });
       setActing(null);
       if ("error" in r) return void toast.error(r.error);
       if (r.ok.stale?.length) toast.warning(`Approval expired: ${r.ok.stale.length} record changed after the preview. Nothing was charged.`);

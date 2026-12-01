@@ -17,6 +17,7 @@ const ALL_TABLES = [
   "workflow_plans",
   "intent_requests",
   "reports",
+  "restock_drafts",
   "tasks",
   "payments",
   "order_items",

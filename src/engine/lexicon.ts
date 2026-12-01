@@ -104,6 +104,12 @@ export const SUGGESTIONS = [
   "Which products can't fulfil paid orders right now?",
 ];
 
+/** Asking AXIOM to *act* on shortages, not just find them. */
+export const RESTOCK_ACTION = new RegExp(
+  "\\b(?:prepare|draft|create|raise|generate|make|place|plan)\\b[\\w\\s'-]{0,30}\\b(?:restock(?:ing)?|replenish\\w*|purchase orders?|reorders?|pos?)\\b|\\b(?:and|then) (?:restock|replenish|reorder)\\b|^(?:restock|replenish|reorder)\\b",
+  "i",
+);
+
 /** Report questions phrased without the word "report". */
 export const REPORT_QUESTION = w(
   "how (?:did|do|are|is|was|were) (?:we|sales|business|revenue|things)(?: doing| do| going| look(?:ing)?)?|what (?:was|were|is|are) (?:our |the )?(?:revenue|sales|refunds|turnover|gmv)|category performance|sales numbers|business summary|revenue summary",

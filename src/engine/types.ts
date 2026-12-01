@@ -21,6 +21,7 @@ export const FACTS = [
   "inventory.shortages_computed",
   "orders.resolved",
   "app.view_resolved",
+  "restock.drafted",
 ] as const;
 export type Fact = (typeof FACTS)[number];
 

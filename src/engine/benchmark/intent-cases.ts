@@ -88,6 +88,9 @@ const dev: [string, IntentExpect, IntentCase["selection"]?][] = [
   ["which items need restocking", { goal: "inventory_shortages" }],
   ["low inventory laptops", { goal: "inventory_shortages", scope: { category: "Laptops" } }],
   ["can we fulfil all paid orders?", { goal: "inventory_shortages" }],
+  ["Find products that can't fulfil paid orders and prepare replenishment requests", { goal: "inventory_shortages", outcomes: ["restock"] }],
+  ["draft purchase orders for the laptops that are short", { goal: "inventory_shortages", outcomes: ["restock"], scope: { category: "Laptops" } }],
+  ["check stock shortages and restock them", { goal: "inventory_shortages", outcomes: ["restock"] }],
   // ── Navigation ──
   ["show me orders from Pune", { goal: "navigate", scope: { page: "orders", city: "Pune" } }],
   ["open order 10001", { goal: "navigate", scope: { page: "order", orderNumber: 10001 } }],

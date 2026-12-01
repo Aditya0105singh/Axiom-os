@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Loader2, MapPin, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { runPlanAction, submitObjectiveAction } from "@/app/actions/intent";
+import { getRunAction, runPlanAction, submitObjectiveAction } from "@/app/actions/intent";
 import type { DecisionResult, RunView, SubmitResult } from "@/engine/pipeline";
 import { composeWorkspace } from "@/engine/ui-composer";
 import type { AppContext } from "@/engine/intent";
@@ -63,13 +63,33 @@ export function IntentWorkspace({ initialText, context, role, canApprove, autoGo
     if (!submitted?.plan) return;
     const planId = submitted.plan.id;
     startRun(async () => {
-      const r = await runPlanAction(planId);
+      const r = await runPlanAction(planId, { live: true });
       if ("error" in r) toast.error(r.error);
       else setRun(r.ok);
     });
   };
 
-  const stages = stageStates(submitted, run, compiling, running);
+  // Live status: poll while the run executes in the background. Every update is real persisted state.
+  const runId = run?.id;
+  const runStatus = run?.status;
+  useEffect(() => {
+    if (!runId || runStatus !== "running") return;
+    let stop = false;
+    const tick = async () => {
+      const r = await getRunAction(runId);
+      if (stop) return;
+      const next = "ok" in r ? r.ok : undefined;
+      if (next) setRun(next);
+      if (!next || next.status === "running") timer = setTimeout(tick, 350);
+    };
+    let timer = setTimeout(tick, 350);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [runId, runStatus]);
+
+  const stages = stageStates(submitted, run, compiling, running || runStatus === "running");
   const spec = useMemo(
     () => (submitted?.plan && submitted.compile.status === "compiled" ? composeWorkspace(submitted.compile.intent, submitted.plan, run) : null),
     [submitted, run],

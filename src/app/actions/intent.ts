@@ -1,10 +1,15 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/current-user";
-import { startRun, submitObjective } from "@/engine/pipeline";
+import { ROLES } from "@/server/auth/permissions";
+import { getRun, startRun, submitObjective } from "@/engine/pipeline";
+import { simulateScenario } from "@/engine/counterfactual";
 
 const TextSchema = z.string().trim().min(1).max(400);
+/** Steps are paced for visibility in the UI only; recorded durations exclude the pacing. */
+const UI_PACE_MS = 280;
 
 export async function submitObjectiveAction(text: string, context: unknown) {
   const user = await requireUser();
@@ -17,12 +22,42 @@ export async function submitObjectiveAction(text: string, context: unknown) {
   }
 }
 
-export async function runPlanAction(planId: string) {
+/** Starts a run in the background and returns immediately; poll `getRunAction` for live status. */
+export async function runPlanAction(planId: string, opts: { live?: boolean } = {}) {
   const user = await requireUser();
   if (!/^pln_[a-f0-9]{16}$/.test(planId)) return { error: "Invalid plan id." } as const;
   try {
-    return { ok: await startRun(user, planId) } as const;
+    return { ok: await startRun(user, planId, opts.live ? { schedule: after, paceMs: UI_PACE_MS } : {}) } as const;
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Execution failed." } as const;
+  }
+}
+
+export async function getRunAction(runId: string) {
+  const user = await requireUser();
+  if (!/^run_[a-f0-9]{16}$/.test(runId)) return { error: "Invalid run id." } as const;
+  try {
+    return { ok: await getRun(user, runId, { schedule: after, paceMs: UI_PACE_MS }) } as const;
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Run not found." } as const;
+  }
+}
+
+const ScenarioSchema = z.object({
+  gatewayDown: z.boolean().optional(),
+  noApprover: z.boolean().optional(),
+  maxAmount: z.number().positive().max(1e8).optional(),
+  role: z.enum(ROLES).optional(),
+});
+
+/** IntentLens: re-plan under hypothetical conditions. Read-only; nothing it returns can be executed. */
+export async function simulateScenarioAction(planId: string, scenario: z.input<typeof ScenarioSchema>) {
+  const user = await requireUser();
+  const s = ScenarioSchema.safeParse(scenario);
+  if (!/^pln_[a-f0-9]{16}$/.test(planId) || !s.success) return { error: "Invalid scenario." } as const;
+  try {
+    return { ok: await simulateScenario(user, planId, s.data) } as const;
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Simulation failed." } as const;
   }
 }

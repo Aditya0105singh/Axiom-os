@@ -225,6 +225,22 @@ export const CAPABILITIES: CapabilityMeta[] = [
     ui: ["shortage_table"],
   },
 
+  {
+    id: "inventory.create_restock_draft",
+    title: "Draft restock orders",
+    description: "Create one purchase draft per short product: shortage plus reorder buffer, at current unit cost. Drafts don't spend money.",
+    kind: "write",
+    permission: "inventory.write",
+    requires: ["inventory.shortages_computed"],
+    produces: ["restock.drafted"],
+    cost: 2,
+    risk: "low",
+    approval: false,
+    idempotent: true,
+    mutates: true,
+    ui: ["restock_drafts"],
+  },
+
   /* ── Navigation ───────────────────────────────────────── */
   {
     id: "app.navigate",

@@ -24,6 +24,7 @@ export const COMPONENT_IDS = [
   "report_preview",
   "shortage_table",
   "navigation_card",
+  "restock_drafts",
 ] as const;
 export type ComponentId = (typeof COMPONENT_IDS)[number];
 
@@ -63,6 +64,7 @@ const OUTPUT_COMPONENT: Record<string, { id: ComponentId; width: "full" | "half"
   "reports.aggregate": { id: "report_preview", width: "full" },
   "inventory.calculate_shortage": { id: "shortage_table", width: "full" },
   "app.navigate": { id: "navigation_card", width: "full" },
+  "inventory.create_restock_draft": { id: "restock_drafts", width: "full" },
 };
 
 /** Base priority per domain: what matters most for this kind of objective (higher = earlier). */
@@ -70,7 +72,7 @@ const PRIORITY: Record<WorkspaceSpec["domain"], Partial<Record<ComponentId, numb
   payments: { retry_outcome: 90, reconcile_report: 88, failure_breakdown: 80, handoff_card: 75, eligibility_split: 60, task_list: 55, payment_table: 50 },
   products: { comparison_grid: 90 },
   reports: { report_preview: 90 },
-  inventory: { shortage_table: 90 },
+  inventory: { restock_drafts: 95, shortage_table: 90 },
   navigation: { navigation_card: 90 },
 };
 

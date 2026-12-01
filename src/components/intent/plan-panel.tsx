@@ -94,6 +94,11 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
         {run && <RunBadge status={run.status} />}
       </header>
 
+      {run?.status === "running" && (
+        <p className="flex items-center gap-1.5 border-b bg-accent/40 px-4 py-2 text-xs text-accent-foreground">
+          <Loader2 className="size-3.5 animate-spin" /> Executing. Live status from the database; steps are paced 280 ms apart for visibility and the durations shown exclude that pacing.
+        </p>
+      )}
       {!plan.ok && plan.unmet.length > 0 && (
         <div className="border-b bg-warning-soft/60 px-4 py-3 text-sm">
           <p className="flex items-center gap-1.5 font-medium">

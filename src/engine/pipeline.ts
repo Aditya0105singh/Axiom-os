@@ -94,8 +94,30 @@ async function audit(e: Omit<typeof auditEvents.$inferInsert, "id" | "createdAt"
   await db.insert(auditEvents).values({ ...e, id: newId("evt"), createdAt: new Date() });
 }
 
+/**
+ * How a run is executed. Without `schedule` the call waits for the run (tests, API). The UI passes a scheduler
+ * (Next's `after`) so execution continues after the response and the client polls `getRun` for live status.
+ * `paceMs` spaces steps out for visibility; measured step durations exclude it.
+ */
+export type ExecOpts = { schedule?: (job: () => Promise<void>) => void; paceMs?: number };
+
+async function launch(job: () => Promise<void>, opts: ExecOpts) {
+  if (!opts.schedule) return job();
+  opts.schedule(async () => {
+    try {
+      await job();
+    } catch (e) {
+      console.error("[axiom] background run failed", e);
+    }
+  });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A run whose heartbeat is older than this while still "running" is treated as interrupted. */
+export const STALE_RUN_MS = 60_000;
+
 /** Creates a run for a plan and executes it until it finishes, fails or reaches an approval gate. */
-export async function startRun(user: CurrentUser, planId: string): Promise<RunView> {
+export async function startRun(user: CurrentUser, planId: string, opts: ExecOpts = {}): Promise<RunView> {
   await dbReady();
   const [p] = await db.select().from(workflowPlans).where(eq(workflowPlans.id, planId));
   if (!p) throw new Error("Plan not found");
@@ -112,11 +134,11 @@ export async function startRun(user: CurrentUser, planId: string): Promise<RunVi
     steps.map((s, idx) => ({ id: `${runId}_s${idx}`, runId, idx, capability: s.capability, status: "pending" as const, input: { scope: intent.scope } })),
   );
   await audit({ runId, actorId: user.id, action: "workflow.start", authorization: "n/a", verification: "n/a", detail: intent.summary });
-  await execute(runId, actorOf(user), intent, context, {});
+  await launch(() => execute(runId, actorOf(user), intent, context, {}, opts.paceMs), opts);
   return getRun(user, runId);
 }
 
-async function execute(runId: string, actor: Actor, intent: CompiledIntent, appContext: AppContext, outputs: Record<string, unknown>) {
+async function execute(runId: string, actor: Actor, intent: CompiledIntent, appContext: AppContext, outputs: Record<string, unknown>, paceMs = 0) {
   const stepRows = await db.select().from(workflowSteps).where(eq(workflowSteps.runId, runId)).orderBy(asc(workflowSteps.idx));
   let status: (typeof schema.RUN_STATUSES)[number] = "succeeded";
 
@@ -146,8 +168,11 @@ async function execute(runId: string, actor: Actor, intent: CompiledIntent, appC
       break;
     }
 
-    const started = Date.now();
     await db.update(workflowSteps).set({ status: "running", startedAt: new Date(), attempts: step.attempts + 1 }).where(eq(workflowSteps.id, step.id));
+    // Heartbeat: lets a later request detect a run that died mid-way and resume it.
+    await db.update(workflowRuns).set({ updatedAt: new Date() }).where(eq(workflowRuns.id, runId));
+    if (paceMs) await sleep(paceMs);
+    const started = Date.now();
     try {
       const ctx = { db, actor, intent, appContext, runId, now: new Date(), outputs };
       const res = await impl.run(ctx);
@@ -224,7 +249,8 @@ async function failStep(runId: string, stepId: string, actor: Actor, action: str
   await audit({ runId, stepId, actorId: actor.id, action, authorization: "allowed", verification: "failed", detail: error });
 }
 
-export async function getRun(user: CurrentUser, runId: string): Promise<RunView> {
+export async function getRun(user: CurrentUser, runId: string, opts: ExecOpts = {}): Promise<RunView> {
+  await recoverIfInterrupted(runId, opts);
   const [run] = await db.select().from(workflowRuns).where(eq(workflowRuns.id, runId));
   if (!run || run.userId !== user.id) throw new Error("Run not found");
   const steps = await db.select().from(workflowSteps).where(eq(workflowSteps.runId, runId)).orderBy(asc(workflowSteps.idx));
@@ -314,7 +340,7 @@ export type DecisionResult = { approval: ApprovalView; run: RunView | null; stal
  * - Before charging anything, every previewed row is re-read: if its version changed, the approval
  *   expires and the run is marked stale (the user must re-plan and see a fresh preview).
  */
-export async function decideApproval(user: CurrentUser, approvalId: string, decision: "approved" | "rejected", note?: string): Promise<DecisionResult> {
+export async function decideApproval(user: CurrentUser, approvalId: string, decision: "approved" | "rejected", note?: string, opts: ExecOpts = {}): Promise<DecisionResult> {
   await dbReady();
   const [apr] = await db.select().from(approvals).where(eq(approvals.id, approvalId));
   if (!apr) throw new Error("Approval not found");
@@ -404,19 +430,19 @@ export async function decideApproval(user: CurrentUser, approvalId: string, deci
       if (claimed.length) {
         const [owner] = await db.select().from(users).where(eq(users.id, run.userId));
         // The run continues under its owner's identity; policy is re-checked before every step.
-        await execute(run.id, { id: owner.id, role: owner.role, name: owner.name }, intent, context, {});
+        await launch(() => execute(run.id, { id: owner.id, role: owner.role, name: owner.name }, intent, context, {}, opts.paceMs), opts);
       }
     }
     if (run.userId === user.id) resultRun = await getRun(user, run.id);
   } else if (decision === "approved") {
-    resultRun = await startHandoffRun(user, actor, apr.id, run.intentId, intent, context, preview);
+    resultRun = await startHandoffRun(user, actor, apr.id, run.intentId, intent, context, preview, opts);
   }
 
   return { approval: (await listApprovals(user, { runId: run.id })).find((a) => a.id === apr.id)!, run: resultRun };
 }
 
 /** An approved Finance handoff becomes a new run owned by the approver: retry, then reconcile. */
-async function startHandoffRun(user: CurrentUser, actor: Actor, approvalId: string, intentId: string, intent: CompiledIntent, context: AppContext, preview: RetryPreview) {
+async function startHandoffRun(user: CurrentUser, actor: Actor, approvalId: string, intentId: string, intent: CompiledIntent, context: AppContext, preview: RetryPreview, opts: ExecOpts = {}) {
   const steps = ["payments.retry", "payments.reconcile"].map((id) => {
     const c = getCapability(id);
     return { capability: c.id, title: c.title, kind: c.kind, cost: c.cost, approval: c.approval, permission: c.permission, produces: c.produces };
@@ -438,6 +464,39 @@ async function startHandoffRun(user: CurrentUser, actor: Actor, approvalId: stri
   await db.insert(workflowSteps).values(steps.map((s, idx) => ({ id: `${runId}_s${idx}`, runId, idx, capability: s.capability, status: "pending" as const, input: { approvalId } })));
   await db.update(approvals).set({ childRunId: runId }).where(eq(approvals.id, approvalId));
   await audit({ runId, actorId: user.id, action: "workflow.start", authorization: "n/a", verification: "n/a", detail: `Finance handoff ${approvalId} approved by ${user.name}` });
-  await execute(runId, actor, intent, context, { "approvals.delegate_retry": { approvalId, preview } });
+  await launch(() => execute(runId, actor, intent, context, { "approvals.delegate_retry": { approvalId, preview } }, opts.paceMs), opts);
   return getRun(user, runId);
+}
+
+/**
+ * Interrupted-run recovery. If a run is still "running" but its heartbeat is stale (the process died or the
+ * platform froze it), one request claims it atomically, resets the in-flight step and re-executes from there.
+ * Every write step is idempotent (idempotency keys, deterministic ids, ledger reconciliation), so re-running
+ * the interrupted step can't double-charge or duplicate records.
+ */
+export async function recoverIfInterrupted(runId: string, opts: ExecOpts = {}) {
+  const [run] = await db.select().from(workflowRuns).where(eq(workflowRuns.id, runId));
+  if (!run || run.status !== "running" || Date.now() - run.updatedAt.getTime() < STALE_RUN_MS) return false;
+  const claimed = await db
+    .update(workflowRuns)
+    .set({ updatedAt: new Date() })
+    .where(and(eq(workflowRuns.id, runId), eq(workflowRuns.status, "running"), eq(workflowRuns.updatedAt, run.updatedAt)))
+    .returning({ id: workflowRuns.id });
+  if (!claimed.length) return false;
+  await db.update(workflowSteps).set({ status: "pending" }).where(and(eq(workflowSteps.runId, runId), eq(workflowSteps.status, "running")));
+  const [intentRow] = await db.select().from(intentRequests).where(eq(intentRequests.id, run.intentId));
+  const [owner] = await db.select().from(users).where(eq(users.id, run.userId));
+  const [p] = await db.select().from(workflowPlans).where(eq(workflowPlans.id, run.planId));
+  const handoffOf = (p?.alternatives as { handoffOf?: string } | null)?.handoffOf;
+  const seed: Record<string, unknown> = {};
+  if (handoffOf) {
+    const [a] = await db.select().from(approvals).where(eq(approvals.id, handoffOf));
+    if (a) seed["approvals.delegate_retry"] = { approvalId: a.id, preview: a.payload };
+  }
+  await audit({ runId, actorId: owner.id, action: "workflow.resumed", authorization: "n/a", verification: "n/a", detail: `Heartbeat was ${Math.round((Date.now() - run.updatedAt.getTime()) / 1000)}s old; resuming from the interrupted step` });
+  await launch(
+    () => execute(runId, { id: owner.id, role: owner.role, name: owner.name }, CompiledIntentSchema.parse(intentRow.compiled), ContextSchema.parse(intentRow.context), seed, opts.paceMs),
+    opts,
+  );
+  return true;
 }

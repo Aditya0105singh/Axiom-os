@@ -23,6 +23,7 @@ import {
   RANGE_LEX,
   RANK_LEX,
   REPORT_QUESTION,
+  RESTOCK_ACTION,
   REPORT_WORDS,
   REST_WORDS,
   RETRY_WORDS,
@@ -444,6 +445,11 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
   // ── Inventory ──────────────────────────────────────
   if (goal === "inventory_shortages") {
     outcomes.add("find_shortages");
+    const act = first(text, RESTOCK_ACTION);
+    if (act) {
+      outcomes.add("restock");
+      trace.push({ slot: "outcome", value: "restock", matched: act });
+    }
     const cats = collect(text, CATEGORY_LEX, "category", trace);
     if (cats.length === 1) scope.category = cats[0];
     confidence += 0.2;
@@ -520,7 +526,7 @@ function summarize(goal: GoalKind, o: Set<Outcome>, s: Scope): string {
     case "sales_report":
       return `Prepare a sales report${s.category ? ` for ${s.category}` : ""}${rangePhrase(s.range)}${o.has("export") ? ` and export it as ${s.exportFormat?.toUpperCase()}` : ""}.`;
     case "inventory_shortages":
-      return `Find ${s.category ? s.category.toLowerCase() : "products"} whose stock can't cover paid orders.`;
+      return `Find ${s.category ? s.category.toLowerCase() : "products"} whose stock can't cover paid orders${o.has("restock") ? " and draft restock orders for them" : ""}.`;
     case "navigate": {
       if (s.page === "order") return `Open order #${s.orderNumber}.`;
       const f: string[] = [];

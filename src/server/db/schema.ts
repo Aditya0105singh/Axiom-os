@@ -158,6 +158,24 @@ export const tasks = pgTable("tasks", {
   createdAt: ts("created_at").notNull(),
 });
 
+export const restockDrafts = pgTable(
+  "restock_drafts",
+  {
+    id: text("id").primaryKey(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitCost: money("unit_cost").notNull(),
+    reason: text("reason").notNull(),
+    status: text("status", { enum: ["draft", "submitted", "discarded"] }).notNull(),
+    createdBy: text("created_by").notNull(),
+    workflowRunId: text("workflow_run_id"),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [index("restock_product_idx").on(t.productId)],
+);
+
 export const reports = pgTable("reports", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull(),

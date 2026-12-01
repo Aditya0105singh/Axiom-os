@@ -9,6 +9,7 @@ import type { WorkspaceSpec } from "@/engine/ui-composer";
 import { cn } from "@/lib/utils";
 import { PlanPanel } from "./plan-panel";
 import { RESULT_VIEWS } from "./results";
+import { WhatIfPanel } from "./what-if-panel";
 
 const DOMAIN_ICON = { payments: CreditCard, products: Package, reports: FileText, inventory: Boxes, navigation: Compass } as const;
 
@@ -168,6 +169,7 @@ export function ComposedWorkspace({
         </div>
         <motion.aside layout transition={t} className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           {reading}
+          {submitted.plan && <WhatIfPanel planId={submitted.plan.id} paymentGoal={spec.domain === "payments"} />}
         </motion.aside>
       </div>
     </LayoutGroup>

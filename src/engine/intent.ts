@@ -11,7 +11,7 @@ export const GOAL_KINDS = [
 ] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
 
-export const OUTCOMES = ["identify", "diagnose", "check_eligibility", "retry", "escalate", "compare", "aggregate", "export", "find_shortages", "navigate"] as const;
+export const OUTCOMES = ["identify", "diagnose", "check_eligibility", "retry", "escalate", "compare", "aggregate", "export", "find_shortages", "restock", "navigate"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const FAILURE_CODE_VALUES = ["gateway_timeout", "bank_unavailable", "insufficient_funds", "card_declined", "expired_card", "fraud_suspected"] as const;

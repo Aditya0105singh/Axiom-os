@@ -43,7 +43,7 @@ function scopeWhere(ctx: RunCtx): SQL {
   return and(...c)!;
 }
 
-async function loadFailed(ctx: RunCtx) {
+export async function loadFailed(ctx: RunCtx) {
   const rows = await ctx.db
     .select({
       id: payments.id,

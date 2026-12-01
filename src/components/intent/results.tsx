@@ -39,7 +39,7 @@ export const RESULT_VIEWS: Partial<Record<ComponentId, (p: ViewProps) => React.R
   approval_panel: ({ run, source, canApprove, onDecided }) => {
     const gate = outputOf<ApprovalData>(run, source);
     return gate?.approvalId ? (
-      <ApprovalPanel approvalId={gate.approvalId} kind="retry_gate" preview={gate.preview} canDecide={canApprove} cannotReason={canApprove ? null : "Your role can't approve retries."} onDecided={onDecided} />
+      <ApprovalPanel approvalId={gate.approvalId} kind="retry_gate" preview={gate.preview} canDecide={canApprove} cannotReason={canApprove ? null : "Your role can't approve retries."} onDecided={onDecided} live />
     ) : null;
   },
   retry_outcome: ({ run, source }) => <RetryOutcome data={outputOf<RetryData>(run, source)!} />,
@@ -53,6 +53,7 @@ export const RESULT_VIEWS: Partial<Record<ComponentId, (p: ViewProps) => React.R
   report_preview: ({ run, source }) => <ReportPreview data={outputOf<ReportData>(run, source)!} exported={outputOf<ExportData>(run, "reports.export")} />,
   shortage_table: ({ run, source }) => <Shortages data={outputOf<ShortageData>(run, source)!} />,
   navigation_card: ({ run, source }) => <NavigationCard data={outputOf<NavigationOutput>(run, source)!} />,
+  restock_drafts: ({ run, source }) => <RestockDrafts data={outputOf<RestockData>(run, source)!} />,
 };
 
 function outputOf<T>(run: RunView, cap?: string): T | undefined {
@@ -304,6 +305,31 @@ function FailedList({ data }: { data: FindData }) {
   return (
     <Card title={`${data.total} failed payments · ${formatINR(data.amount)}`}>
       <PaymentRows rows={data.payments} />
+    </Card>
+  );
+}
+
+type RestockData = { drafts: { id: string; name: string; sku: string; quantity: number; unitCost: number; total: number; reason: string }[]; units: number; cost: number };
+function RestockDrafts({ data }: { data: RestockData }) {
+  return (
+    <Card title={`${data.drafts.length} restock drafts · ${data.units} units · ${formatINR(data.cost)} at cost`} icon={<ListChecks className="size-4 text-primary" />}>
+      <ul className="divide-y">
+        {data.drafts.map((d) => (
+          <li key={d.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{d.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {d.sku} · {d.reason}
+              </span>
+            </span>
+            <span className="text-xs text-muted-foreground tabular">
+              {d.quantity} × {formatINR(d.unitCost)}
+            </span>
+            <span className="w-24 text-right tabular">{formatINR(d.total)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Drafts only: nothing is ordered or paid until a buyer submits them.</p>
     </Card>
   );
 }
