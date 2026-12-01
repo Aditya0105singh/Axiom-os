@@ -11,6 +11,8 @@ import { authorize } from "./policy";
 import { getCapability, isRegistered } from "./registry";
 import { IMPLEMENTATIONS } from "./runtime";
 import { getEngineControl } from "@/server/services/control";
+import { getAutonomyPolicy, getPolicies } from "@/server/services/policy-settings";
+import { autonomyBlock } from "./autonomy-policy";
 import { ContextSchema, CompiledIntentSchema, type AppContext, type CompileResult, type CompiledIntent } from "./intent";
 import type { Actor, PlanResult, PlanStep } from "./types";
 
@@ -159,6 +161,14 @@ async function execute(runId: string, actor: Actor, intent: CompiledIntent, appC
     if (!decision.allowed) {
       await db.update(workflowSteps).set({ status: "blocked", error: decision.reason, finishedAt: new Date() }).where(eq(workflowSteps.id, step.id));
       await audit({ runId, stepId: step.id, actorId: actor.id, action: cap.id, authorization: "denied", verification: "n/a", detail: decision.reason });
+      status = "failed";
+      break;
+    }
+    // Autonomy policy: a write or gate limited below its built-in level in Settings stops here.
+    const limited = autonomyBlock(cap, await getAutonomyPolicy());
+    if (limited) {
+      await db.update(workflowSteps).set({ status: "blocked", error: limited, finishedAt: new Date() }).where(eq(workflowSteps.id, step.id));
+      await audit({ runId, stepId: step.id, actorId: actor.id, action: cap.id, authorization: "denied", verification: "n/a", detail: limited });
       status = "failed";
       break;
     }
@@ -357,6 +367,10 @@ export async function decideApproval(user: CurrentUser, approvalId: string, deci
   const [apr] = await db.select().from(approvals).where(eq(approvals.id, approvalId));
   if (!apr) throw new Error("Approval not found");
   if (apr.decision !== "pending") throw new Error(`This approval is already ${apr.decision}`);
+  // Workspace policy: a rejection must say why, so the requester (and the audit trail) learns something.
+  if (decision === "rejected" && !note?.trim() && (await getPolicies()).requireRejectReason) {
+    throw new Error("Add a reason to reject: your workspace requires a reason on every rejection.");
+  }
   const actor = actorOf(user);
   if (!can(user.role, apr.requiredPermission as Permission)) {
     await audit({ runId: apr.runId, actorId: user.id, action: "approval.decide", resourceType: "approval", resourceId: apr.id, authorization: "denied", verification: "n/a", detail: `${ROLE_LABEL[user.role]} lacks ${apr.requiredPermission}` });

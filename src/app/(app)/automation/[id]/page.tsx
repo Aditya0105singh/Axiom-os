@@ -60,7 +60,7 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
             </span>
             {control.paused ? "Writes paused" : "Domain active"}
           </span>
-          <Link href="/intentlens" className={pillOutline}>
+          <Link href="/settings?tab=ai#capabilities" className={pillOutline}>
             <Telescope className="size-3.5" /> Test in sandbox
           </Link>
           <Link href={`/workspace?${new URLSearchParams({ q: d.domain.objective, from: `/automation/${d.domain.id}` })}`} className={pillSolid}>
@@ -113,8 +113,8 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
                 <h2 className="text-[15px] font-semibold">What this domain can do</h2>
                 <p className="text-[12px] text-muted-foreground">The highest autonomy each capability has, as enforced by the policy engine. Anything above Draft is logged.</p>
               </div>
-              <Link href="/settings#permissions" className="text-[12px] font-medium hover:underline">
-                Permissions
+              <Link href="/settings?tab=ai#capabilities" className="text-[12px] font-medium hover:underline">
+                Edit limits
               </Link>
             </div>
             <ul className="space-y-2">
@@ -124,7 +124,10 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
                   <li key={c.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface-row px-3.5 py-2.5">
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium">{c.title}</p>
+                      <p className="text-[13px] font-medium">
+                        {c.title}
+                        {c.limited && <span className="ml-2 rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">limited by policy</span>}
+                      </p>
                       <p className="truncate text-[11px] text-muted-foreground">{c.description}</p>
                     </div>
                     <div className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-0.5 text-[11px]" role="img" aria-label={`Autonomy: ${AUTONOMY_LABEL[c.autonomy]}`}>

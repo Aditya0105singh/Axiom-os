@@ -8,6 +8,8 @@ import { getCapability } from "@/engine/registry";
 import { paymentStats } from "./payments";
 import { resolveRange } from "./time";
 import { getEngineControl } from "./control";
+import { getAutonomyPolicy } from "./policy-settings";
+import { autonomyBlock, effectiveLevel } from "@/engine/autonomy-policy";
 
 const { workflowSteps, workflowRuns, approvals, auditEvents, tasks, products, inventory, restockDrafts, reports, intentRequests, users } = schema;
 
@@ -76,6 +78,8 @@ export async function getAutomationOverview(user: CurrentUser) {
     paymentStats(resolveRange("24h")),
     getEngineControl(),
   ]);
+  const policy = await getAutonomyPolicy();
+  const levelOf = (c: Parameters<typeof effectiveLevel>[0]) => effectiveLevel(c, policy);
   const pending = approvalRows.filter((a) => a.decision === "pending");
   const pendingRunIds = new Set(pending.map((a) => a.runId));
   const gatedRuns = new Set(approvalRows.map((a) => a.runId));
@@ -117,7 +121,7 @@ export async function getAutomationOverview(user: CurrentUser) {
   const needs: Partial<Record<DomainId, number>> = { payments: pending.length, escalations: Number(openTasks) };
 
   const cards: DomainCard[] = DOMAINS.map((d) => {
-    const level = domainAutonomy(d);
+    const level = domainAutonomy(d, levelOf);
     const latestStep = byDomain(d.id)[0];
     const n = needs[d.id] ?? 0;
     return {
@@ -144,9 +148,13 @@ export async function getAutomationOverview(user: CurrentUser) {
       awaiting: pending.length,
       domainsActive: cards.filter((c) => c.status.kind !== "idle").length,
     },
-    own: split.own.map(shortLabel),
-    // Things this role can't do alone: gated by an approval, or needing another role (marked).
-    asks: [...split.asks.map((a) => ({ label: shortLabel(a.cap), otherRole: a.why === "another role" })), { label: "Approve sensitive actions", otherRole: !can(user.role, "approvals.decide") }],
+    own: split.own.filter((c) => !autonomyBlock(c, policy)).map(shortLabel),
+    // Things this role can't do alone: gated by an approval, limited by policy, or needing another role.
+    asks: [
+      ...split.own.filter((c) => autonomyBlock(c, policy)).map((c) => ({ label: shortLabel(c), tag: "limited" })),
+      ...split.asks.map((a) => ({ label: shortLabel(a.cap), tag: a.why === "another role" ? "other role" : autonomyBlock(a.cap, policy) ? "limited" : null })),
+      { label: "Approve sensitive actions", tag: can(user.role, "approvals.decide") ? null : "other role" },
+    ],
     cards,
     role: ROLE_LABEL[user.role],
   };
@@ -177,6 +185,7 @@ export async function getDomainDetail(id: string, user: CurrentUser) {
       .orderBy(desc(workflowSteps.startedAt)),
     db.select({ runId: approvals.runId, decision: approvals.decision }).from(approvals),
   ]);
+  const policy = await getAutonomyPolicy();
   const gated = new Set(approvalRows.map((a) => a.runId));
   const pendingRuns = new Set(approvalRows.filter((a) => a.decision === "pending").map((a) => a.runId));
   const todays = steps.filter((s) => s.startedAt! >= today.from);
@@ -212,12 +221,13 @@ export async function getDomainDetail(id: string, user: CurrentUser) {
 
   return {
     domain: d,
-    autonomy: domainAutonomy(d),
+    autonomy: domainAutonomy(d, (c) => effectiveLevel(c, policy)),
     capabilities: caps.map((c) => ({
       id: c.id,
       title: c.title,
       description: c.description,
-      autonomy: capabilityAutonomy(c),
+      autonomy: effectiveLevel(c, policy),
+      limited: effectiveLevel(c, policy) !== capabilityAutonomy(c),
       permission: c.permission,
       mutates: c.mutates,
       lastRun: steps.find((s) => s.capability === c.id)?.startedAt?.toISOString() ?? null,

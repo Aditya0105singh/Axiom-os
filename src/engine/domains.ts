@@ -135,10 +135,10 @@ export function domainCapabilities(d: DomainDef) {
   return d.capabilities.map((id) => byId.get(id)).filter((c): c is CapabilityMeta => Boolean(c));
 }
 
-/** Highest autonomy any capability in the domain has. */
-export function domainAutonomy(d: DomainDef): Autonomy {
+/** Highest autonomy any capability in the domain has (optionally after a policy's limits). */
+export function domainAutonomy(d: DomainDef, levelOf: (c: CapabilityMeta) => Autonomy = capabilityAutonomy): Autonomy {
   return domainCapabilities(d)
-    .map(capabilityAutonomy)
+    .map(levelOf)
     .reduce<Autonomy>((a, b) => (AUTONOMY.indexOf(b) > AUTONOMY.indexOf(a) ? b : a), "observe");
 }
 

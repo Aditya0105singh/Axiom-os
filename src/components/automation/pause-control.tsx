@@ -11,30 +11,44 @@ import { pillSolid } from "./autonomy-bar";
 
 type Impact = { domains: number; queued: number; writers: string[] };
 
-export function PauseControl({ paused, impact }: { paused: boolean; impact: Impact }) {
+export function PauseControl({ paused, impact, variant = "button" }: { paused: boolean; impact: Impact; variant?: "button" | "switch" }) {
   const [open, setOpen] = useState(false);
   const [duration, setDuration] = useState<"1h" | "until_18" | "manual">("1h");
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
 
+  const resume = () =>
+    start(async () => {
+      const r = await resumeEngineAction();
+      if ("error" in r && r.error) toast.error(r.error);
+      else {
+        toast.success("Writes resumed", { description: "Mutating steps can run again." });
+        router.refresh();
+      }
+    });
+
+  if (variant === "switch")
+    return (
+      <>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!paused}
+          aria-label={paused ? "Writes paused. Resume writes" : "Writes running. Pause all writes"}
+          disabled={pending}
+          onClick={() => (paused ? resume() : setOpen(true))}
+          className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50", paused ? "bg-white/20" : "bg-brand")}
+        >
+          <span className={cn("absolute top-1 size-4 rounded-full bg-white shadow transition-all", paused ? "left-1" : "left-6")} />
+        </button>
+        {dialog()}
+      </>
+    );
+
   if (paused)
     return (
-      <button
-        type="button"
-        disabled={pending}
-        className={pillSolid}
-        onClick={() =>
-          start(async () => {
-            const r = await resumeEngineAction();
-            if ("error" in r && r.error) toast.error(r.error);
-            else {
-              toast.success("Writes resumed", { description: "Mutating steps can run again." });
-              router.refresh();
-            }
-          })
-        }
-      >
+      <button type="button" disabled={pending} className={pillSolid} onClick={resume}>
         <Play className="size-3.5" /> Resume writes
       </button>
     );
@@ -44,6 +58,13 @@ export function PauseControl({ paused, impact }: { paused: boolean; impact: Impa
       <button type="button" className={pillSolid} onClick={() => setOpen(true)}>
         <Lock className="size-3.5" /> Pause all writes
       </button>
+      {dialog()}
+    </>
+  );
+
+  function dialog() {
+    return (
+      <>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <div>
@@ -143,6 +164,7 @@ export function PauseControl({ paused, impact }: { paused: boolean; impact: Impa
           </div>
         </DialogContent>
       </Dialog>
-    </>
-  );
+      </>
+    );
+  }
 }

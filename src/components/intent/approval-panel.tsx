@@ -170,7 +170,7 @@ export function ApprovalPanel({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={280}
-              placeholder="Decision note (optional)"
+              placeholder="Decision note (a reason is required to reject)"
               aria-label="Decision note"
               className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
             />

@@ -64,7 +64,7 @@ test("payment inspector opens from the table and closes with Escape", async ({ p
 
 test("analyst sees permission limits in settings", async ({ page }) => {
   await signIn(page);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=team");
   await expect(page.getByRole("heading", { name: "Roles and permissions" })).toBeVisible();
   await expect(page.getByRole("rowheader", { name: "payments.retry" })).toBeVisible();
 });
@@ -90,4 +90,16 @@ test("activity log filters by domain and exports CSV", async ({ page }) => {
   const lines = (await res.text()).trim().split("\n");
   expect(lines[0]).toContain("id,created_at,actor,action");
   for (const l of lines.slice(1)) expect(l).toMatch(/,(payments|approvals)\.[a-z_]+,/);
+});
+
+test("a manager can replay a draft automation policy in the sandbox", async ({ page }) => {
+  await signIn(page, "Priya Nair");
+  await page.goto("/settings?tab=ai");
+  await expect(page.getByRole("heading", { name: "Permissions by capability" })).toBeVisible();
+  await page.getByRole("radiogroup", { name: /Autonomy for Export report/ }).getByRole("radio", { name: "Recommend" }).click();
+  await page.getByRole("button", { name: "Test in sandbox" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Sandbox results" })).toBeVisible();
+  await expect(dialog.getByText("Export report:")).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep editing" }).click();
 });

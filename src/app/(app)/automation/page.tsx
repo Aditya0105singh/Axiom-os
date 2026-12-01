@@ -41,7 +41,7 @@ export default async function AutomationPage() {
           <Link href="/audit" className={pillOutline}>
             <ScrollText className="size-3.5" /> Activity log
           </Link>
-          <Link href="/settings#permissions" className={pillOutline}>
+          <Link href="/settings?tab=ai#capabilities" className={pillOutline}>
             <ShieldCheck className="size-3.5" /> Permissions
           </Link>
           <PauseControl
@@ -109,7 +109,7 @@ export default async function AutomationPage() {
               {o.asks.slice(0, 5).map((t) => (
                 <li key={t.label} className="flex items-center gap-2">
                   <Lock className="size-3 text-brand" /> {t.label}
-                  {t.otherRole && <span className="rounded bg-white/10 px-1 text-[10px] text-hero-muted">other role</span>}
+                  {t.tag && <span className="rounded bg-white/10 px-1 text-[10px] text-hero-muted">{t.tag}</span>}
                 </li>
               ))}
             </ul>
