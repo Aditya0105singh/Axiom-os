@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Loader2, MapPin, Sparkles } from "lucide-react";
+import { ArrowUp, Loader2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { getRunAction, runPlanAction, submitObjectiveAction } from "@/app/actions/intent";
 import type { DecisionResult, RunView, SubmitResult } from "@/engine/pipeline";
@@ -120,7 +120,7 @@ export function IntentWorkspace({
     <div className="mx-auto max-w-6xl">
       <div className="mb-5">
         <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          <Sparkles className="size-3.5 text-primary" /> Intent workspace · acting as {role}
+          Intent workspace · acting as {role}
         </p>
         <form
           onSubmit={(e) => {

@@ -154,9 +154,14 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             <p className="mt-2 font-mono text-[11px] text-muted-foreground">
               {passport.interpretation.goal} · {passport.interpretation.provider}
             </p>
-            <Link href={`/workspace?q=${encodeURIComponent(d.intent.text)}`} className="mt-3 inline-flex h-7 items-center rounded-md border px-2 text-xs hover:bg-muted">
-              Plan this objective again
-            </Link>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <Link href={`/studio?run=${d.run.id}`} className="inline-flex h-7 items-center rounded-md border px-2 text-xs hover:bg-muted">
+                Open in Intent Studio
+              </Link>
+              <Link href={`/workspace?q=${encodeURIComponent(d.intent.text)}`} className="inline-flex h-7 items-center rounded-md border px-2 text-xs hover:bg-muted">
+                Plan again
+              </Link>
+            </div>
           </section>
           <section className="rounded-xl border bg-card">
             <div className="flex items-center border-b px-4 py-3">

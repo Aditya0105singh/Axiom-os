@@ -3,7 +3,9 @@ import {
   ShoppingCart,
   CreditCard,
   Package,
-  Sparkles,
+  Command,
+  Workflow,
+  Telescope,
   Hand,
   ScrollText,
   FlaskConical,
@@ -20,7 +22,9 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "AXIOM",
     items: [
-      { href: "/workspace", label: "Intent workspace", icon: Sparkles, keywords: ["objective", "intent", "ask", "plan"] },
+      { href: "/workspace", label: "Intent workspace", icon: Command, keywords: ["objective", "intent", "ask", "plan"] },
+      { href: "/studio", label: "Intent Studio", icon: Workflow, keywords: ["canvas", "graph", "workflow", "nodes"] },
+      { href: "/intentlens", label: "IntentLens", icon: Telescope, keywords: ["what if", "scenario", "counterfactual", "compare plans"] },
       { href: "/executions", label: "Executions", icon: History, keywords: ["runs", "history", "passport", "trace"] },
       { href: "/approvals", label: "Approvals", icon: Hand, keywords: ["approve", "pending", "review", "finance"], badgeKey: "approvals" },
       { href: "/tasks", label: "Tasks", icon: ListTodo, keywords: ["todo", "review", "follow up", "inbox"], badgeKey: "tasks" },
