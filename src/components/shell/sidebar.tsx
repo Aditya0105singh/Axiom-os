@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AxiomWordmark } from "@/components/brand";
 import { cn } from "@/lib/utils";
-import { NAV } from "./nav";
+import { NAV, type BadgeKey } from "./nav";
 
-export function Sidebar({ badges = {} }: { badges?: Partial<Record<"approvals", number>> }) {
+export function Sidebar({ badges = {} }: { badges?: Partial<Record<BadgeKey, number>> }) {
   const pathname = usePathname();
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground md:flex">

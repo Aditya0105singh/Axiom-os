@@ -9,6 +9,9 @@ import type { DecisionResult, RunView, SubmitResult } from "@/engine/pipeline";
 import { composeWorkspace } from "@/engine/ui-composer";
 import type { AppContext } from "@/engine/intent";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { RunStatus } from "@/components/app/run-status";
+import { formatRelative } from "@/lib/format";
 import { ReadingPanel } from "./reading-panel";
 import { ComposedWorkspace } from "./composed-workspace";
 import { Pipeline, type StageState } from "./pipeline";
@@ -20,7 +23,21 @@ const SUGGESTIONS = [
   "Which products can't fulfil paid orders right now?",
 ];
 
-export function IntentWorkspace({ initialText, context, role, canApprove, autoGo = false }: { initialText: string; context: AppContext; role: string; canApprove: boolean; autoGo?: boolean }) {
+export function IntentWorkspace({
+  initialText,
+  context,
+  role,
+  canApprove,
+  autoGo = false,
+  recent = [],
+}: {
+  initialText: string;
+  context: AppContext;
+  role: string;
+  canApprove: boolean;
+  autoGo?: boolean;
+  recent?: { id: string; text: string; status: string; createdAt: string }[];
+}) {
   const router = useRouter();
   const [text, setText] = useState(initialText);
   const [submitted, setSubmitted] = useState<SubmitResult | null>(null);
@@ -169,6 +186,26 @@ export function IntentWorkspace({ initialText, context, role, canApprove, autoGo
           </div>
         )}
       </div>
+
+      {!submitted && !compiling && recent.length > 0 && (
+        <section className="mt-6 rounded-xl border bg-card">
+          <h2 className="border-b px-4 py-3 text-sm font-medium">Recent objectives</h2>
+          <ul className="divide-y">
+            {recent.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+                <button type="button" onClick={() => submit(r.text)} className="min-w-0 flex-1 truncate text-left hover:underline" title="Plan this objective again">
+                  {r.text}
+                </button>
+                <RunStatus status={r.status} />
+                <span className="w-16 text-right text-xs text-muted-foreground">{formatRelative(r.createdAt)}</span>
+                <Link href={`/executions/${r.id}`} className="text-xs text-primary hover:underline">
+                  Details
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {(submitted || compiling) && <Pipeline stages={stages} />}
 

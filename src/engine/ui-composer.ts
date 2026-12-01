@@ -182,7 +182,7 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
   } else {
     actions.push({ label: "Products with shortages", href: `/products?stock=short${s.category ? `&category=${s.category}` : ""}` });
   }
-  if (run) actions.push({ label: "Audit trail for this run", href: `/audit?run=${run.id}` });
+  if (run) actions.push({ label: "Execution & Intent Passport", href: `/executions/${run.id}` }, { label: "Audit trail for this run", href: `/audit?run=${run.id}` });
 
   const subtitle =
     phase === "planned"

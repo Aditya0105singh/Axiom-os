@@ -156,6 +156,9 @@ export const tasks = pgTable("tasks", {
   createdBy: text("created_by").notNull(),
   workflowRunId: text("workflow_run_id"),
   createdAt: ts("created_at").notNull(),
+  resolvedBy: text("resolved_by"),
+  resolvedAt: ts("resolved_at"),
+  resolutionNote: text("resolution_note"),
 });
 
 export const restockDrafts = pgTable(
