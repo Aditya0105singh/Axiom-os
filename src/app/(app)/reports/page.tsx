@@ -30,7 +30,7 @@ export default async function ReportsPage() {
   return (
     <div className="w-full">
       <PageHeader title="Reports" description="Reports produced by verified workflow runs. Each one links back to the execution that computed it." />
-      <section className="mb-4 rounded-xl border bg-card p-4">
+      <section className="mb-4 rounded-[20px] bg-card p-4">
         <p className="mb-2 flex items-center gap-1.5 text-sm font-medium">
           <Sparkles className="size-4 text-primary" /> Generate a report
         </p>
@@ -45,7 +45,7 @@ export default async function ReportsPage() {
       {rows.length === 0 ? (
         <EmptyState title="No reports yet" description="Pick one of the objectives above; AXIOM aggregates, verifies and saves the report here." />
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y rounded-[20px] bg-card">
           {rows.map(({ r, by }) => {
             const d = r.data as ReportData;
             return (

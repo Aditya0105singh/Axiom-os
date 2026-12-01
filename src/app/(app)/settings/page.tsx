@@ -131,7 +131,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
           {tab === "profile" && (
             <>
       <Section title="Profile" description="Demo accounts are seeded. Switch role from the user menu to see how plans change.">
-        <dl className="divide-y rounded-xl border bg-card px-4">
+        <dl className="divide-y rounded-[20px] bg-card px-4">
           <Row label="Name">{user.name}</Row>
           <Row label="Email">{user.email}</Row>
           <Row label="Role">{user.title}</Row>
@@ -142,7 +142,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
           {tab === "team" && (
             <>
       <Section title="Roles and permissions" description="The single source of truth used by pages, services and the policy engine at plan, approval and execution time.">
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="overflow-x-auto rounded-[20px] bg-card">
           <table className="w-full text-xs">
             <caption className="sr-only">Permissions granted to each role</caption>
             <thead>
@@ -187,7 +187,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
           {tab === "sandbox" && (
             <>
       <Section title="Sandbox" description="Everything here is synthetic. Resetting restores payments, tasks, approvals and workflow history for everyone using this demo.">
-        <dl className="divide-y rounded-xl border bg-card px-4">
+        <dl className="divide-y rounded-[20px] bg-card px-4">
           <Row label="Data">Seeded, fictional brands, INR, timestamps re-anchored to now</Row>
           <Row label="Payment gateway">Simulated sandbox with deterministic outcomes and fault injection</Row>
           <Row label="Retryable failure codes">{[...RETRYABLE_CODES].map((c) => c.replace(/_/g, " ")).join(", ")}</Row>
@@ -202,7 +202,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
           {tab === "engine" && (
             <>
       <Section title="Engine" description="How objectives are interpreted and executed on this deployment.">
-        <dl className="divide-y rounded-xl border bg-card px-4">
+        <dl className="divide-y rounded-[20px] bg-card px-4">
           <Row label="Intent compiler">Deterministic rules compiler (always runs first)</Row>
           <Row label="Language model fallback">{llm ? `Enabled · ${process.env.GEMINI_MODEL ?? "gemini-2.5-flash"}, output scope-guarded` : "Off · no API key configured"}</Row>
           <Row label="Registered capabilities">{CAPABILITIES.length}</Row>

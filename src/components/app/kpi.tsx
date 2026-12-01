@@ -44,7 +44,7 @@ export function Kpi({
       </div>
     </>
   );
-  const cls = "block rounded-xl border bg-card p-4 transition-colors";
+  const cls = "block rounded-[20px] bg-card p-4 transition-colors";
   return href ? (
     <Link href={href} className={cn(cls, "hover:border-ring/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50")}>
       {body}

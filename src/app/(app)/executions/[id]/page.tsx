@@ -6,6 +6,7 @@ import { buildPassport, getRunDetail } from "@/server/services/runs";
 import { PassportStatusPill, RunStatus } from "@/components/app/run-status";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/app/page-header";
 import { PassportActions, RunGraph } from "./client";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -38,22 +39,26 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
 
   return (
     <div className="w-full">
-      <Link href="/executions" className="mb-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-3.5" /> Executions
-      </Link>
-      <header className="mb-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight">{d.intent.text}</h1>
-          <RunStatus status={d.run.status} />
-        </div>
-        <p className="mt-1 font-mono text-xs text-muted-foreground">
-          {d.run.id} · {d.user.name} ({d.user.title}) · started {formatDateTime(d.run.createdAt)} · {((d.run.updatedAt.getTime() - d.run.createdAt.getTime()) / 1000).toFixed(1)} s
-        </p>
-      </header>
+      <PageHeader
+        title={d.intent.text}
+        leading={
+          <Link href="/executions" aria-label="Back to Executions" className="grid size-9 shrink-0 place-items-center rounded-full border hover:bg-muted">
+              <ArrowLeft className="size-4" />
+            </Link>
+        }
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <RunStatus status={d.run.status} />
+            <span className="font-mono text-[11.5px]">
+              {d.run.id} · {d.user.name} ({d.user.title}) · started {formatDateTime(d.run.createdAt)} · {((d.run.updatedAt.getTime() - d.run.createdAt.getTime()) / 1000).toFixed(1)} s
+            </span>
+          </span>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
-          <section className="rounded-xl border bg-card">
+          <section className="rounded-[20px] bg-card">
             <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <ScrollText className="size-4 text-primary" />
               <h2 className="flex-1 text-sm font-medium">Intent Passport</h2>
@@ -109,7 +114,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             </footer>
           </section>
 
-          <section className="rounded-xl border bg-card">
+          <section className="rounded-[20px] bg-card">
             <h2 className="border-b px-4 py-3 text-sm font-medium">Timeline</h2>
             <ol className="divide-y">
               {passport.workflow.map((w, i) => (
@@ -141,14 +146,14 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Bars are measured step durations (UI pacing excluded). Expand a step for its full output.</p>
           </section>
 
-          <section className="overflow-hidden rounded-xl border bg-card">
+          <section className="overflow-hidden rounded-[20px] bg-card">
             <h2 className="border-b px-4 py-3 text-sm font-medium">Workflow graph</h2>
             <RunGraph plan={plan} run={graphRun} />
           </section>
         </div>
 
         <aside className="space-y-4">
-          <section className="rounded-xl border bg-card p-4 text-sm">
+          <section className="rounded-[20px] bg-card p-4 text-sm">
             <h2 className="mb-2 text-sm font-medium">Interpretation</h2>
             <p className="text-xs text-muted-foreground">{passport.interpretation.summary}</p>
             <p className="mt-2 font-mono text-[11px] text-muted-foreground">
@@ -163,7 +168,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
               </Link>
             </div>
           </section>
-          <section className="rounded-xl border bg-card">
+          <section className="rounded-[20px] bg-card">
             <div className="flex items-center border-b px-4 py-3">
               <h2 className="flex-1 text-sm font-medium">Audit events</h2>
               <Link href={`/audit?run=${d.run.id}`} className="text-xs text-primary hover:underline">

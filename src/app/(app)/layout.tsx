@@ -11,7 +11,8 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { UserMenu } from "@/components/shell/user-menu";
-import { MobileNav } from "@/components/shell/mobile-nav";
+import { MobileTabBar } from "@/components/shell/mobile-nav";
+import { AxiomMark } from "@/components/brand";
 
 /*
  * Desktop header geometry (matches the reference): breadcrumb on its own small line at the top-left; the
@@ -44,7 +45,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <Sidebar badges={{ approvals: pending, tasks }} engine={engine} footer={<UserMenu user={user} compact />} />
         <div className="relative flex min-w-0 flex-1 flex-col">
           <header className="z-20 flex h-14 items-center gap-2 px-4 md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:h-auto md:px-7 md:pt-[18px]">
-            <MobileNav />
+            <Link href="/automation" aria-label="AXIOM OS home" className="md:hidden">
+              <AxiomMark className="size-9" />
+            </Link>
             <div className="hidden min-h-6 items-center gap-3 md:pointer-events-auto md:flex">
               <Breadcrumbs />
               {paused}
@@ -68,7 +71,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </div>
           </header>
           {paused && <div className="px-4 pb-2 md:hidden">{paused}</div>}
-          <main className="flex-1 px-4 pb-8 pt-2 md:px-7 md:pt-[46px]">{children}</main>
+          <main className="flex-1 px-4 pb-28 pt-2 md:px-7 md:pb-8 md:pt-[46px]">{children}</main>
+          <MobileTabBar pending={pending} />
         </div>
       </div>
     </div>

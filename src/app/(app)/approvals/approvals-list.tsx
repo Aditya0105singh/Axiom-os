@@ -45,15 +45,15 @@ export function ApprovalsInbox({
   const href = (p: { f?: string; id?: string }) => `/approvals?${new URLSearchParams({ f: p.f ?? filter, ...(p.id ? { id: p.id } : {}) })}`;
 
   return (
-    <div className="grid min-h-[560px] overflow-hidden rounded-xl border bg-card md:grid-cols-[340px_minmax(0,1fr)]">
-      <aside className={cn("flex min-w-0 flex-col border-b md:border-b-0 md:border-r", selectedId && "hidden md:flex")}>
-        <nav aria-label="Filter approvals" className="flex gap-1 overflow-x-auto border-b px-2 py-2">
+    <div className="grid min-h-[560px] overflow-hidden rounded-[20px] border bg-background md:grid-cols-[360px_minmax(0,1fr)]">
+      <aside className={cn("flex min-w-0 flex-col border-b bg-card md:border-b-0 md:border-r", selectedId && "hidden md:flex")}>
+        <nav aria-label="Filter approvals" className="m-2 flex gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5">
           {APPROVAL_FILTERS.map((f) => (
             <Link
               key={f}
               href={href({ f })}
               aria-current={f === filter ? "page" : undefined}
-              className={cn("shrink-0 rounded-md px-2 py-1 text-xs capitalize", f === filter ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn("shrink-0 rounded-full px-2 py-1 text-[11.5px] capitalize", f === filter ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
               {f} <span className="tabular text-muted-foreground">{counts[f]}</span>
             </Link>

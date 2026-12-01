@@ -13,7 +13,7 @@ export function IntentLauncher({ suggestions }: { suggestions: string[] }) {
     if (v) router.push(`/workspace?${new URLSearchParams({ q: v.slice(0, 400), from: "/overview", go: "1" })}`);
   };
   return (
-    <section className="rounded-xl border bg-card p-3">
+    <section className="rounded-[20px] bg-card p-3">
       <form
         onSubmit={(e) => {
           e.preventDefault();

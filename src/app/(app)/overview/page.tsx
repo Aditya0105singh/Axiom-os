@@ -86,7 +86,7 @@ export default async function OverviewPage() {
         suggestions={["Investigate failed payments in the last 24 hours", "Compare our top 3 best-selling headphones by revenue and rating", "Prepare last month's sales report and export it", "Which products can't fulfil paid orders?"]}
       />
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border bg-card lg:grid-cols-4">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-[20px] bg-card lg:grid-cols-4">
         {metrics.map((m, i) => (
           <Link key={m.label} href={m.href} className={cn("group block px-4 py-3 transition-colors hover:bg-muted/40", i % 2 === 1 && "border-l", i >= 2 && "border-t lg:border-t-0", i >= 1 && "lg:border-l")}>
             <dt className="text-xs text-muted-foreground">{m.label}</dt>
@@ -108,7 +108,7 @@ export default async function OverviewPage() {
       </dl>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="min-w-0 rounded-xl border bg-card p-4">
+        <section className="min-w-0 rounded-[20px] bg-card p-4">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 className="text-[15px] font-semibold">Revenue, last 30 days</h2>
             <span className="text-[11px] text-muted-foreground">paid, shipped and delivered orders</span>
@@ -116,7 +116,7 @@ export default async function OverviewPage() {
           <RevenueChart data={series} />
         </section>
 
-        <section className="flex min-w-0 flex-col rounded-xl border bg-card">
+        <section className="flex min-w-0 flex-col rounded-[20px] bg-card">
           <div className="flex items-baseline justify-between border-b px-4 py-3">
             <h2 className="text-[15px] font-semibold">Action queue</h2>
             <span className="text-[11px] text-muted-foreground">from live data</span>
@@ -151,7 +151,7 @@ export default async function OverviewPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="min-w-0 rounded-xl border bg-card">
+        <section className="min-w-0 rounded-[20px] bg-card">
           <div className="flex items-baseline justify-between border-b px-4 py-3">
             <h2 className="text-[15px] font-semibold">Latest orders</h2>
             <Link href="/orders" className="text-xs text-primary hover:underline">
@@ -171,7 +171,7 @@ export default async function OverviewPage() {
             ))}
           </ul>
         </section>
-        <section className="min-w-0 rounded-xl border bg-card">
+        <section className="min-w-0 rounded-[20px] bg-card">
           <div className="flex items-baseline justify-between border-b px-4 py-3">
             <h2 className="text-[15px] font-semibold">Recent executions</h2>
             <Link href="/executions" className="text-xs text-primary hover:underline">

@@ -53,7 +53,7 @@ export function ReadingPanel({ result, onClarify, onSuggest }: { result: SubmitR
 
   if (c.status === "unsupported" || c.status === "rejected") {
     return (
-      <section className={`h-fit rounded-xl border bg-card p-4 ${c.status === "rejected" ? "border-destructive/30" : ""}`}>
+      <section className={`h-fit rounded-[20px] bg-card p-4 ${c.status === "rejected" ? "border-destructive/30" : ""}`}>
         <p className={`mb-1 flex items-center gap-1.5 text-xs font-medium ${c.status === "rejected" ? "text-destructive" : "text-muted-foreground"}`}>
           {c.status === "rejected" ? <Ban className="size-3.5" /> : <Info className="size-3.5" />}
           {c.status === "rejected" ? "Rejected" : "Not supported"}
@@ -75,7 +75,7 @@ export function ReadingPanel({ result, onClarify, onSuggest }: { result: SubmitR
 
   const i = c.intent;
   return (
-    <section className="h-fit rounded-xl border bg-card">
+    <section className="h-fit rounded-[20px] bg-card">
       <div className="border-b p-4">
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">How AXIOM read this</p>
         <p className="text-sm leading-relaxed">{i.summary}</p>

@@ -31,7 +31,7 @@ export function EvaluationLab({ initial, challenges, sets, capabilities }: { ini
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3">
+      <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card px-4 py-3">
         <FlaskConical className="size-4 text-primary" />
         <div className="min-w-0 flex-1 text-sm">
           {latest ? (
@@ -95,7 +95,7 @@ export function EvaluationLab({ initial, challenges, sets, capabilities }: { ini
       </section>
 
       {latest && (
-        <section className="rounded-xl border bg-card">
+        <section className="rounded-[20px] bg-card">
           <h2 className="border-b px-4 py-3 text-sm font-semibold">Intent understanding</h2>
           <ul className="divide-y">
             {latest.intents.map((s) => (
@@ -110,7 +110,7 @@ export function EvaluationLab({ initial, challenges, sets, capabilities }: { ini
       )}
 
       {latest && (
-        <section className="rounded-xl border bg-card">
+        <section className="rounded-[20px] bg-card">
           <h2 className="border-b px-4 py-3 text-sm font-semibold">Interaction study</h2>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
@@ -202,7 +202,7 @@ function ChallengeCard({ meta, last }: { meta: ChallengeMeta; last?: ChallengeRe
   const [showEvidence, setShowEvidence] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <section className={cn("flex flex-col rounded-xl border bg-card", result && (result.passed ? "border-success/30" : "border-destructive/40"))}>
+    <section className={cn("flex flex-col rounded-[20px] bg-card", result && (result.passed ? "border-success/30" : "border-destructive/40"))}>
       <div className="flex items-start gap-3 p-4">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{meta.title}</p>

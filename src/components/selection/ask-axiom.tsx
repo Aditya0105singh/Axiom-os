@@ -82,7 +82,7 @@ export function SelectionBar({ scope }: { scope: string }) {
           transition={{ type: "spring", stiffness: 420, damping: 34 }}
           role="region"
           aria-label="Selection actions"
-          className="fixed inset-x-3 bottom-4 z-40 mx-auto max-w-2xl rounded-xl border bg-popover p-3 shadow-lg"
+          className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-2xl rounded-2xl border bg-popover p-3 shadow-lg md:bottom-4"
         >
           <div className="mb-2 flex items-center gap-2 text-sm">
             <Sparkles className="size-4 text-primary" />

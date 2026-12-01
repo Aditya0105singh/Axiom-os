@@ -58,7 +58,7 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
   const writes = plan.steps.filter((s) => s.kind === "write" || s.kind === "approval").length;
 
   return (
-    <section className="rounded-xl border bg-card">
+    <section className="rounded-[20px] bg-card">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-medium">{compact ? "Execution log" : plan.ok ? "Planned workflow" : "Partial plan"}</h2>

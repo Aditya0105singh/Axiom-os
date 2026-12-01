@@ -21,19 +21,19 @@ const ICON: Record<StageState, React.ReactNode> = {
 };
 
 const TONE: Record<StageState, string> = {
-  idle: "text-muted-foreground border-border",
-  active: "text-primary border-primary/40 bg-accent",
-  done: "text-success border-success/30 bg-success-soft",
-  partial: "text-[color-mix(in_oklch,var(--warning),var(--foreground)_30%)] border-warning/40 bg-warning-soft",
-  waiting: "text-info border-info/30 bg-info-soft",
-  blocked: "text-destructive border-destructive/30 bg-danger-soft",
+  idle: "text-muted-foreground/70",
+  active: "bg-hero text-hero-foreground shadow-sm",
+  done: "bg-background text-foreground shadow-sm [&_svg]:text-success",
+  partial: "bg-warning-soft text-warning",
+  waiting: "bg-brand-soft text-brand",
+  blocked: "bg-danger-soft text-destructive",
 };
 
 export function Pipeline({ stages }: { stages: StageState[] }) {
   return (
-    <ol className="grid grid-cols-5 gap-1.5" aria-label="Pipeline progress">
+    <ol className="grid grid-cols-5 gap-1 rounded-2xl bg-card p-1" aria-label="Pipeline progress">
       {STAGES.map((s, i) => (
-        <li key={s.label} className={cn("flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors duration-300", TONE[stages[i]])}>
+        <li key={s.label} className={cn("flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 transition-all duration-300", TONE[stages[i]])} aria-label={`${s.label}: ${stages[i]}`}>
           <span className="shrink-0">{ICON[stages[i]]}</span>
           <span className="min-w-0">
             <span className="block truncate text-xs font-semibold">{s.label}</span>

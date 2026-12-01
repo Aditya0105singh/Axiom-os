@@ -14,6 +14,7 @@ import { RunStatus } from "@/components/app/run-status";
 import { formatRelative } from "@/lib/format";
 import { ReadingPanel } from "./reading-panel";
 import { ComposedWorkspace } from "./composed-workspace";
+import { PageHeader } from "@/components/app/page-header";
 import { Pipeline, type StageState } from "./pipeline";
 
 const SUGGESTIONS = [
@@ -118,17 +119,14 @@ export function IntentWorkspace({
 
   return (
     <div className="w-full">
-      <h1 className="sr-only">Intent workspace</h1>
+      <PageHeader title="Intent workspace" description={`State an objective. AXIOM plans, checks permissions and previews before anything changes · acting as ${role}`} />
       <div className="mb-5">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          Intent workspace · acting as {role}
-        </p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
-          className="group relative rounded-xl border bg-card shadow-sm transition-colors focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/20"
+          className="group relative rounded-[20px] border bg-background shadow-[0_8px_30px_-18px_rgba(0,0,0,0.25)] transition-colors focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/20"
         >
           <label htmlFor="objective" className="sr-only">
             Objective
@@ -189,7 +187,7 @@ export function IntentWorkspace({
       </div>
 
       {!submitted && !compiling && recent.length > 0 && (
-        <section className="mt-6 rounded-xl border bg-card">
+        <section className="mt-6 rounded-[20px] bg-card">
           <h2 className="border-b px-4 py-3 text-sm font-medium">Recent objectives</h2>
           <ul className="divide-y">
             {recent.map((r) => (

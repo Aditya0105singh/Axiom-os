@@ -54,7 +54,7 @@ export function ComposedWorkspace({
 
   return (
     <LayoutGroup>
-      <motion.section layout transition={t} className="mb-4 rounded-xl border bg-card">
+      <motion.section layout transition={t} className="mb-4 rounded-[20px] bg-card">
         <div className="flex flex-wrap items-start gap-3 px-4 pt-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
             <Icon className="size-4.5" />
@@ -81,11 +81,11 @@ export function ComposedWorkspace({
           </button>
         </div>
 
-        <motion.dl layout="position" className="mt-4 grid grid-cols-2 gap-px border-y bg-border sm:grid-cols-3 lg:grid-cols-6">
+        <motion.dl layout="position" className="mx-4 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {spec.metrics.map((m) => (
-            <motion.div key={m.label} layout initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 bg-card px-4 py-3">
+            <motion.div key={m.label} layout initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 rounded-xl bg-surface-row px-3.5 py-2.5">
               <dt className="truncate text-[11px] text-muted-foreground">{m.label}</dt>
-              <dd className={cn("mt-0.5 truncate text-base font-semibold tabular", m.tone && TONE[m.tone])} title={m.value}>
+              <dd className={cn("mt-0.5 truncate text-[18px] font-medium tracking-tight tabular", m.tone && TONE[m.tone])} title={m.value}>
                 {m.value}
               </dd>
             </motion.div>

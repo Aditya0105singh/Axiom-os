@@ -6,6 +6,7 @@ import { getOrder } from "@/server/services/orders";
 import { OrderStatus, PaymentStatus, FailureReason, Pill } from "@/components/app/status-badge";
 import { METHOD_LABEL, formatDateTime, formatINR } from "@/lib/format";
 import { looksLikeInstruction } from "@/lib/untrusted";
+import { PageHeader } from "@/components/app/page-header";
 import { AskAxiomButton } from "@/components/selection/ask-axiom";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -23,22 +24,23 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   return (
     <>
-      <Link href="/orders" className="mb-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-3.5" /> Orders
-      </Link>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">
-          Order <span className="font-mono">#{order.number}</span>
-        </h1>
-        <OrderStatus status={order.status} />
-        <span className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</span>
-        <span className="ml-auto">
-          <AskAxiomButton item={{ type: "order", id: String(order.number), label: `Order #${order.number}` }} label="Ask AXIOM about this order" />
-        </span>
-      </div>
+      <PageHeader
+        title={`Order #${order.number}`}
+        leading={
+          <Link href="/orders" aria-label="Back to Orders" className="grid size-9 shrink-0 place-items-center rounded-full border hover:bg-muted">
+              <ArrowLeft className="size-4" />
+            </Link>
+        }
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <OrderStatus status={order.status} /> {formatDateTime(order.createdAt)}
+          </span>
+        }
+        actions={<AskAxiomButton item={{ type: "order", id: String(order.number), label: `Order #${order.number}` }} label="Ask AXIOM about this order" />}
+      />
 
       <div className="grid gap-3 lg:grid-cols-3">
-        <section className="rounded-xl border bg-card lg:col-span-2">
+        <section className="rounded-[20px] bg-card lg:col-span-2">
           <h2 className="border-b px-4 py-3 text-sm font-medium">Items</h2>
           <ul className="divide-y">
             {items.map((it) => (
@@ -64,7 +66,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </section>
 
         <div className="space-y-3">
-          <section className="rounded-xl border bg-card p-4">
+          <section className="rounded-[20px] bg-card p-4">
             <h2 className="mb-2 text-sm font-medium">Customer</h2>
             <p className="text-sm">{customer.name}</p>
             <p className="text-xs text-muted-foreground">
@@ -84,7 +86,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             )}
           </section>
 
-          <section className="rounded-xl border bg-card p-4">
+          <section className="rounded-[20px] bg-card p-4">
             <h2 className="mb-3 text-sm font-medium">Payments</h2>
             <ul className="space-y-3">
               {payments.map((p) => (

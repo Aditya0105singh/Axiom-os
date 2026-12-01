@@ -11,7 +11,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   }, [error]);
   const permission = /permission/i.test(error.message);
   return (
-    <div className="mx-auto mt-16 max-w-md rounded-xl border bg-card p-6 text-center">
+    <div className="mx-auto mt-16 max-w-md rounded-[20px] bg-card p-6 text-center">
       <TriangleAlert className="mx-auto size-6 text-[color-mix(in_oklch,var(--warning),var(--foreground)_30%)]" />
       <h1 className="mt-3 text-base font-semibold">{permission ? "Your role can't open this page" : "This page couldn't load"}</h1>
       <p className="mt-1 text-sm text-muted-foreground">

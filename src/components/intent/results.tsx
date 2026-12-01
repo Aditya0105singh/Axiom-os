@@ -62,7 +62,7 @@ function outputOf<T>(run: RunView, cap?: string): T | undefined {
 
 function Card({ title, icon, children, aside, tone }: { title: string; icon?: React.ReactNode; children: React.ReactNode; aside?: React.ReactNode; tone?: "info" | "warning" }) {
   return (
-    <section className={cn("rounded-xl border bg-card", tone === "info" && "border-info/30", tone === "warning" && "border-warning/40")}>
+    <section className={cn("rounded-[20px] bg-card", tone === "info" && "border-info/30", tone === "warning" && "border-warning/40")}>
       <header className="flex items-center gap-2 border-b px-4 py-3">
         {icon}
         <h3 className="flex-1 text-sm font-medium">{title}</h3>

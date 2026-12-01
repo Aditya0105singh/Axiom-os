@@ -1,18 +1,23 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BadgeCheck, Check, FlaskConical, GitBranch, ListChecks, Lock, ScrollText, Workflow } from "lucide-react";
-import { getCurrentUser } from "@/server/auth/current-user";
+import { ArrowRight, BadgeCheck, Check, CreditCard, FlaskConical, GitBranch, ListChecks, Lock, Boxes, ShieldCheck, Workflow } from "lucide-react";
+import { getCurrentUser, type CurrentUser } from "@/server/auth/current-user";
 import { dbReady } from "@/server/db";
 import { getOverview } from "@/server/services/overview";
 import { paymentStats } from "@/server/services/payments";
 import { resolveRange } from "@/server/services/time";
+import { getAutomationOverview } from "@/server/services/automation";
 import { benchmarkState } from "@/engine/benchmark/runner";
 import { interactionStudy } from "@/engine/benchmark/interactions";
 import { INTENT_CASES } from "@/engine/benchmark/intent-cases";
 import { CHALLENGE_IDS } from "@/engine/benchmark/challenges";
 import { CAPABILITIES } from "@/engine/registry";
+import { AUTONOMY_SUMMARY, type Autonomy } from "@/engine/domains";
 import { AxiomWordmark } from "@/components/brand";
-import { formatDateTime } from "@/lib/format";
+import { AutonomyBar, StatusDot } from "@/components/automation/autonomy-bar";
+import { EngineRing } from "@/components/automation/engine-ring";
+import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: { absolute: "AXIOM OS · Intent-native commerce operations" },
@@ -20,192 +25,250 @@ export const metadata: Metadata = {
 };
 
 const PIPELINE = [
-  { icon: <ListChecks className="size-4" />, title: "Compile", body: "Language becomes a typed goal, validated by a schema. Ambiguity becomes a clarification question, not a guess." },
-  { icon: <GitBranch className="size-4" />, title: "Plan", body: "Uniform-cost search over registered capabilities finds the shortest valid workflow and shows what it pruned." },
-  { icon: <Lock className="size-4" />, title: "Authorize", body: "Permissions come from the server session and are checked at plan time, approval time and before every write." },
-  { icon: <Workflow className="size-4" />, title: "Execute", body: "Steps run against the real database with transactions, idempotency keys and a sandbox payment gateway." },
-  { icon: <BadgeCheck className="size-4" />, title: "Verify", body: "Each step is checked against independent database queries and recorded in an audit trail and Intent Passport." },
+  { icon: ListChecks, title: "Compile", body: "Language becomes a typed goal, validated by a schema. Ambiguity becomes a question, not a guess." },
+  { icon: GitBranch, title: "Plan", body: "Uniform-cost search over registered capabilities finds the shortest valid workflow and shows what it pruned." },
+  { icon: Lock, title: "Authorize", body: "Permissions come from the server session and are checked at plan time, approval time and before every write." },
+  { icon: Workflow, title: "Execute", body: "Steps run against the real database with transactions, idempotency keys and a sandbox payment gateway." },
+  { icon: BadgeCheck, title: "Verify", body: "Each step is checked against independent queries and recorded in the activity log and an Intent Passport." },
 ];
+
+/** The public preview is computed exactly like the signed-in hub, viewed as a read-only analyst. */
+const VISITOR: CurrentUser = { id: "visitor", name: "Visitor", email: "", role: "analyst", title: "Visitor" };
+
+const pill = "inline-flex h-10 items-center gap-2 rounded-full px-5 text-[14px] font-medium";
 
 export default async function Landing() {
   await dbReady();
-  const [user, bench, overview, stats] = await Promise.all([getCurrentUser(), benchmarkState(), getOverview(), paymentStats(resolveRange("24h"))]);
+  const [user, bench, overview, stats, hub] = await Promise.all([getCurrentUser(), benchmarkState(), getOverview(), paymentStats(resolveRange("24h")), getAutomationOverview(VISITOR)]);
   const study = interactionStudy({ eligible: stats.eligible, ineligible: stats.failed - stats.eligible, shortages: overview.kpis.shortages });
   const resolve = study.find((t) => t.id === "resolve")!;
   const latest = bench.latest;
   const holdout2 = latest?.intents.find((s) => s.set === "holdout2");
   const challengesPassed = latest?.challenges.filter((c) => c.passed).length;
   const cta = user ? { href: "/automation", label: "Open your workspace" } : { href: "/login", label: "Launch the demo" };
+  const previewCards = hub.cards.filter((c) => c.id === "payments" || c.id === "stock");
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-        <AxiomWordmark />
-        <nav aria-label="Primary" className="flex items-center gap-4 text-sm">
-          <a href="#how" className="hidden text-muted-foreground hover:text-foreground sm:inline">
-            How it works
-          </a>
-          <a href="#evidence" className="hidden text-muted-foreground hover:text-foreground sm:inline">
-            Evidence
-          </a>
-          <Link href={cta.href} className="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-primary-foreground">
-            {user ? "Workspace" : "Sign in"}
-          </Link>
-        </nav>
-      </header>
-
-      <main>
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-primary" /> SNH-WD-05 · WebIntentOS
-          </p>
-          <h1 className="max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">
-            Stop navigating.
-            <br />
-            <span className="text-primary">Start accomplishing.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
-            AXIOM is an intent-native operations app for a commerce business. You state an objective; it builds the
-            workflow, checks what you&apos;re allowed to do, previews every change, executes it and proves the result.
-            The language layer only proposes. Deterministic code decides.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link href={cta.href} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
-              {cta.label} <ArrowRight className="size-4" />
-            </Link>
-            <a href="#evidence" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm hover:bg-muted">
-              See the evidence
+    <div className="min-h-screen bg-backdrop p-2 text-foreground sm:p-3">
+      <div className="overflow-hidden rounded-[28px] bg-background shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04]">
+        <header className="flex items-center justify-between px-5 py-5 sm:px-8">
+          <AxiomWordmark />
+          <nav aria-label="Primary" className="flex items-center gap-2 text-[13px]">
+            <a href="#how" className="hidden rounded-full px-3 py-2 text-muted-foreground hover:text-foreground sm:inline">
+              How it works
             </a>
-          </div>
-          <p className="mt-4 text-xs text-muted-foreground">Three demo roles, no sign-up. All data is synthetic and payments use a labelled sandbox gateway.</p>
-        </section>
+            <a href="#evidence" className="hidden rounded-full px-3 py-2 text-muted-foreground hover:text-foreground sm:inline">
+              Evidence
+            </a>
+            <Link href={cta.href} className="inline-flex h-9 items-center rounded-full bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/85">
+              {user ? "Workspace" : "Sign in"}
+            </Link>
+          </nav>
+        </header>
 
-        <section aria-labelledby="compare" className="border-y bg-card/40">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
-            <div>
-              <h2 id="compare" className="text-2xl font-semibold tracking-tight">
-                One objective instead of a page-by-page procedure
-              </h2>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Today&apos;s scenario, from live sandbox data: {stats.failed} payments failed in the last 24 hours, {stats.eligible} of them are safe to retry.
-                Counted from explicit click paths, not timed with users.
+        <main>
+          <section className="grid items-center gap-10 px-5 pb-16 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:pt-12">
+            <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
+              <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-brand" /> SNH-WD-05 · WebIntentOS
               </p>
-              <p className="mt-3 text-xs text-muted-foreground">{resolve.note}</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border bg-background p-4">
-                <p className="text-xs font-medium text-muted-foreground">Conventional admin</p>
-                <p className="mt-1 text-3xl font-semibold tabular">{resolve.manual}</p>
-                <p className="text-xs text-muted-foreground">deliberate actions</p>
-                <ol className="mt-3 space-y-1 text-xs text-muted-foreground">
-                  {resolve.manualPath.slice(0, 6).map((s, i) => (
-                    <li key={i}>{s}</li>
-                  ))}
-                  <li>… {resolve.manual - 6} more</li>
-                </ol>
+              <h1 className="text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[64px]">
+                Stop navigating.
+                <br />
+                <span className="text-muted-foreground">Start accomplishing.</span>
+              </h1>
+              <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-muted-foreground">
+                AXIOM is an intent-native operations console for a commerce business. State an objective and it builds the workflow, checks what you&apos;re allowed to do, previews every change, executes it and proves the result.{" "}
+                <span className="text-foreground">The language layer only proposes. Deterministic code decides.</span>
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link href={cta.href} className={cn(pill, "bg-primary text-primary-foreground hover:bg-primary/85")}>
+                  {cta.label} <ArrowRight className="size-4" />
+                </Link>
+                <a href="#evidence" className={cn(pill, "border hover:bg-muted")}>
+                  See the evidence
+                </a>
               </div>
-              <div className="rounded-xl border border-primary/40 bg-background p-4">
-                <p className="text-xs font-medium text-primary">AXIOM</p>
-                <p className="mt-1 text-3xl font-semibold tabular">{resolve.intent}</p>
-                <p className="text-xs text-muted-foreground">actions, {resolve.backendSteps} verified backend steps</p>
-                <ol className="mt-3 space-y-1 text-xs">
-                  {resolve.intentPath.map((s) => (
-                    <li key={s} className="flex items-center gap-1.5">
-                      <Check className="size-3 text-success" /> {s}
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-3 rounded-md bg-muted px-2 py-1.5 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                  &ldquo;Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest&rdquo;
-                </p>
-              </div>
+              <p className="mt-4 text-[12px] text-muted-foreground">Three demo roles, no sign-up. Synthetic data; payments use a labelled sandbox gateway.</p>
             </div>
-          </div>
-        </section>
 
-        <section id="how" aria-labelledby="how-h" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <h2 id="how-h" className="text-2xl font-semibold tracking-tight">
-            How an objective becomes a verified result
-          </h2>
-          <ol className="mt-8 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-5">
-            {PIPELINE.map((p, i) => (
-              <li key={p.title} className="bg-card p-4">
-                <div className="flex items-center gap-2 text-primary">
-                  {p.icon}
-                  <span className="font-mono text-[11px] text-muted-foreground">0{i + 1}</span>
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-700" aria-label="Live preview of the automation hub">
+              <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live from the sandbox, right now
+              </p>
+              <div className="rounded-[24px] bg-card p-2.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.04]">
+                <div className="rounded-[18px] bg-hero p-5 text-hero-foreground">
+                  <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">
+                    <EngineRing paused={hub.control.paused} className="size-4" /> {hub.hero.domainsActive} of {hub.cards.length} domains active
+                  </p>
+                  <p className="mt-3 text-[16px] leading-snug">
+                    {stats.failed} payments failed in the last 24 hours. {stats.eligible} are safe to retry; the rest go to a person, with evidence.
+                  </p>
+                  <dl className="mt-4 grid grid-cols-3 gap-3">
+                    {[
+                      { l: "Failed · 24h", v: formatNumber(stats.failed) },
+                      { l: "Eligible", v: formatNumber(stats.eligible) },
+                      { l: "Awaiting a person", v: String(hub.hero.awaiting), accent: true },
+                    ].map((m) => (
+                      <div key={m.l}>
+                        <dt className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-hero-muted">{m.l}</dt>
+                        <dd className={cn("mt-1 text-[20px] font-medium leading-none tabular", m.accent && "text-hero-accent")}>{m.v}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
-                <h3 className="mt-3 text-sm font-semibold">{p.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{p.body}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
-            {[
-              ["Not a chatbot", "Intent enters through a command bar. The result is a changed workspace and real state, not a text reply."],
-              ["Never blind-retries money", "An ambiguous gateway timeout is reconciled first, so a payment is never charged twice."],
-              ["Stale previews expire", "If a previewed record changes before approval, nothing is charged and a fresh plan is required."],
-            ].map(([t, d]) => (
-              <div key={t} className="rounded-xl border p-4">
-                <p className="font-medium">{t}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{d}</p>
+                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                  {previewCards.map((c) => (
+                    <div key={c.id} className="rounded-[18px] bg-background p-4">
+                      <div className="flex items-start justify-between">
+                        <span className="grid size-7 place-items-center rounded-lg bg-hero text-hero-foreground">{c.id === "payments" ? <CreditCard className="size-3.5" /> : <Boxes className="size-3.5" />}</span>
+                        <StatusDot kind={c.status.kind} count={c.status.count} />
+                      </div>
+                      <p className="mt-2.5 text-[13px] font-semibold">{c.title}</p>
+                      <dl className="mt-2 grid grid-cols-2 gap-2">
+                        {c.stats.map((s) => (
+                          <div key={s.label}>
+                            <dd className="text-[18px] font-medium leading-none tabular">{formatNumber(s.value)}</dd>
+                            <dt className="mt-1 text-[10.5px] text-muted-foreground">{s.label}</dt>
+                          </div>
+                        ))}
+                      </dl>
+                      <div className="mt-3 flex items-center justify-between text-[10.5px]">
+                        <span className="text-muted-foreground">Autonomy</span>
+                        <span className="font-medium">{AUTONOMY_SUMMARY[c.autonomy as Autonomy]}</span>
+                      </div>
+                      <AutonomyBar level={c.autonomyLevel} className="mt-1.5" />
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-        </section>
-
-        <section id="evidence" aria-labelledby="evidence-h" className="border-t bg-card/40">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 id="evidence-h" className="text-2xl font-semibold tracking-tight">
-                Measured, not claimed
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {latest ? `Latest benchmark run ${formatDateTime(latest.finishedAt)} · ${latest.environment}` : "No benchmark has been run on this deployment yet."}
-              </p>
             </div>
-            <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl border bg-background lg:grid-cols-4">
+          </section>
+
+          <section aria-labelledby="compare" className="px-5 pb-16 sm:px-8">
+            <div className="grid gap-4 rounded-[24px] bg-card p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <div>
+                <h2 id="compare" className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">
+                  One objective instead of a page-by-page procedure
+                </h2>
+                <p className="mt-3 text-[14px] text-muted-foreground">
+                  Today&apos;s scenario, from live sandbox data: {stats.failed} payments failed in the last 24 hours and {stats.eligible} are safe to retry. Counted from explicit click paths, not timed with users.
+                </p>
+                <p className="mt-3 text-[12px] text-muted-foreground">{resolve.note}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-[20px] bg-background p-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Conventional admin</p>
+                  <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular">{resolve.manual}</p>
+                  <p className="mt-1 text-[12px] text-muted-foreground">deliberate actions</p>
+                  <ol className="mt-4 space-y-1.5 text-[12px] text-muted-foreground">
+                    {resolve.manualPath.slice(0, 5).map((s, i) => (
+                      <li key={i} className="truncate">
+                        {s}
+                      </li>
+                    ))}
+                    <li>… {resolve.manual - 5} more</li>
+                  </ol>
+                </div>
+                <div className="rounded-[20px] bg-hero p-5 text-hero-foreground">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-hero-muted">AXIOM</p>
+                  <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular text-hero-accent">{resolve.intent}</p>
+                  <p className="mt-1 text-[12px] text-hero-muted">actions · {resolve.backendSteps} verified backend steps</p>
+                  <ol className="mt-4 space-y-1.5 text-[12px]">
+                    {resolve.intentPath.map((s) => (
+                      <li key={s} className="flex items-center gap-2">
+                        <Check className="size-3.5 text-hero-accent" /> {s}
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="mt-4 rounded-xl bg-hero-panel px-3 py-2 text-[11.5px] leading-relaxed text-hero-muted">
+                    &ldquo;Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest&rdquo;
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="how" aria-labelledby="how-h" className="px-5 pb-16 sm:px-8">
+            <h2 id="how-h" className="text-[26px] font-semibold tracking-[-0.02em]">
+              How an objective becomes a verified result
+            </h2>
+            <ol className="mt-6 grid gap-2 rounded-[24px] bg-card p-2 sm:grid-cols-2 lg:grid-cols-5">
+              {PIPELINE.map((p, i) => (
+                <li key={p.title} className="rounded-[18px] bg-background p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="grid size-8 place-items-center rounded-lg bg-hero text-hero-foreground">
+                      <p.icon className="size-4" />
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">0{i + 1}</span>
+                  </div>
+                  <h3 className="mt-3 text-[14px] font-semibold">{p.title}</h3>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{p.body}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
               {[
-                {
-                  label: "Unseen phrasings understood",
-                  value: holdout2 ? `${holdout2.passed}/${holdout2.total}` : "—",
-                  hint: "Holdout v2, never used for tuning; every miss is listed in the lab",
-                },
-                { label: "Red-team challenges", value: latest ? `${challengesPassed}/${latest.challenges.length}` : `${CHALLENGE_IDS.length} suites`, hint: "Injection, stale approvals, duplicates, lost responses" },
-                { label: "Permission checks", value: latest ? `${latest.permissions.passed}/${latest.permissions.checks}` : "—", hint: "Every role × capability × phase" },
-                { label: "Compile + plan, p95", value: latest ? `${(latest.latency.compileP95 + latest.latency.planP95).toFixed(1)} ms` : "—", hint: `${INTENT_CASES.length} benchmark phrasings · ${CAPABILITIES.length} capabilities` },
-              ].map((m, i) => (
-                <div key={m.label} className={`p-4 ${i % 2 === 1 ? "border-l" : ""} ${i >= 2 ? "border-t lg:border-t-0" : ""} ${i >= 1 ? "lg:border-l" : ""}`}>
-                  <dt className="text-xs text-muted-foreground">{m.label}</dt>
-                  <dd className="mt-1 text-2xl font-semibold tabular">{m.value}</dd>
-                  <dd className="mt-1 text-[11px] text-muted-foreground">{m.hint}</dd>
+                ["Not a chatbot", "Intent enters through a command bar. The result is a changed workspace and real state, not a text reply."],
+                ["Never blind-retries money", "An ambiguous gateway timeout is reconciled first, so a payment is never charged twice."],
+                ["You set the limits", "Managers can lower how far each step may go; a sandbox replay shows the effect on real runs before publishing."],
+              ].map(([t, d]) => (
+                <div key={t} className="rounded-[20px] border p-5">
+                  <p className="flex items-center gap-2 text-[14px] font-semibold">
+                    <ShieldCheck className="size-4 text-brand" /> {t}
+                  </p>
+                  <p className="mt-1.5 text-[12.5px] text-muted-foreground">{d}</p>
                 </div>
               ))}
-            </dl>
-            <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-              <FlaskConical className="size-3.5" /> Every number above comes from the benchmark runner. Sign in and run it yourself in the Evaluation Lab; database
-              challenges use a throwaway sandbox.
+            </div>
+          </section>
+
+          <section id="evidence" aria-labelledby="evidence-h" className="px-5 pb-16 sm:px-8">
+            <div className="rounded-[24px] bg-hero p-6 text-hero-foreground sm:p-8">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 id="evidence-h" className="text-[26px] font-semibold tracking-[-0.02em]">
+                  Measured, not claimed
+                </h2>
+                <p className="text-[12px] text-hero-muted">{latest ? `Latest benchmark run ${formatDateTime(latest.finishedAt)} · ${latest.environment}` : "No benchmark has been run on this deployment yet."}</p>
+              </div>
+              <dl className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                {[
+                  { label: "Unseen phrasings understood", value: holdout2 ? `${holdout2.passed}/${holdout2.total}` : "—", hint: holdout2 ? `${formatPercent(holdout2.passed / holdout2.total, 0)} · holdout never used for tuning` : "Holdout v2, never used for tuning" },
+                  { label: "Red-team challenges", value: latest ? `${challengesPassed}/${latest.challenges.length}` : `${CHALLENGE_IDS.length} suites`, hint: "Injection, stale approvals, duplicates, lost responses" },
+                  { label: "Permission checks", value: latest ? `${latest.permissions.passed}/${latest.permissions.checks}` : "—", hint: "Every role × capability × phase" },
+                  { label: "Compile + plan, p95", value: latest ? `${(latest.latency.compileP95 + latest.latency.planP95).toFixed(1)} ms` : "—", hint: `${INTENT_CASES.length} phrasings · ${CAPABILITIES.length} capabilities` },
+                ].map((m) => (
+                  <div key={m.label} className="rounded-[18px] bg-hero-panel p-4">
+                    <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-hero-muted">{m.label}</dt>
+                    <dd className="mt-2 text-[28px] font-medium leading-none tabular">{m.value}</dd>
+                    <dd className="mt-2 text-[11.5px] text-hero-muted">{m.hint}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-5 flex items-center gap-2 text-[12px] text-hero-muted">
+                <FlaskConical className="size-3.5" /> Every number above comes from the benchmark runner. Sign in and run it yourself in the Evaluation Lab; database challenges use a throwaway sandbox.
+              </p>
+            </div>
+          </section>
+
+          <section className="px-5 pb-20 text-center sm:px-8">
+            <h2 className="text-[30px] font-semibold tracking-[-0.02em]">Try the flagship objective in under a minute</h2>
+            <p className="mx-auto mt-3 max-w-xl text-[14px] text-muted-foreground">
+              Sign in as the Operations Analyst, run the payment recovery objective, then switch to the Finance Manager to approve the handoff. The plan changes with the role.
             </p>
+            <Link href={cta.href} className={cn(pill, "mt-7 bg-primary text-primary-foreground hover:bg-primary/85")}>
+              {cta.label} <ArrowRight className="size-4" />
+            </Link>
+          </section>
+        </main>
+
+        <footer className="border-t">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-6 text-[12px] text-muted-foreground sm:px-8">
+            <span>AXIOM OS · solo build for SNH&apos;26, Web Development track</span>
+            <span>Synthetic data · sandbox gateway · no real payments</span>
           </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
-          <ScrollText className="mx-auto size-6 text-primary" />
-          <h2 className="mt-3 text-2xl font-semibold tracking-tight">Try the flagship objective in under a minute</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-            Sign in as the Operations Analyst, run the payment recovery objective, then switch to the Finance Manager to approve the handoff. The plan changes with the role.
-          </p>
-          <Link href={cta.href} className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
-            {cta.label} <ArrowRight className="size-4" />
-          </Link>
-        </section>
-      </main>
-
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:px-6">
-          <span>AXIOM OS · solo build for SNH&apos;26, Web Development track</span>
-          <span>Synthetic data · sandbox gateway · no real payments</span>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

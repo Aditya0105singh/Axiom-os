@@ -21,7 +21,7 @@ export function InspectorShell({ title, subtitle, closeHref, children }: { title
     return () => window.removeEventListener("keydown", onKey);
   }, [closeHref, router]);
   return (
-    <aside aria-label={`${title} inspector`} className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l bg-card shadow-2xl">
+    <aside aria-label={`${title} inspector`} className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l bg-card shadow-2xl">
       <header className="flex items-start gap-3 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 ref={heading} tabIndex={-1} className="truncate text-base font-semibold outline-none">

@@ -57,7 +57,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
     <>
       <PageHeader title="Payments" description={`${range.label} · every transaction, with retry eligibility computed by the same rule the engine uses.`} />
 
-      <dl className="mb-3 grid grid-cols-2 overflow-hidden rounded-xl border bg-card lg:grid-cols-4">
+      <dl className="mb-3 grid grid-cols-2 overflow-hidden rounded-[20px] bg-card lg:grid-cols-4">
         {[
           { label: "Processed", value: formatNumber(stats.processed), hint: formatCompactINR(stats.processedAmount) },
           { label: "Successful", value: formatNumber(stats.succeeded), hint: `${formatPercent(stats.successRate)} success rate` },
