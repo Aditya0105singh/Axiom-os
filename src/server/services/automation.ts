@@ -181,8 +181,8 @@ export async function getDomainDetail(id: string, user: CurrentUser) {
   const todays = steps.filter((s) => s.startedAt! >= today.from);
   const succeeded = todays.filter((s) => s.status === "succeeded").length;
   const failed = todays.filter((s) => s.status === "failed" || s.status === "blocked").length;
-  // The approval gate step itself is the one waiting; steps already done in that run count as succeeded.
-  const waiting = todays.filter((s) => s.status === "pending" && pendingRuns.has(s.runId)).length;
+  // Waiting = approvals still pending for runs that touched this domain today (one per run, not per step).
+  const waiting = new Set(todays.filter((s) => pendingRuns.has(s.runId)).map((s) => s.runId)).size;
 
   // Actions per day, last 30 days: automatic vs part of a run that needed approval.
   const days: { day: string; automatic: number; approval: number }[] = [];

@@ -7,6 +7,7 @@ import { getEngineControl } from "@/server/services/control";
 import { AUTONOMY, AUTONOMY_LABEL, GUARDRAILS, type DomainId } from "@/engine/domains";
 import { TonePill, pillOutline, pillSolid } from "@/components/automation/autonomy-bar";
 import { ActionsChart } from "@/components/automation/actions-chart";
+import { PageHeader } from "@/components/app/page-header";
 import { cn } from "@/lib/utils";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -43,15 +44,16 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
   const guardrails = GUARDRAILS[d.domain.id];
 
   return (
-    <div className="mx-auto max-w-[1180px]">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/automation" aria-label="Back to Automation" className="grid size-9 place-items-center rounded-full border hover:bg-muted">
+    <div className="w-full">
+      <PageHeader
+        title={d.domain.title}
+        leading={
+          <Link href="/automation" aria-label="Back to Automation" className="grid size-9 shrink-0 place-items-center rounded-full border hover:bg-muted">
             <ArrowLeft className="size-4" />
           </Link>
-          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em]">{d.domain.title}</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+        }
+        actions={
+          <>
           <span className={cn("inline-flex h-9 items-center gap-2 rounded-full px-3 text-[13px] font-medium", control.paused ? "bg-warning-soft text-warning" : "bg-brand-soft text-brand")}>
             <span className={cn("relative h-[18px] w-8 rounded-full", control.paused ? "bg-warning/40" : "bg-brand")} aria-hidden>
               <span className={cn("absolute top-[3px] size-3 rounded-full bg-white transition-all", control.paused ? "left-[3px]" : "left-[17px]")} />
@@ -64,11 +66,12 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
           <Link href={`/workspace?${new URLSearchParams({ q: d.domain.objective, from: `/automation/${d.domain.id}` })}`} className={pillSolid}>
             <ArrowRight className="size-3.5" /> Plan objective
           </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 [&>section]:animate-in [&>section]:fade-in [&>section]:slide-in-from-bottom-2 [&>section]:fill-mode-both [&>section]:duration-500 [&>section:nth-child(2)]:delay-75 [&>section:nth-child(3)]:delay-150 [&>section:nth-child(4)]:delay-200">
           <section className="flex items-center gap-5 rounded-[22px] bg-hero p-5 text-hero-foreground">
             <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-brand-foreground">{ICON[d.domain.id]}</span>
             <div className="min-w-0">
@@ -85,7 +88,7 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
                 { l: "Steps today", v: t.total, hint: `${d.capabilities.length} capabilities` },
                 { l: "Succeeded", v: t.succeeded, hint: t.total ? `${Math.round((t.succeeded / t.total) * 100)}% of today` : "none yet", cls: "text-success" },
                 { l: "Failed or blocked", v: t.failed, hint: "reasons in the audit trail" },
-                { l: "Waiting", v: t.waiting, hint: "on a person", cls: "text-warning" },
+                { l: "Waiting", v: t.waiting, hint: t.waiting === 1 ? "approval on a person" : "approvals on a person", cls: "text-warning" },
               ].map((m) => (
                 <div key={m.l}>
                   <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{m.l}</dt>
@@ -160,7 +163,7 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
           </section>
         </div>
 
-        <aside className="space-y-4">
+        <aside className="space-y-4 [&>section]:animate-in [&>section]:fade-in [&>section]:slide-in-from-bottom-2 [&>section]:fill-mode-both [&>section]:duration-500 [&>section]:delay-100 [&>section:nth-child(2)]:delay-200">
           <section className="rounded-[20px] bg-card p-5">
             <h2 className="text-[15px] font-semibold">Guardrails</h2>
             <p className="text-[12px] text-muted-foreground">Hard limits this domain can never cross.</p>

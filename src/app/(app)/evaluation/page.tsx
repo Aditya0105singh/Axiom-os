@@ -17,7 +17,7 @@ export default async function EvaluationPage() {
   const challenges = CHALLENGE_IDS.map((id) => ({ id, ...CHALLENGES[id] }));
   const sets = ["dev", "holdout", "holdout2"].map((s) => ({ set: s, n: INTENT_CASES.filter((c) => c.set === s).length }));
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Evaluation & Challenge Lab"
         description="Test AXIOM yourself. Every number here is produced by code you can run; database challenges use a throwaway sandbox, so the shared demo data never changes."

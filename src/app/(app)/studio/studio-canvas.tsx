@@ -66,8 +66,8 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
   const verified = data.steps.filter((s) => s.verification?.passed).length;
 
   return (
-    <div ref={shell} className={cn("-mx-4 -my-6 flex flex-col bg-background md:-mx-8", full ? "h-screen" : "h-[calc(100vh-52px)]")}>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5 md:px-6">
+    <div ref={shell} className={cn("-mx-4 -mb-8 -mt-2 flex flex-col bg-background md:-mx-7 md:mt-0", full ? "h-screen" : "h-[calc(100vh-56px)] md:h-[calc(100vh-24px-46px)]")}>
+      <header className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 pb-2.5 md:pl-7 md:pr-[380px] md:pt-0">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[15px] font-semibold" title={data.objective}>
             {data.objective}

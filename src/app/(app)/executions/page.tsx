@@ -24,7 +24,7 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
   const clean = { status, mine: mine ? "1" : undefined, q };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="w-full">
       <PageHeader title="Executions" description="Every workflow run: who asked, what was planned, what happened and what was verified." actions={<SearchBox base="/executions" params={clean} placeholder="Search objectives…" />} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs

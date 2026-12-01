@@ -25,7 +25,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Ra
   const outcome = Object.fromEntries(runs.map((r) => [r.id, { status: r.status, lines: ((r.summary as { lines?: string[] } | null)?.lines ?? []).slice(-3) }]));
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Approvals"
         description="Every sensitive action waits here with an exact, side-effect-free preview. Decisions are permission-checked on the server and recorded in the audit trail."

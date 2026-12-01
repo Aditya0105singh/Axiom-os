@@ -13,6 +13,11 @@ import { CommandPalette } from "@/components/shell/command-palette";
 import { UserMenu } from "@/components/shell/user-menu";
 import { MobileNav } from "@/components/shell/mobile-nav";
 
+/*
+ * Desktop header geometry (matches the reference): breadcrumb on its own small line at the top-left; the
+ * search/bell/help cluster at the top-right, vertically centred on each page's title row. Main content starts
+ * at the title row (pt-[46px]); PageHeader reserves 360 px on the right for the cluster.
+ */
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const [[{ n }], tasks, fault, control] = await Promise.all([
@@ -28,20 +33,23 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     database: usingPglite() ? ("embedded" as const) : ("postgres" as const),
     paused: control.paused,
   };
+  const paused = control.paused && (
+    <Link href="/automation" title={control.reason ?? undefined} className="inline-flex h-6 items-center gap-1.5 rounded-full bg-warning-soft px-2.5 text-[11px] font-medium text-warning">
+      <span className="size-1.5 rounded-full bg-warning" aria-hidden /> Writes paused{control.byName ? ` by ${control.byName}` : ""}
+    </Link>
+  );
   return (
     <div className="min-h-screen bg-backdrop md:p-3">
       <div className="flex min-h-screen bg-background md:min-h-[calc(100vh-24px)] md:rounded-[28px] md:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-12px_rgba(0,0,0,0.12)] md:ring-1 md:ring-black/[0.04]">
         <Sidebar badges={{ approvals: pending, tasks }} engine={engine} footer={<UserMenu user={user} compact />} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-14 items-center gap-2.5 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:top-3 md:rounded-tr-[28px] md:px-7">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <header className="z-20 flex h-14 items-center gap-2 px-4 md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:h-auto md:px-7 md:pt-[18px]">
             <MobileNav />
-            <Breadcrumbs />
-            <div className="ml-auto flex min-w-0 items-center gap-2">
-              {control.paused && (
-                <Link href="/automation" title={control.reason ?? undefined} className="hidden h-8 items-center gap-1.5 rounded-full bg-warning-soft px-3 text-xs font-medium text-warning sm:inline-flex">
-                  <span className="size-1.5 rounded-full bg-warning" aria-hidden /> Writes paused
-                </Link>
-              )}
+            <div className="hidden min-h-6 items-center gap-3 md:pointer-events-auto md:flex">
+              <Breadcrumbs />
+              {paused}
+            </div>
+            <div className="ml-auto flex items-center gap-2 md:pointer-events-auto md:absolute md:right-7 md:top-[46px]">
               <CommandPalette />
               <Link href="/approvals" aria-label={pending ? `Approvals, ${pending} pending` : "Approvals"} className="relative grid size-9 place-items-center rounded-full bg-muted text-foreground hover:bg-accent">
                 <Bell className="size-4" />
@@ -59,7 +67,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               </span>
             </div>
           </header>
-          <main className="flex-1 px-4 pb-8 pt-2 md:px-7">{children}</main>
+          {paused && <div className="px-4 pb-2 md:hidden">{paused}</div>}
+          <main className="flex-1 px-4 pb-8 pt-2 md:px-7 md:pt-[46px]">{children}</main>
         </div>
       </div>
     </div>

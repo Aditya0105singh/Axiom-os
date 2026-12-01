@@ -21,16 +21,16 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
   return (
     <aside
       aria-label="Sidebar"
-      className="sticky top-0 hidden h-[calc(100vh-24px)] w-[68px] shrink-0 flex-col items-center bg-sidebar py-4 text-sidebar-foreground md:flex"
+      className="sticky top-3 hidden h-[calc(100vh-24px)] w-[76px] shrink-0 flex-col items-center rounded-l-[28px] bg-sidebar py-5 text-sidebar-foreground md:flex"
     >
-      <Link href="/automation" aria-label="AXIOM OS home" className="mb-5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <AxiomMark className="size-9" />
+      <Link href="/automation" aria-label="AXIOM OS home" className="mb-6 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <AxiomMark className="size-10" />
       </Link>
-      <nav aria-label="Main" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto">
+      <nav aria-label="Main" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden pt-1">
         {items.map((group, gi) => (
           <Fragment key={group.section}>
-            {gi > 0 && <span className="my-2.5 h-px w-7 shrink-0 bg-sidebar-border" aria-hidden />}
-            <ul className="flex flex-col items-center gap-1" aria-label={group.section}>
+            {gi > 0 && <span className="my-3 h-px w-8 shrink-0 bg-sidebar-border" aria-hidden />}
+            <ul className="flex flex-col items-center gap-1.5" aria-label={group.section}>
               {group.items.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(item.href + "/");
                 const badge = item.badgeKey ? badges[item.badgeKey] : undefined;
@@ -43,12 +43,12 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
                           aria-current={active ? "page" : undefined}
                           aria-label={badge ? `${item.label}, ${badge} pending` : item.label}
                           className={cn(
-                            "relative grid size-10 place-items-center rounded-xl transition-colors",
+                            "relative grid size-11 place-items-center rounded-[14px] transition-colors",
                             "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                             active && "bg-sidebar-accent text-sidebar-accent-foreground",
                           )}
                         >
-                          <item.icon className="size-[19px]" strokeWidth={active ? 2.2 : 1.9} />
+                          <item.icon className="size-5" strokeWidth={active ? 2.1 : 1.8} />
                           {!!badge && (
                             <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-sidebar tabular" aria-hidden>
                               {badge > 99 ? "99+" : badge}
@@ -68,7 +68,7 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
           </Fragment>
         ))}
       </nav>
-      <div className="mt-3 flex flex-col items-center gap-2">
+      <div className="mt-3 flex flex-col items-center gap-3">
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
@@ -76,7 +76,7 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
               aria-label="Settings"
               aria-current={pathname.startsWith("/settings") ? "page" : undefined}
               className={cn(
-                "grid size-10 place-items-center rounded-xl text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                "grid size-11 place-items-center rounded-[14px] text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 pathname.startsWith("/settings") && "bg-sidebar-accent text-sidebar-accent-foreground",
               )}
             >
@@ -90,9 +90,9 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
             <span
               tabIndex={0}
               aria-label={`Engine ${engine.paused ? "paused" : "running"} · ${engine.compiler} · ${gatewayLabel} · ${engine.database === "embedded" ? "embedded Postgres" : "Postgres"}`}
-              className="grid size-9 place-items-center rounded-full bg-hero text-hero-foreground"
+              className="grid size-10 place-items-center rounded-full bg-hero shadow-sm"
             >
-              <span className={cn("size-3 rounded-full border-2", engine.paused ? "border-warning" : "border-brand border-r-transparent")} />
+              <EngineRing paused={!!engine.paused} />
             </span>
           </TooltipTrigger>
           <TooltipContent side="right" className="text-left">
@@ -108,9 +108,20 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
   );
 }
 
+/** Purple progress-ring mark: spinning slowly while the engine runs, amber and still while writes are paused. */
+function EngineRing({ paused }: { paused: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={cn("size-[22px]", !paused && "animate-[spin_6s_linear_infinite] motion-reduce:animate-none")} aria-hidden>
+      <circle cx="12" cy="12" r="8.5" fill="none" strokeWidth="2.6" className="stroke-white/15" />
+      <circle cx="12" cy="12" r="8.5" fill="none" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="36 54" className={paused ? "stroke-warning" : "stroke-brand"} />
+      <circle cx="12" cy="12" r="2.4" className={paused ? "fill-warning" : "fill-white"} />
+    </svg>
+  );
+}
+
 function SettingsGlyph() {
   return (
-    <svg viewBox="0 0 24 24" className="size-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
       <circle cx="12" cy="12" r="3" />
     </svg>

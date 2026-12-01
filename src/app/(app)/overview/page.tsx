@@ -14,6 +14,7 @@ import { Sparkline } from "@/components/charts/sparkline";
 import { formatCompactINR, formatINR, formatNumber, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { IntentLauncher } from "./intent-launcher";
+import { PageHeader } from "@/components/app/page-header";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -78,15 +79,8 @@ export default async function OverviewPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Operations overview</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Demo Commerce · last 30 days, IST · signed in as {user.title} · sandbox data re-anchored to now
-          </p>
-        </div>
-      </header>
+    <div className="w-full space-y-4 [&>div:first-child]:mb-1">
+      <PageHeader title="Operations overview" description={`Demo Commerce · last 30 days, IST · signed in as ${user.title} · sandbox data re-anchored to now`} />
 
       <IntentLauncher
         suggestions={["Investigate failed payments in the last 24 hours", "Compare our top 3 best-selling headphones by revenue and rating", "Prepare last month's sales report and export it", "Which products can't fulfil paid orders?"]}

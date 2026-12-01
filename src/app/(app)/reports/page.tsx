@@ -28,7 +28,7 @@ export default async function ReportsPage() {
     .limit(50);
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="w-full">
       <PageHeader title="Reports" description="Reports produced by verified workflow runs. Each one links back to the execution that computed it." />
       <section className="mb-4 rounded-xl border bg-card p-4">
         <p className="mb-2 flex items-center gap-1.5 text-sm font-medium">

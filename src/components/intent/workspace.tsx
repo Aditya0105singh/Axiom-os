@@ -117,7 +117,7 @@ export function IntentWorkspace({
   const selection = context.selection[0];
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="w-full">
       <h1 className="sr-only">Intent workspace</h1>
       <div className="mb-5">
         <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">

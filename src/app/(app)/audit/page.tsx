@@ -23,7 +23,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
   const clean = { run: runId, show };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Audit trail"
         description="Every engine step, approval and policy decision, with the acting identity, authorization outcome, verification result and before/after state."

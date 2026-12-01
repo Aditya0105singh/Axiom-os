@@ -36,7 +36,7 @@ export default async function SettingsPage() {
   const user = await requireUser();
   const llm = Boolean(process.env.GEMINI_API_KEY);
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="w-full">
       <PageHeader title="Settings" description="Read-only configuration for this sandbox, plus your theme. Roles and permissions are enforced on the server from this matrix." />
 
       <Section title="Profile" description="Demo accounts are seeded. Switch role from the user menu to see how plans change.">

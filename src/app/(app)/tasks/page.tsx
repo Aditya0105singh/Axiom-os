@@ -21,7 +21,7 @@ export default async function TasksPage({ searchParams }: { searchParams: RawSea
   const clean = { status: p.status === "resolved" || p.status === "all" ? p.status : undefined, mine: mine ? undefined : "0" };
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="w-full">
       <PageHeader
         title="Tasks"
         description={`Follow-ups created by AXIOM workflows: payments that can't be retried, declines after retry, Finance handoffs. Showing ${mine ? `tasks for ${ROLE_LABEL[user.role]}` : "every role"}.`}

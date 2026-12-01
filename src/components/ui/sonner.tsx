@@ -37,8 +37,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        // Black pill toast, bottom centre (matches the reference recording).
         classNames: {
-          toast: "cn-toast",
+          toast: "cn-toast !rounded-2xl !border-0 !bg-hero !text-hero-foreground !shadow-[0_12px_32px_-8px_rgba(0,0,0,0.45)] !py-3 !px-4 !gap-3",
+          description: "!text-hero-muted",
+          icon: "[&_svg]:!text-hero-accent",
         },
       }}
       {...props}

@@ -37,7 +37,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
   const graphRun = { steps: d.steps.map((s) => ({ capability: s.capability, status: s.status, output: (s.output as { data?: unknown } | null)?.data ?? null })) };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="w-full">
       <Link href="/executions" className="mb-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-3.5" /> Executions
       </Link>
