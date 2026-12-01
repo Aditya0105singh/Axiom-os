@@ -36,9 +36,13 @@ async function insertChunked<T extends object>(db: DB, table: Parameters<DB["ins
 }
 
 /** Wipes every table and reloads the deterministic dataset anchored to `now`. */
-export async function resetAndSeed(db: DB, now = new Date()) {
+export type SeedSize = { customers: number; products: number; orders: number; days: number };
+/** Smaller dataset for sandbox benchmarks: same generator and story, fewer rows, faster to seed. */
+export const BENCH_SIZE: SeedSize = { customers: 400, products: 240, orders: 1500, days: 150 };
+
+export async function resetAndSeed(db: DB, now = new Date(), size?: SeedSize) {
   const started = Date.now();
-  const d = generateDataset(now);
+  const d = generateDataset(now, size);
   await db.execute(sql.raw(`TRUNCATE ${ALL_TABLES.map((t) => `"${t}"`).join(", ")} CASCADE`));
   await insertChunked(db, S.users, d.users);
   await insertChunked(db, S.customers, d.customers);

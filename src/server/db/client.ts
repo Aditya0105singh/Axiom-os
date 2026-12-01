@@ -57,3 +57,18 @@ export async function bootstrapDb(db: PostgresJsDatabase<typeof schema>) {
     console.log(`[axiom] embedded database seeded in ${r.ms}ms`);
   }
 }
+
+/** A throwaway in-memory Postgres (PGlite), regardless of DATABASE_URL. Used for benchmarks and challenges. */
+export function createIsolatedDb(): PostgresJsDatabase<typeof schema> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { PGlite } = require("@electric-sql/pglite");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { drizzle } = require("drizzle-orm/pglite");
+  return drizzle(new PGlite(), { schema }) as unknown as PostgresJsDatabase<typeof schema>;
+}
+
+export async function migrateIsolated(db: PostgresJsDatabase<typeof schema>) {
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await migrate(db as any, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+}
