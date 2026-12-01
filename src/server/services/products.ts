@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import type { DateRange } from "./time";
 
@@ -7,7 +7,7 @@ const { products, inventory, orderItems, orders } = schema;
 
 const SOLD_STATUSES = ["paid", "shipped", "delivered", "refunded"] as const;
 
-export type ProductFilter = { category?: string; q?: string; ids?: string[]; shortOnly?: boolean };
+export type ProductFilter = { category?: string; q?: string; ids?: string[]; shortOnly?: boolean; maxPrice?: number };
 export type ProductSort = "revenue" | "units" | "rating" | "price" | "name";
 
 function where(f: ProductFilter): SQL | undefined {
@@ -15,6 +15,7 @@ function where(f: ProductFilter): SQL | undefined {
   if (f.category) c.push(eq(products.category, f.category));
   if (f.q) c.push(or(ilike(products.name, `%${f.q}%`), ilike(products.sku, `%${f.q}%`), ilike(products.brand, `%${f.q}%`))!);
   if (f.ids) c.push(inArray(products.id, f.ids.length ? f.ids : ["__none__"]));
+  if (f.maxPrice) c.push(lte(products.price, f.maxPrice));
   if (f.shortOnly) c.push(sql`${inventory.onHand} < ${inventory.reserved}`);
   return c.length ? and(...c) : undefined;
 }

@@ -162,3 +162,31 @@ describe("authorization", () => {
     await expect(startRun(analyst, s.plan!.id)).rejects.toThrow(/another user/);
   });
 });
+
+describe("navigation", () => {
+  it("compiles, plans and resolves a filtered view with real counts", async () => {
+    const s = await submitObjective(analyst, "show me delivered orders from Pune", { route: "/overview" });
+    expect(s.compile.status).toBe("compiled");
+    expect(s.plan!.steps.map((x) => x.capability)).toEqual(["app.navigate"]);
+    const run = await startRun(analyst, s.plan!.id);
+    expect(run.status).toBe("succeeded");
+    const out = stepOut<{ href: string; total: number; preview: unknown[] }>(run, "app.navigate");
+    expect(out.href).toBe("/orders?status=delivered&city=Pune");
+    const [{ n }] = await db
+      .select({ n: count() })
+      .from(schema.orders)
+      .innerJoin(schema.customers, eq(schema.customers.id, schema.orders.customerId))
+      .where(and(eq(schema.orders.status, "delivered"), eq(schema.customers.city, "Pune")));
+    expect(out.total).toBe(Number(n));
+    expect(run.steps[0].verification?.passed).toBe(true);
+  });
+
+  it("opens a specific order and refuses one that doesn't exist", async () => {
+    const ok = await submitObjective(analyst, "open order 10001", { route: "/overview" });
+    expect(stepOut<{ href: string }>(await startRun(analyst, ok.plan!.id), "app.navigate").href).toBe("/orders/10001");
+    const missing = await submitObjective(analyst, "open order 99999", { route: "/overview" });
+    const run = await startRun(analyst, missing.plan!.id);
+    expect(run.status).toBe("failed");
+    expect(run.steps[0].error).toMatch(/doesn't exist/);
+  });
+});

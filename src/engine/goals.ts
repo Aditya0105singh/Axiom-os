@@ -26,6 +26,9 @@ export function goalFor(intent: CompiledIntent): Goal {
     case "inventory_shortages":
       r.push(req("Shortages identified", "inventory.shortages_computed"));
       break;
+    case "navigate":
+      r.push(req("View opened with the requested filters", "app.view_resolved"));
+      break;
   }
   return { requirements: r };
 }

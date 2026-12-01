@@ -3,10 +3,10 @@ import { requirePermission } from "@/server/auth/current-user";
 import { listCategories, listProducts, type ProductSort } from "@/server/services/products";
 import { PageHeader } from "@/components/app/page-header";
 import { Pill } from "@/components/app/status-badge";
-import { EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
+import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatINR, formatNumber, formatPercent } from "@/lib/format";
-import { oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
+import { numParam, oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -20,8 +20,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
   const sort = oneOf(params.sort, SORTS) ?? "revenue";
   const shortOnly = params.stock === "short";
   const q = params.q?.slice(0, 80) || undefined;
-  const { rows, total, page, pageSize } = await listProducts({ category, q, shortOnly }, { page: pageParam(params.page), sort });
-  const clean = { category, sort: sort === "revenue" ? undefined : sort, stock: shortOnly ? "short" : undefined, q };
+  const max = numParam(params.max);
+  const { rows, total, page, pageSize } = await listProducts({ category, q, shortOnly, maxPrice: max }, { page: pageParam(params.page), sort });
+  const clean = { category, sort: sort === "revenue" ? undefined : sort, stock: shortOnly ? "short" : undefined, q, max: max ? String(max) : undefined };
+  const chips = [...(max ? [{ key: "max", label: `Price ≤ ${formatINR(max)}` }] : []), ...(q ? [{ key: "q", label: `Search: ${q}` }] : [])];
 
   return (
     <>
@@ -30,6 +32,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
         description="Catalog with all-time sales, return rate and live stock position."
         actions={<SearchBox base="/products" params={clean} placeholder="Search name, SKU, brand…" />}
       />
+      <ActiveFilters base="/products" params={clean} chips={chips} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs base="/products" params={clean} name="category" options={[{ label: "All" }, ...categories.map((c) => ({ value: c.category, label: c.category, count: c.count }))]} />
         <FilterTabs base="/products" params={clean} name="stock" options={[{ label: "Any stock" }, { value: "short", label: "Shortage" }]} />

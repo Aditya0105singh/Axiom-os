@@ -224,6 +224,24 @@ export const CAPABILITIES: CapabilityMeta[] = [
     mutates: false,
     ui: ["shortage_table"],
   },
+
+  /* ── Navigation ───────────────────────────────────────── */
+  {
+    id: "app.navigate",
+    title: "Open the right view",
+    description: "Resolve the page and filters for the objective, count the matching records and open that view.",
+    kind: "read",
+    // Page-level read permissions are checked by the destination page itself.
+    permission: null,
+    requires: [],
+    produces: ["app.view_resolved"],
+    cost: 1,
+    risk: "none",
+    approval: false,
+    idempotent: true,
+    mutates: false,
+    ui: ["navigation_card"],
+  },
 ];
 
 const BY_ID = new Map(CAPABILITIES.map((c) => [c.id, c]));

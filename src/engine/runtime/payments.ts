@@ -38,6 +38,8 @@ function scopeWhere(ctx: RunCtx): SQL {
   }
   if (s.failureCodes?.length) c.push(inArray(payments.failureCode, s.failureCodes));
   if (s.minAmount) c.push(gte(payments.amount, s.minAmount));
+  if (s.method) c.push(eq(payments.method, s.method));
+  if (s.city) c.push(eq(customers.city, s.city));
   return and(...c)!;
 }
 
@@ -103,6 +105,7 @@ export const paymentsImpl: Record<string, Implementation> = {
         .select({ n: count() })
         .from(payments)
         .innerJoin(orders, eq(orders.id, payments.orderId))
+        .innerJoin(customers, eq(customers.id, orders.customerId))
         .where(scopeWhere(ctx));
       const got = (r.output as { total: number }).total;
       const expected = Math.min(Number(n), LIMIT);

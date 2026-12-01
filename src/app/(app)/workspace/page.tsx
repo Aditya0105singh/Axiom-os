@@ -17,6 +17,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Ra
       context={contextFromRoute(p.from)}
       role={ROLE_LABEL[user.role]}
       canApprove={can(user.role, "payments.retry")}
+      autoGo={p.go === "1"}
     />
   );
 }

@@ -4,7 +4,7 @@ import { db, dbReady, schema } from "@/server/db";
 import type { CurrentUser } from "@/server/auth/current-user";
 import { can, ROLE_LABEL, type Permission } from "@/server/auth/permissions";
 import type { RetryPreview } from "./runtime/retry";
-import { compile } from "./compiler";
+import { compileObjective } from "./providers";
 import { goalFor, initialFacts } from "./goals";
 import { plan } from "./planner";
 import { authorize } from "./policy";
@@ -22,6 +22,8 @@ export type SubmitResult = {
   intentId: string;
   text: string;
   compile: CompileResult;
+  provider: string;
+  fallbackReason?: string;
   context: AppContext;
   plan?: PlanResult & { id: string; goalLabels: string[] };
   latencyMs: number;
@@ -32,7 +34,7 @@ export async function submitObjective(user: CurrentUser, text: string, rawContex
   await dbReady();
   const t0 = performance.now();
   const context = ContextSchema.parse(rawContext ?? {});
-  const result = compile(text, context);
+  const { provider, fallbackReason, ...result } = await compileObjective(text, context);
   const intentId = newId("int");
   await db.insert(intentRequests).values({
     id: intentId,
@@ -42,10 +44,10 @@ export async function submitObjective(user: CurrentUser, text: string, rawContex
     compiled: result.status === "compiled" ? result.intent : result.status === "clarification" ? { partial: result.partial, clarification: result.clarification } : { reason: result.reason },
     status: result.status,
     confidence: result.confidence,
-    provider: "rules-v1",
+    provider,
     createdAt: new Date(),
   });
-  if (result.status !== "compiled") return { intentId, text, compile: result, context, latencyMs: Math.round(performance.now() - t0) };
+  if (result.status !== "compiled") return { intentId, text, compile: result, provider, fallbackReason, context, latencyMs: Math.round(performance.now() - t0) };
 
   const goal = goalFor(result.intent);
   const p = plan(goal, actorOf(user), initialFacts(result.intent, context));
@@ -64,6 +66,8 @@ export async function submitObjective(user: CurrentUser, text: string, rawContex
     intentId,
     text,
     compile: result,
+    provider,
+    fallbackReason,
     context,
     plan: { ...p, id: planId, goalLabels: goal.requirements.map((r) => r.label) },
     latencyMs: Math.round(performance.now() - t0),

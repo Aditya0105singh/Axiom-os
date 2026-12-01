@@ -6,13 +6,15 @@ import { retryEligibility } from "./payments";
 
 const { orders, customers, orderItems, products, payments } = schema;
 
-export type OrderFilter = { status?: (typeof schema.ORDER_STATUSES)[number]; q?: string; range?: DateRange; customerId?: string };
+export type OrderFilter = { status?: (typeof schema.ORDER_STATUSES)[number]; q?: string; range?: DateRange; customerId?: string; city?: string; minTotal?: number };
 
 function where(f: OrderFilter): SQL | undefined {
   const c: SQL[] = [];
   if (f.status) c.push(eq(orders.status, f.status));
   if (f.range) c.push(gte(orders.createdAt, f.range.from), lt(orders.createdAt, f.range.to));
   if (f.customerId) c.push(eq(orders.customerId, f.customerId));
+  if (f.city) c.push(eq(customers.city, f.city));
+  if (f.minTotal) c.push(gte(orders.total, f.minTotal));
   if (f.q) {
     const q = f.q.trim().replace(/^#/, "");
     const asNum = Number(q);

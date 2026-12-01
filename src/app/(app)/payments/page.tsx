@@ -6,10 +6,10 @@ import { resolveRange, RANGE_KEYS, type RangeKey } from "@/server/services/time"
 import { schema } from "@/server/db";
 import { PageHeader } from "@/components/app/page-header";
 import { FailureReason, PaymentStatus, Pill } from "@/components/app/status-badge";
-import { EmptyState, FilterTabs, Pagination } from "@/components/app/url-controls";
+import { ActiveFilters, EmptyState, FilterTabs, Pagination } from "@/components/app/url-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FAILURE_LABEL, METHOD_LABEL, formatINR, formatRelative } from "@/lib/format";
-import { oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
+import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Payments" };
 
@@ -20,18 +20,38 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
   const params = await readParams(searchParams);
   const status = oneOf(params.status, schema.PAYMENT_STATUSES);
   const code = oneOf(params.code, schema.FAILURE_CODES);
+  const custom = params.range ? undefined : customRange(params.from, params.to);
   const rangeKey = oneOf(params.range, RANGE_KEYS) ?? "7d";
-  const range = resolveRange(rangeKey);
+  const range = custom ?? resolveRange(rangeKey);
+  const method = oneOf(params.method, ["upi", "card", "netbanking", "wallet"] as const);
+  const city = textParam(params.city);
+  const min = numParam(params.min);
   const [{ rows, total, page, pageSize }, breakdown] = await Promise.all([
-    listPayments({ status, failureCode: code, range }, { page: pageParam(params.page) }),
+    listPayments({ status, failureCode: code, range, method, city, minAmount: min }, { page: pageParam(params.page) }),
     failureBreakdown(range),
   ]);
-  const clean = { status, code, range: rangeKey === "7d" ? undefined : rangeKey };
+  const clean = {
+    status,
+    code,
+    range: custom || rangeKey === "7d" ? undefined : rangeKey,
+    method,
+    city,
+    min: min ? String(min) : undefined,
+    from: custom ? params.from : undefined,
+    to: custom ? params.to : undefined,
+  };
+  const chips = [
+    ...(custom ? [{ key: "from", label: custom.label }] : []),
+    ...(method ? [{ key: "method", label: `Method: ${METHOD_LABEL[method]}` }] : []),
+    ...(city ? [{ key: "city", label: `City: ${city}` }] : []),
+    ...(min ? [{ key: "min", label: `Amount ≥ ${formatINR(min)}` }] : []),
+  ];
 
   return (
     <>
       <PageHeader title="Payments" description={`${range.label} · every transaction, with retry eligibility computed by the same rule the engine uses.`} />
 
+      <ActiveFilters base="/payments" params={clean} chips={chips} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
           base="/payments"

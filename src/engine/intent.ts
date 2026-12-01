@@ -7,15 +7,19 @@ export const GOAL_KINDS = [
   "compare_products",
   "sales_report",
   "inventory_shortages",
+  "navigate",
 ] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
 
-export const OUTCOMES = ["identify", "diagnose", "check_eligibility", "retry", "escalate", "compare", "aggregate", "export", "find_shortages"] as const;
+export const OUTCOMES = ["identify", "diagnose", "check_eligibility", "retry", "escalate", "compare", "aggregate", "export", "find_shortages", "navigate"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const FAILURE_CODE_VALUES = ["gateway_timeout", "bank_unavailable", "insufficient_funds", "card_declined", "expired_card", "fraud_suspected"] as const;
 export const COMPARE_METRICS = ["revenue", "units", "price", "margin", "return_rate", "rating"] as const;
 export const RANK_BY = ["revenue", "units", "rating", "price"] as const;
+export const NAV_PAGES = ["overview", "orders", "order", "payments", "products", "approvals", "audit", "workspace"] as const;
+export const PAYMENT_METHODS = ["upi", "card", "netbanking", "wallet"] as const;
+export const ORDER_STATUS_VALUES = ["payment_failed", "paid", "shipped", "delivered", "cancelled", "refunded"] as const;
 
 export const RangeSchema = z.object({
   key: z.enum(RANGE_KEYS).optional(),
@@ -37,6 +41,12 @@ export const ScopeSchema = z.object({
   metrics: z.array(z.enum(COMPARE_METRICS)).optional(),
   exportFormat: z.enum(["csv", "pdf"]).optional(),
   minAmount: z.number().nonnegative().optional(),
+  maxPrice: z.number().positive().optional(),
+  city: z.string().max(40).optional(),
+  method: z.enum(PAYMENT_METHODS).optional(),
+  orderStatus: z.enum(ORDER_STATUS_VALUES).optional(),
+  customerQuery: z.string().max(60).optional(),
+  page: z.enum(NAV_PAGES).optional(),
 });
 
 export const TraceSchema = z.object({ slot: z.string(), value: z.string(), matched: z.string() });
@@ -62,7 +72,7 @@ export type Clarification = z.infer<typeof ClarificationSchema>;
 export type CompileResult =
   | { status: "compiled"; intent: CompiledIntent; confidence: number }
   | { status: "clarification"; partial: Partial<CompiledIntent>; clarification: Clarification; confidence: number }
-  | { status: "unsupported"; reason: string; suggestions: string[]; confidence: number }
+  | { status: "unsupported"; reason: string; suggestions: string[]; confidence: number; code?: "empty" | "capability_missing" | "no_match" }
   | { status: "rejected"; reason: string; confidence: number };
 
 /** Structured application context sent by the client. Identity never comes from here. */

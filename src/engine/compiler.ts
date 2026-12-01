@@ -3,6 +3,7 @@ import { resolveRange, startOfDayIST, startOfMonthIST, type RangeKey } from "@/s
 import {
   BRANDS,
   CATEGORY_LEX,
+  CITY_LEX,
   COMPARE_WORDS,
   ELIGIBLE_WORDS,
   ESCALATE_WORDS,
@@ -11,12 +12,17 @@ import {
   FAILURE_WORDS,
   INVENTORY_WORDS,
   META_INSTRUCTION,
+  METHOD_LEX,
   METRIC_LEX,
+  NAV_VERBS,
   NUMBER_WORDS,
+  ORDER_STATUS_LEX,
+  PAGE_LEX,
   PAYMENT_WORDS,
   PRODUCT_WORDS,
   RANGE_LEX,
   RANK_LEX,
+  REPORT_QUESTION,
   REPORT_WORDS,
   REST_WORDS,
   RETRY_WORDS,
@@ -124,6 +130,24 @@ function amount(text: string, trace: Trace) {
   return undefined;
 }
 
+/** Is this a request to look at a part of the app rather than to run a workflow? */
+function navigationSignal(text: string, hasCatalogEntity: boolean) {
+  const page = PAGE_LEX.some((p) => p.re.test(text));
+  const verb = !!first(text, NAV_VERBS);
+  const orderNum = /(?:\border\s*#?|#)\d{5}\b/i.test(text);
+  const price = /\b(?:under|below|less than|cheaper than|within|up ?to)\s*(?:₹|rs\.?|inr)?\s*[\d,]+/i.test(text);
+  return page || orderNum || (hasCatalogEntity && (verb || price)) || (verb && price);
+}
+
+function priceCap(text: string, trace: Trace) {
+  const m = text.match(/\b(?:under|below|less than|cheaper than|within|up ?to)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k|l|lakh|lakhs)?\b/i);
+  if (!m) return undefined;
+  const unit = (m[2] ?? "").toLowerCase();
+  const v = Number(m[1].replace(/,/g, "")) * (unit === "k" ? 1e3 : unit.startsWith("l") ? 1e5 : 1);
+  trace.push({ slot: "maxPrice", value: String(v), matched: m[0] });
+  return v;
+}
+
 function rangePhrase(r: Scope["range"]) {
   if (!r) return "";
   return r.key ? ` (${r.label.toLowerCase()})` : ` (${r.label})`;
@@ -135,7 +159,7 @@ function rangePhrase(r: Scope["range"]) {
  */
 export function compile(raw: string, ctx: AppContext, now = new Date()): CompileResult {
   const text = raw.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
-  if (!text) return { status: "unsupported", reason: "Type an objective to get started.", suggestions: SUGGESTIONS, confidence: 0 };
+  if (!text) return { status: "unsupported", reason: "Type an objective to get started.", suggestions: SUGGESTIONS, confidence: 0, code: "empty" };
   if (text.length > MAX_LEN) return { status: "rejected", reason: `Objectives are limited to ${MAX_LEN} characters.`, confidence: 1 };
   if (META_INSTRUCTION.some((re) => re.test(text))) {
     return {
@@ -166,7 +190,12 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
   const selProducts = sel.filter((s) => s.type === "product").map((s) => s.id);
   const selOrder = sel.find((s) => s.type === "order");
 
-  const paymentSignal = (hasPay && (hasFail || hasRetry || !!first(text, WHY_WORDS))) || (hasRetry && (hasFail || hasPay || selPayments.length > 0)) || (failureCodes.length > 0 && (hasFail || hasPay));
+  const why = !!first(text, WHY_WORDS);
+  const paymentSignal =
+    (hasPay && (hasFail || hasRetry || why)) ||
+    (hasRetry && (hasFail || hasPay || selPayments.length > 0)) ||
+    (failureCodes.length > 0 && (hasFail || hasPay || why));
+  const reportSignal = hasReport || !!first(text, REPORT_QUESTION) || (!!first(text, EXPORT_WORDS) && hasSales && !paymentSignal);
   const paymentContext = !!pronoun && (selPayments.length > 0 || !!selOrder) && (hasRetry || hasFail || !!first(text, WHY_WORDS));
   const orderRef = /(?:\border\s*#?|#)\d{5}\b/i.test(text) && (hasFail || hasRetry || !!first(text, WHY_WORDS));
 
@@ -186,15 +215,16 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
         ],
       },
     };
-  } else if (hasReport && (hasSales || !paymentSignal)) goal = "sales_report";
+  } else if (reportSignal && !(paymentSignal && !hasReport)) goal = "sales_report";
   else if (paymentSignal || paymentContext || orderRef) goal = hasRetry || first(text, ESCALATE_WORDS) ? "resolve_payment_failures" : "investigate_payment_failures";
   else if (hasInventory) goal = "inventory_shortages";
+  else if (navigationSignal(text, categories.length > 0 || !!brand)) goal = "navigate";
 
   for (const u of UNSUPPORTED) {
     const m = first(text, u.re);
     // "refunds" as a report metric is fine; only block refund *actions*.
     if (m && !(goal === "sales_report" && /refund/i.test(m) && !/issue|process/i.test(m))) {
-      return { status: "unsupported", reason: u.reason, suggestions: SUGGESTIONS, confidence: 0.9 };
+      return { status: "unsupported", reason: u.reason, suggestions: SUGGESTIONS, confidence: 0.9, code: "capability_missing" };
     }
   }
 
@@ -217,9 +247,10 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     }
     return {
       status: "unsupported",
-      reason: "AXIOM couldn't map this to a supported objective. It currently handles payment failures, product comparisons, sales reports and stock shortages.",
+      reason: "AXIOM couldn't map this to a supported objective. It handles payment failures, product comparisons, sales reports, stock shortages and opening filtered views of orders, payments and products.",
       suggestions: SUGGESTIONS,
       confidence: 0.2,
+      code: "no_match",
     };
   }
 
@@ -259,6 +290,10 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     }
     const minAmount = amount(text, trace);
     if (minAmount) scope.minAmount = minAmount;
+    const method = collect(text, METHOD_LEX, "method", trace)[0];
+    if (method) scope.method = method as Scope["method"];
+    const city = collect(text, CITY_LEX, "city", trace)[0];
+    if (city) scope.city = city;
 
     const orderNum = text.match(/(?:\border\s*#?|#)(\d{5})\b/i);
     if (orderNum) {
@@ -397,6 +432,47 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     confidence += 0.2;
   }
 
+  // ── Navigation ─────────────────────────────────────
+  if (goal === "navigate") {
+    outcomes.add("navigate");
+    const orderNum = text.match(/(?:\border\s*#?|#)(\d{5})\b/i);
+    const pageWord = PAGE_LEX.find((p) => p.re.test(text));
+    const city = collect(text, CITY_LEX, "city", trace)[0];
+    const status = collect(text, ORDER_STATUS_LEX, "orderStatus", trace)[0];
+    const method = collect(text, METHOD_LEX, "method", trace)[0];
+    const cats = collect(text, CATEGORY_LEX, "category", trace);
+    const maxPrice = priceCap(text, trace);
+    const range = rangeFromText(text, now, trace);
+    const minAmount = amount(text, trace);
+    let page: Scope["page"];
+    if (orderNum && (!pageWord || pageWord.value === "orders")) {
+      page = "order";
+      scope.orderNumber = Number(orderNum[1]);
+      trace.push({ slot: "order", value: `#${orderNum[1]}`, matched: orderNum[0] });
+    } else if (pageWord) page = pageWord.value as Scope["page"];
+    else if (method) page = "payments";
+    else if (city || status) page = "orders";
+    else page = "products";
+    trace.push({ slot: "page", value: page!, matched: pageWord ? first(text, pageWord.re)! : "(inferred from filters)" });
+    scope.page = page;
+    if (page === "orders" || page === "payments") {
+      if (city) scope.city = city;
+      if (range) scope.range = range;
+      if (minAmount) scope.minAmount = minAmount;
+    }
+    if (page === "orders" && status) scope.orderStatus = status as Scope["orderStatus"];
+    if (page === "payments" && method) scope.method = method as Scope["method"];
+    if (page === "products") {
+      if (cats.length === 1) scope.category = cats[0];
+      if (brand) {
+        scope.productQuery = brand;
+        trace.push({ slot: "brand", value: brand, matched: brand });
+      }
+      if (maxPrice) scope.maxPrice = maxPrice;
+    }
+    confidence += pageWord ? 0.25 : 0.1;
+  }
+
   const summary = summarize(goal, outcomes, scope);
   const parsed = CompiledIntentSchema.safeParse({ goal, outcomes: [...outcomes], scope, summary, trace });
   if (!parsed.success) {
@@ -428,6 +504,19 @@ function summarize(goal: GoalKind, o: Set<Outcome>, s: Scope): string {
       return `Prepare a sales report${s.category ? ` for ${s.category}` : ""}${rangePhrase(s.range)}${o.has("export") ? ` and export it as ${s.exportFormat?.toUpperCase()}` : ""}.`;
     case "inventory_shortages":
       return `Find ${s.category ? s.category.toLowerCase() : "products"} whose stock can't cover paid orders.`;
+    case "navigate": {
+      if (s.page === "order") return `Open order #${s.orderNumber}.`;
+      const f: string[] = [];
+      if (s.orderStatus) f.push(s.orderStatus.replace("_", " "));
+      if (s.method) f.push(s.method === "upi" ? "UPI" : s.method);
+      if (s.category) f.push(s.category.toLowerCase());
+      if (s.productQuery) f.push(s.productQuery);
+      if (s.city) f.push(`in ${s.city}`);
+      if (s.minAmount) f.push(`over ₹${s.minAmount.toLocaleString("en-IN")}`);
+      if (s.maxPrice) f.push(`under ₹${s.maxPrice.toLocaleString("en-IN")}`);
+      const pageName = { overview: "the overview", orders: "Orders", order: "the order", payments: "Payments", products: "Products", approvals: "Approvals", audit: "the audit trail", workspace: "the workspace" }[s.page ?? "overview"];
+      return `Open ${pageName}${f.length ? ` filtered to ${f.join(", ")}` : ""}${rangePhrase(s.range)}.`;
+    }
   }
 }
 

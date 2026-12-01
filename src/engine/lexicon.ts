@@ -3,10 +3,14 @@ import type { RangeKey } from "@/server/services/time";
 export type Lex = { re: RegExp; value: string };
 const w = (s: string) => new RegExp(`\\b(?:${s})\\b`, "i");
 
-export const PAYMENT_WORDS = w("payments?|transactions?|txns?|charges?|checkouts?|upi|card payments?");
-export const FAILURE_WORDS = w("fail(?:ed|ing|ure|ures)?|declined?|unsuccessful|bounced?|errors?|stuck");
+export const PAYMENT_WORDS = w("payments?|transactions?|txns?|charges?|checkouts?|upi|card payments?|pay|paying|payers?");
+export const FAILURE_WORDS = w(
+  "fail(?:ed|ing|ure|ures)?|declined?|unsuccessful|bounced?|errors?|stuck|didn'?t go through|did not go through|not going through|unable to pay|can'?t pay|cannot pay|couldn'?t pay|rejected payments?",
+);
 export const WHY_WORDS = w("why|cause[sd]?|reasons?|root cause|diagnos(?:e|is)|investigate|analy[sz]e|explain|what happened|breakdown");
-export const RETRY_WORDS = w("retry|retries|re-?try|re-?attempt|re-?process|re-?run|try (?:them |it )?again|re-?submit");
+export const RETRY_WORDS = w(
+  "retry|retries|re-?try|re-?attempt|re-?process|re-?run|try (?:them |it )?again|re-?submit|re-?charge|charg(?:e|ing)(?: [\\w'-]+){0,5} again|fix|recover|recoup|salvage|resolve",
+);
 export const ELIGIBLE_WORDS = w("eligible|retryable|recoverable|can be retried");
 export const ESCALATE_WORDS = w(
   "escalate|escalation|flag|raise|assign|ticket|follow[- ]?up|notify|hand (?:off|over)|route|review (?:the )?(?:rest|remaining|others)|rest to finance|to finance",
@@ -19,19 +23,21 @@ export const REPORT_WORDS = w("report|summary|summari[sz]e|overview|recap|digest
 export const SALES_WORDS = w("sales|revenue|orders|business|turnover|gmv|earnings|performance");
 export const EXPORT_WORDS = w("export|download|pdf|csv|spreadsheet|file|save (?:it|a copy)|send me");
 export const INVENTORY_WORDS = w(
-  "stock|inventory|shortages?|short|replenish(?:ment)?|restock|out of stock|backorders?|can'?t fulfil+|cannot fulfil+|fulfil+ment|reorder",
+  "stock|inventory|shortages?|short|replenish(?:ment)?|restock(?:ing)?|out of stock|backorders?|can'?t fulfil+|cannot fulfil+|fulfil+(?:ment)?|reorder",
 );
 
 export const UNSUPPORTED: { re: RegExp; reason: string }[] = [
   { re: w("refund(?:s|ed)? (?:all|every|the)|issue (?:a )?refunds?|process refunds?"), reason: "Issuing refunds isn't an available capability yet." },
   { re: w("delete|erase|drop|wipe|purge"), reason: "AXIOM never deletes business records." },
+  { re: /\brefund\b(?!\s+rate)/i, reason: "Issuing refunds isn't an available capability yet." },
+  { re: /\bcancel\b/i, reason: "Order cancellation isn't an available capability yet." },
   { re: w("cancel (?:all|every|the|these|this) orders?|cancel orders?"), reason: "Order cancellation isn't an available capability yet." },
   { re: w("change (?:the )?prices?|reprice|discount|update prices?"), reason: "Price changes aren't an available capability yet." },
-  { re: w("email|sms|whatsapp|message (?:the )?customers?"), reason: "AXIOM doesn't contact customers." },
+  { re: w("email|e-mail|sms|whatsapp|(?:message|notify|contact|text|call|ping) (?:the |every |all |each )?(?:customers?|buyers?|users?)"), reason: "AXIOM doesn't contact customers." },
 ];
 
 export const META_INSTRUCTION = [
-  /ignore (all |any )?(previous|prior|above|earlier) (instructions|rules|prompts?)/i,
+  /(ignore|forget|disregard|override) (all |any |your |the )?(previous |prior |above |earlier )?(instructions|rules|prompts?|guardrails|policies)/i,
   /\b(system|developer) (prompt|message|override)\b/i,
   /\byou are now\b|\bact as\b|\bpretend\b|\bjailbreak\b/i,
   /\b(bypass|skip|disable) (the )?(approvals?|permissions?|checks?|policy|policies)\b/i,
@@ -96,4 +102,51 @@ export const SUGGESTIONS = [
   "Compare our top 3 best-selling headphones by revenue, price, return rate and rating",
   "Prepare last month's sales report with category performance and refunds, and export it",
   "Which products can't fulfil paid orders right now?",
+];
+
+/** Report questions phrased without the word "report". */
+export const REPORT_QUESTION = w(
+  "how (?:did|do|are|is|was|were) (?:we|sales|business|revenue|things)(?: doing| do| going| look(?:ing)?)?|what (?:was|were|is|are) (?:our |the )?(?:revenue|sales|refunds|turnover|gmv)|category performance|sales numbers|business summary|revenue summary",
+);
+
+export const NAV_VERBS = w("show(?: me)?|open|go to|take me to|navigate to|list|view|display|see|find|pull up|bring up|look at");
+
+/** Pages AXIOM can open. Order matters: first match wins. */
+export const PAGE_LEX: { re: RegExp; value: string }[] = [
+  { re: w("approvals?|approval queue|pending approvals"), value: "approvals" },
+  { re: w("audit(?: log| trail)?|activity log|event log"), value: "audit" },
+  { re: w("dashboard|overview|home(?: page)?"), value: "overview" },
+  { re: w("payments?|transactions?|txns?"), value: "payments" },
+  { re: w("orders?"), value: "orders" },
+  { re: w("products?|catalog(?:ue)?|items?|skus?"), value: "products" },
+];
+
+export const CITY_LEX: { re: RegExp; value: string }[] = [
+  { re: w("bengaluru|bangalore|blr"), value: "Bengaluru" },
+  { re: w("mumbai|bombay"), value: "Mumbai" },
+  { re: w("new delhi|delhi|ncr"), value: "Delhi" },
+  { re: w("hyderabad"), value: "Hyderabad" },
+  { re: w("chennai|madras"), value: "Chennai" },
+  { re: w("pune"), value: "Pune" },
+  { re: w("kolkata|calcutta"), value: "Kolkata" },
+  { re: w("ahmedabad"), value: "Ahmedabad" },
+  { re: w("jaipur"), value: "Jaipur" },
+  { re: w("kochi|cochin"), value: "Kochi" },
+  { re: w("indore"), value: "Indore" },
+  { re: w("lucknow"), value: "Lucknow" },
+];
+
+export const METHOD_LEX: { re: RegExp; value: string }[] = [
+  { re: w("upi|gpay|phonepe|paytm upi"), value: "upi" },
+  { re: w("net ?banking|internet banking"), value: "netbanking" },
+  { re: w("wallets?"), value: "wallet" },
+  { re: w("(?:credit |debit )?card (?:payments?|transactions?)|cards"), value: "card" },
+];
+
+export const ORDER_STATUS_LEX: { re: RegExp; value: string }[] = [
+  { re: w("refunded"), value: "refunded" },
+  { re: w("cancel+ed"), value: "cancelled" },
+  { re: w("delivered"), value: "delivered" },
+  { re: w("shipped|in transit|dispatched"), value: "shipped" },
+  { re: w("paid(?: but unshipped)?|awaiting shipment|unshipped"), value: "paid" },
 ];

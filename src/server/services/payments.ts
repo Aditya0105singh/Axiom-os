@@ -14,6 +14,9 @@ export type PaymentFilter = {
   range?: DateRange;
   orderId?: string;
   ids?: string[];
+  method?: (typeof schema.payments.$inferSelect)["method"];
+  minAmount?: number;
+  city?: string;
 };
 
 function where(f: PaymentFilter): SQL | undefined {
@@ -22,6 +25,9 @@ function where(f: PaymentFilter): SQL | undefined {
   if (f.failureCode) c.push(eq(payments.failureCode, f.failureCode));
   if (f.range) c.push(gte(payments.createdAt, f.range.from), lt(payments.createdAt, f.range.to));
   if (f.orderId) c.push(eq(payments.orderId, f.orderId));
+  if (f.method) c.push(eq(payments.method, f.method));
+  if (f.minAmount) c.push(gte(payments.amount, f.minAmount));
+  if (f.city) c.push(eq(customers.city, f.city));
   if (f.ids) c.push(sql`${payments.id} in ${f.ids.length ? f.ids : ["__none__"]}`);
   return c.length ? and(...c) : undefined;
 }
@@ -58,7 +64,7 @@ export async function listPayments(f: PaymentFilter, opts: { page?: number; page
       .orderBy(opts.sort === "amount" ? desc(payments.amount) : desc(payments.createdAt), asc(payments.id))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
-    db.select({ total: count() }).from(payments).where(w),
+    db.select({ total: count() }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId)).innerJoin(customers, eq(customers.id, orders.customerId)).where(w),
   ]);
   return {
     rows: rows.map((r) => ({ ...r, eligibility: retryEligibility(r, r.orderStatus) })),

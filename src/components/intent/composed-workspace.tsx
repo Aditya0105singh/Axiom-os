@@ -3,14 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, Boxes, Braces, CreditCard, FileText, Package } from "lucide-react";
+import { ArrowUpRight, Boxes, Braces, Compass, CreditCard, FileText, Package } from "lucide-react";
 import type { DecisionResult, RunView, SubmitResult } from "@/engine/pipeline";
 import type { WorkspaceSpec } from "@/engine/ui-composer";
 import { cn } from "@/lib/utils";
 import { PlanPanel } from "./plan-panel";
 import { RESULT_VIEWS } from "./results";
 
-const DOMAIN_ICON = { payments: CreditCard, products: Package, reports: FileText, inventory: Boxes } as const;
+const DOMAIN_ICON = { payments: CreditCard, products: Package, reports: FileText, inventory: Boxes, navigation: Compass } as const;
 
 const PHASE: Record<WorkspaceSpec["phase"], [string, string]> = {
   planned: ["Planned", "bg-accent text-accent-foreground"],

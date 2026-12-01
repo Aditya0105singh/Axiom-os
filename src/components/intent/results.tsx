@@ -8,6 +8,8 @@ import { FAILURE_LABEL, formatINR, formatNumber, formatPercent, formatRelative }
 import { cn } from "@/lib/utils";
 import { ApprovalPanel } from "./approval-panel";
 import type { ComponentId } from "@/engine/ui-composer";
+import type { NavigationOutput } from "@/engine/runtime/navigate";
+import { Compass } from "lucide-react";
 
 type ViewProps = { run: RunView; source?: string; canApprove: boolean; onDecided: (r: DecisionResult) => void };
 
@@ -50,6 +52,7 @@ export const RESULT_VIEWS: Partial<Record<ComponentId, (p: ViewProps) => React.R
   comparison_grid: ({ run, source }) => <Comparison data={outputOf<ComparisonData>(run, source)!} />,
   report_preview: ({ run, source }) => <ReportPreview data={outputOf<ReportData>(run, source)!} exported={outputOf<ExportData>(run, "reports.export")} />,
   shortage_table: ({ run, source }) => <Shortages data={outputOf<ShortageData>(run, source)!} />,
+  navigation_card: ({ run, source }) => <NavigationCard data={outputOf<NavigationOutput>(run, source)!} />,
 };
 
 function outputOf<T>(run: RunView, cap?: string): T | undefined {
@@ -301,6 +304,54 @@ function FailedList({ data }: { data: FindData }) {
   return (
     <Card title={`${data.total} failed payments · ${formatINR(data.amount)}`}>
       <PaymentRows rows={data.payments} />
+    </Card>
+  );
+}
+
+function NavigationCard({ data }: { data: NavigationOutput }) {
+  return (
+    <Card
+      title={`${data.label}${data.total != null ? ` · ${data.total.toLocaleString("en-IN")} matching` : ""}`}
+      icon={<Compass className="size-4 text-primary" />}
+      aside={
+        <Link href={data.href} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/85">
+          Open view
+        </Link>
+      }
+    >
+      {data.filters.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 border-b px-4 py-2.5">
+          {data.filters.map((f) => (
+            <span key={f.key} className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">
+              {f.label}: <span className="font-medium">{f.value}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {data.preview.length > 0 ? (
+        <ul className="divide-y">
+          {data.preview.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                {p.href ? (
+                  <Link href={p.href} className="block truncate font-medium hover:underline">
+                    {p.primary}
+                  </Link>
+                ) : (
+                  <span className="block truncate font-medium">{p.primary}</span>
+                )}
+                <span className="block truncate text-xs text-muted-foreground">{p.secondary}</span>
+              </span>
+              {p.value && <span className="tabular">{p.value}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-4 py-3 text-sm text-muted-foreground">{data.total === 0 ? "No records match these filters." : `Opens ${data.label} directly.`}</p>
+      )}
+      <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+        Same page and filters you would reach by clicking: <code className="font-mono">{data.href}</code>
+      </p>
     </Card>
   );
 }

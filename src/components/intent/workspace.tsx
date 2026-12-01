@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowUp, Loader2, MapPin, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { runPlanAction, submitObjectiveAction } from "@/app/actions/intent";
@@ -19,7 +20,8 @@ const SUGGESTIONS = [
   "Which products can't fulfil paid orders right now?",
 ];
 
-export function IntentWorkspace({ initialText, context, role, canApprove }: { initialText: string; context: AppContext; role: string; canApprove: boolean }) {
+export function IntentWorkspace({ initialText, context, role, canApprove, autoGo = false }: { initialText: string; context: AppContext; role: string; canApprove: boolean; autoGo?: boolean }) {
+  const router = useRouter();
   const [text, setText] = useState(initialText);
   const [submitted, setSubmitted] = useState<SubmitResult | null>(null);
   const [run, setRun] = useState<RunView | null>(null);
@@ -35,8 +37,17 @@ export function IntentWorkspace({ initialText, context, role, canApprove }: { in
     setRun(null);
     startCompile(async () => {
       const r = await submitObjectiveAction(v, context);
-      if ("error" in r) toast.error(r.error);
-      else setSubmitted(r.ok);
+      if ("error" in r) return void toast.error(r.error);
+      setSubmitted(r.ok);
+      // Navigation objectives are a single read-only step: run immediately, then open the view.
+      const p = r.ok.plan;
+      if (p?.ok && p.steps.length === 1 && p.steps[0].capability === "app.navigate") {
+        const run = await runPlanAction(p.id);
+        if ("error" in run) return void toast.error(run.error);
+        setRun(run.ok);
+        const href = (run.ok.steps[0]?.output as { href?: string } | null)?.href;
+        if (autoGo && href && run.ok.status === "succeeded") setTimeout(() => router.push(href), 650);
+      }
     });
   };
 

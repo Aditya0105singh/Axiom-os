@@ -42,7 +42,7 @@ export function CommandPalette() {
 
   const planObjective = () => {
     const from = pathname === "/workspace" ? undefined : `${pathname}${searchParams.size ? `?${searchParams}` : ""}`;
-    const qs = new URLSearchParams({ q: query.trim().slice(0, 400), ...(from && { from }) });
+    const qs = new URLSearchParams({ q: query.trim().slice(0, 400), go: "1", ...(from && { from }) });
     run(() => router.push(`/workspace?${qs}`));
   };
 

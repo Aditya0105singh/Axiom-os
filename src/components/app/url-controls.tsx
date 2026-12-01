@@ -115,3 +115,23 @@ export function EmptyState({ title, description, action }: { title: string; desc
     </div>
   );
 }
+
+/** Chips for filters that aren't otherwise visible (often set by AXIOM navigation). Each chip clears itself. */
+export function ActiveFilters({ base, params, chips }: { base: string; params: Params; chips: { key: string; label: string }[] }) {
+  if (!chips.length) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-muted-foreground">Applied filters</span>
+      {chips.map((c) => (
+        <Link
+          key={c.key}
+          href={hrefWith(base, params, { [c.key]: undefined, ...(c.key === "from" || c.key === "to" ? { from: undefined, to: undefined } : {}), page: undefined })}
+          className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-accent-foreground hover:bg-accent/70"
+          aria-label={`Remove filter ${c.label}`}
+        >
+          {c.label} <span aria-hidden>✕</span>
+        </Link>
+      ))}
+    </div>
+  );
+}

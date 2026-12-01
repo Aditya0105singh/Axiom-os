@@ -109,7 +109,8 @@ export function ReadingPanel({ result, onClarify, onSuggest }: { result: SubmitR
           </pre>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Compiled by the deterministic rules engine in {result.latencyMs} ms · validated against the intent schema
+          {result.provider.startsWith("gemini") ? "Interpreted by a language model (no record data shared)" : "Compiled by the deterministic rules engine"} in {result.latencyMs} ms · validated against the intent schema
+          {result.fallbackReason ? ` · ${result.fallbackReason}` : ""}
         </p>
       </div>
     </section>

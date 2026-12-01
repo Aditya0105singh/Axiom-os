@@ -23,6 +23,7 @@ export const COMPONENT_IDS = [
   "comparison_grid",
   "report_preview",
   "shortage_table",
+  "navigation_card",
 ] as const;
 export type ComponentId = (typeof COMPONENT_IDS)[number];
 
@@ -32,7 +33,7 @@ export type SpecAction = { label: string; href: string; external?: boolean };
 
 export type WorkspaceSpec = {
   version: 1;
-  domain: "payments" | "products" | "reports" | "inventory";
+  domain: "payments" | "products" | "reports" | "inventory" | "navigation";
   phase: "planned" | "awaiting_approval" | "completed" | "stopped";
   title: string;
   subtitle: string;
@@ -61,6 +62,7 @@ const OUTPUT_COMPONENT: Record<string, { id: ComponentId; width: "full" | "half"
   "products.compare": { id: "comparison_grid", width: "full" },
   "reports.aggregate": { id: "report_preview", width: "full" },
   "inventory.calculate_shortage": { id: "shortage_table", width: "full" },
+  "app.navigate": { id: "navigation_card", width: "full" },
 };
 
 /** Base priority per domain: what matters most for this kind of objective (higher = earlier). */
@@ -69,12 +71,14 @@ const PRIORITY: Record<WorkspaceSpec["domain"], Partial<Record<ComponentId, numb
   products: { comparison_grid: 90 },
   reports: { report_preview: 90 },
   inventory: { shortage_table: 90 },
+  navigation: { navigation_card: 90 },
 };
 
 function domainOf(i: CompiledIntent): WorkspaceSpec["domain"] {
   if (i.goal === "compare_products") return "products";
   if (i.goal === "sales_report") return "reports";
   if (i.goal === "inventory_shortages") return "inventory";
+  if (i.goal === "navigate") return "navigation";
   return "payments";
 }
 
@@ -84,6 +88,7 @@ const TITLE: Record<CompiledIntent["goal"], string> = {
   compare_products: "Product comparison",
   sales_report: "Sales report",
   inventory_shortages: "Stock shortages",
+  navigate: "Navigation",
 };
 
 export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id?: string }, run: RunLike): WorkspaceSpec {
@@ -146,6 +151,10 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
   } else if (domain === "reports") {
     const a = out("reports.aggregate") as { revenue?: number; orders?: number; aov?: number; refunds?: number } | undefined;
     if (a?.revenue != null) metrics.push({ label: "Revenue", value: compactInr(a.revenue), tone: "success" }, { label: "Orders", value: String(a.orders) }, { label: "Avg. order", value: compactInr(a.aov ?? 0) }, { label: "Refunds", value: String(a.refunds) });
+  } else if (domain === "navigation") {
+    const n = out("app.navigate") as { label?: string; total?: number | null; filters?: unknown[] } | undefined;
+    if (n?.label) metrics.push({ label: "Destination", value: n.label, tone: "info" }, { label: "Filters applied", value: String(n.filters?.length ?? 0) });
+    if (n?.total != null) metrics.push({ label: "Matching records", value: n.total.toLocaleString("en-IN") });
   } else {
     const s = out("inventory.calculate_shortage") as { shortages?: unknown[]; units?: number; orders?: number } | undefined;
     if (s?.shortages) metrics.push({ label: "Short products", value: String(s.shortages.length), tone: s.shortages.length ? "danger" : "success" }, { label: "Units missing", value: String(s.units) }, { label: "Orders affected", value: String(s.orders) });
@@ -165,6 +174,9 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
     const e = out("reports.export") as { viewUrl?: string; csvUrl?: string } | undefined;
     if (e?.viewUrl) actions.push({ label: "Open printable report", href: e.viewUrl }, { label: "Download CSV", href: e.csvUrl!, external: true });
     actions.push({ label: "Orders in this period", href: `/orders?range=${s.range?.key ?? "30d"}` });
+  } else if (domain === "navigation") {
+    const n = out("app.navigate") as { href?: string; label?: string } | undefined;
+    if (n?.href) actions.push({ label: `Open ${n.label}`, href: n.href });
   } else {
     actions.push({ label: "Products with shortages", href: `/products?stock=short${s.category ? `&category=${s.category}` : ""}` });
   }

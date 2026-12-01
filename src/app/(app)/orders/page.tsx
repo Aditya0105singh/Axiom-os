@@ -6,10 +6,10 @@ import { resolveRange, RANGE_KEYS } from "@/server/services/time";
 import { schema } from "@/server/db";
 import { PageHeader } from "@/components/app/page-header";
 import { OrderStatus } from "@/components/app/status-badge";
-import { EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
+import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ORDER_STATUS_LABEL, formatDateTime, formatINR } from "@/lib/format";
-import { oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
+import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -19,15 +19,22 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
   const status = oneOf(params.status, schema.ORDER_STATUSES);
   const rangeKey = oneOf(params.range, RANGE_KEYS);
   const q = params.q?.slice(0, 80) || undefined;
-  const { rows, total, page, pageSize } = await listOrders(
-    { status, q, range: rangeKey ? resolveRange(rangeKey) : undefined },
-    { page: pageParam(params.page) },
-  );
-  const clean = { status, range: rangeKey, q };
+  const city = textParam(params.city);
+  const min = numParam(params.min);
+  const custom = rangeKey ? undefined : customRange(params.from, params.to);
+  const range = rangeKey ? resolveRange(rangeKey) : custom;
+  const { rows, total, page, pageSize } = await listOrders({ status, q, range, city, minTotal: min }, { page: pageParam(params.page) });
+  const clean = { status, range: rangeKey, q, city, min: min ? String(min) : undefined, from: custom ? params.from : undefined, to: custom ? params.to : undefined };
+  const chips = [
+    ...(range ? [{ key: rangeKey ? "range" : "from", label: range.label }] : []),
+    ...(city ? [{ key: "city", label: `City: ${city}` }] : []),
+    ...(min ? [{ key: "min", label: `Total ≥ ${formatINR(min)}` }] : []),
+  ];
 
   return (
     <>
       <PageHeader title="Orders" description="Search by order number, customer name or email." actions={<SearchBox base="/orders" params={clean} placeholder="Search orders…" />} />
+      <ActiveFilters base="/orders" params={clean} chips={chips} />
       <div className="mb-3">
         <FilterTabs
           base="/orders"
