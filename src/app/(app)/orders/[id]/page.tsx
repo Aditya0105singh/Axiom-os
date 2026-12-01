@@ -6,6 +6,7 @@ import { getOrder } from "@/server/services/orders";
 import { OrderStatus, PaymentStatus, FailureReason, Pill } from "@/components/app/status-badge";
 import { METHOD_LABEL, formatDateTime, formatINR } from "@/lib/format";
 import { looksLikeInstruction } from "@/lib/untrusted";
+import { AskAxiomButton } from "@/components/selection/ask-axiom";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,6 +32,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </h1>
         <OrderStatus status={order.status} />
         <span className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</span>
+        <span className="ml-auto">
+          <AskAxiomButton item={{ type: "order", id: String(order.number), label: `Order #${order.number}` }} label="Ask AXIOM about this order" />
+        </span>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">

@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { FailureReason, PaymentStatus, Pill } from "@/components/app/status-badge";
 import { ActiveFilters, EmptyState, FilterTabs, Pagination } from "@/components/app/url-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SelectAllCell, SelectCell, SelectionScopeGuard } from "@/components/selection/select-cells";
+import { SelectionBar } from "@/components/selection/ask-axiom";
 import { FAILURE_LABEL, METHOD_LABEL, formatINR, formatRelative } from "@/lib/format";
 import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
 
@@ -90,7 +92,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-4">Payment</TableHead>
+                <TableHead className="w-10 pl-4">
+                  <SelectAllCell scope="payments" items={rows.map((p) => ({ type: "payment" as const, id: p.id, label: p.id }))} />
+                </TableHead>
+                <TableHead>Payment</TableHead>
                 <TableHead>Order</TableHead>
                 <TableHead>Customer</TableHead>
                 <TableHead>Method</TableHead>
@@ -104,7 +109,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
             <TableBody>
               {rows.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="pl-4 font-mono text-xs text-muted-foreground">{p.id}</TableCell>
+                  <TableCell className="pl-4">
+                    <SelectCell scope="payments" item={{ type: "payment", id: p.id, label: p.id }} />
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{p.id}</TableCell>
                   <TableCell>
                     <Link href={`/orders/${p.orderNumber}`} className="font-mono text-xs text-primary hover:underline">
                       #{p.orderNumber}
@@ -133,6 +141,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
               ))}
             </TableBody>
           </Table>
+          <SelectionScopeGuard scope="payments" />
+          <SelectionBar scope="payments" />
           <div className="border-t px-3 pb-3">
             <Pagination base="/payments" params={clean} page={page} pageSize={pageSize} total={total} />
           </div>

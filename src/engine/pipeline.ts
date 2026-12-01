@@ -154,7 +154,7 @@ async function execute(runId: string, actor: Actor, intent: CompiledIntent, appC
       outputs[cap.id] = res.output;
       const v = impl.verify ? await impl.verify(ctx, res) : null;
       const ms = Date.now() - started;
-      const gate = cap.approval;
+      const gate = cap.approval && !res.halt;
       await db
         .update(workflowSteps)
         .set({
@@ -180,6 +180,13 @@ async function execute(runId: string, actor: Actor, intent: CompiledIntent, appC
       });
       if (gate) {
         status = "awaiting_approval";
+        break;
+      }
+      if (res.halt) {
+        await db
+          .update(workflowSteps)
+          .set({ status: "skipped", error: `Not needed: ${res.halt}` })
+          .where(and(eq(workflowSteps.runId, runId), eq(workflowSteps.status, "pending")));
         break;
       }
       if (v && !v.passed) {

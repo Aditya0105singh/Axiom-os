@@ -21,6 +21,8 @@ export type StepResult<T = unknown> = {
   resourceIds?: string[];
   before?: unknown;
   after?: unknown;
+  /** Ends the run successfully after this step; remaining steps are skipped with this reason (e.g. nothing to retry). */
+  halt?: string;
 };
 
 export type Verification = { passed: boolean; detail: string };

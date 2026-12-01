@@ -81,6 +81,13 @@ export const retryImpl: Record<string, Implementation> = {
       const e = ctx.outputs["payments.check_eligibility"] as { eligible: FailedPayment[] };
       const preview = buildPreview(e.eligible);
       const id = `apr_${ctx.runId}_retry`;
+      if (!preview.items.length) {
+        return {
+          output: { approvalId: null, preview, count: 0, amount: 0 },
+          summary: "No eligible payments, so there is nothing to approve or retry",
+          halt: "Nothing eligible to retry",
+        };
+      }
       await ctx.db
         .insert(approvals)
         .values({
@@ -108,6 +115,9 @@ export const retryImpl: Record<string, Implementation> = {
     async run(ctx) {
       const e = ctx.outputs["payments.check_eligibility"] as { eligible: FailedPayment[] };
       const preview = buildPreview(e.eligible);
+      if (!preview.items.length) {
+        return { output: { approvalId: null, taskId: null, preview, count: 0, amount: 0 }, summary: "No eligible payments, so nothing was handed to Finance", halt: "Nothing eligible to hand off" };
+      }
       const approvalId = `apr_${ctx.runId}_handoff`;
       const taskId = `tsk_${ctx.runId}_handoff`;
       await ctx.db.transaction(async (tx) => {
@@ -151,7 +161,8 @@ export const retryImpl: Record<string, Implementation> = {
       };
     },
     async verify(ctx, r) {
-      const o = r.output as { approvalId: string; taskId: string };
+      const o = r.output as { approvalId: string | null; taskId: string | null };
+      if (!o.approvalId || !o.taskId) return { passed: true, detail: "Nothing to hand off; no records created" };
       const [a] = await ctx.db.select({ id: approvals.id }).from(approvals).where(eq(approvals.id, o.approvalId));
       const [t] = await ctx.db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, o.taskId));
       return { passed: !!a && !!t, detail: a && t ? "Approval request and Finance task exist" : "Handoff records missing" };

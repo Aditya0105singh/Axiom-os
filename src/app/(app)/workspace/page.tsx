@@ -12,9 +12,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Ra
   const p = await readParams(searchParams);
   return (
     <IntentWorkspace
-      key={`${user.id}:${p.q ?? ""}`}
+      key={`${user.id}:${p.q ?? ""}:${p.sel ?? ""}`}
       initialText={p.q?.slice(0, 400) ?? ""}
-      context={contextFromRoute(p.from)}
+      context={contextFromRoute(p.from, p.sel)}
       role={ROLE_LABEL[user.role]}
       canApprove={can(user.role, "payments.retry")}
       autoGo={p.go === "1"}

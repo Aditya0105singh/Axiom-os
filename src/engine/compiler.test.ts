@@ -122,3 +122,25 @@ describe("compiler: safety and honesty", () => {
     expect(i.summary.length).toBeGreaterThan(10);
   });
 });
+
+describe("compiler: selection context", () => {
+  const sel = (type: "payment" | "product" | "order", ...ids: string[]): AppContext => ({ route: "/payments", selection: ids.map((id) => ({ type, id })), filters: {} });
+
+  it("asks which payment when 'this payment' has nothing selected", () => {
+    const r = c("why did this payment fail");
+    expect(r.status).toBe("clarification");
+    if (r.status === "clarification") expect(r.clarification.slot).toBe("selection");
+  });
+
+  it("pins selected payments and supports escalation of a selection", () => {
+    expect(compiled("Retry these payments", sel("payment", "pay_000001", "pay_000002")).scope.paymentIds).toEqual(["pay_000001", "pay_000002"]);
+    const e = compiled("Escalate these payments for review", sel("payment", "pay_000003"));
+    expect(e.goal).toBe("resolve_payment_failures");
+    expect(e.outcomes).toContain("escalate");
+  });
+
+  it("compares selected products and resolves an order from context", () => {
+    expect(compiled("Compare these 3 products", sel("product", "prd_0001", "prd_0002", "prd_0003")).scope.productIds).toHaveLength(3);
+    expect(compiled("Why did this order's payment fail?", sel("order", "10001")).scope.orderNumber).toBe(10001);
+  });
+});

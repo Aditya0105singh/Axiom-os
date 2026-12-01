@@ -115,7 +115,10 @@ export function IntentWorkspace({ initialText, context, role, canApprove, autoGo
             <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
               {selection ? (
                 <>
-                  <MapPin className="size-3.5 shrink-0" /> Context: {selection.type} {selection.type === "order" ? `#${selection.id}` : selection.id}
+                  <MapPin className="size-3.5 shrink-0" /> Context:{" "}
+                  {context.selection.length > 1
+                    ? `${context.selection.length} ${selection.type}s selected`
+                    : `${selection.type} ${selection.type === "order" ? `#${selection.id}` : selection.id}`}
                 </>
               ) : (
                 <>Enter to plan · Shift+Enter for a new line</>

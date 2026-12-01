@@ -38,7 +38,7 @@ export const RESULT_VIEWS: Partial<Record<ComponentId, (p: ViewProps) => React.R
   },
   approval_panel: ({ run, source, canApprove, onDecided }) => {
     const gate = outputOf<ApprovalData>(run, source);
-    return gate ? (
+    return gate?.approvalId ? (
       <ApprovalPanel approvalId={gate.approvalId} kind="retry_gate" preview={gate.preview} canDecide={canApprove} cannotReason={canApprove ? null : "Your role can't approve retries."} onDecided={onDecided} />
     ) : null;
   },

@@ -196,7 +196,7 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     (hasRetry && (hasFail || hasPay || selPayments.length > 0)) ||
     (failureCodes.length > 0 && (hasFail || hasPay || why));
   const reportSignal = hasReport || !!first(text, REPORT_QUESTION) || (!!first(text, EXPORT_WORDS) && hasSales && !paymentSignal);
-  const paymentContext = !!pronoun && (selPayments.length > 0 || !!selOrder) && (hasRetry || hasFail || !!first(text, WHY_WORDS));
+  const paymentContext = !!pronoun && (selPayments.length > 0 || !!selOrder) && (hasRetry || hasFail || !!first(text, WHY_WORDS) || !!first(text, ESCALATE_WORDS));
   const orderRef = /(?:\border\s*#?|#)\d{5}\b/i.test(text) && (hasFail || hasRetry || !!first(text, WHY_WORDS));
 
   let goal: GoalKind | null = null;
@@ -310,6 +310,23 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     const range = rangeFromText(text, now, trace);
     if (range) scope.range = range;
     const pinned = scope.orderNumber || scope.paymentIds?.length;
+    // "this payment" / "these payments" with nothing selected: ask instead of guessing a time window.
+    const refersToRecord = /\b(this|these|those|that) (failed )?(payments?|transactions?|orders?)\b|\b(retry|fix|escalate) (it|them)\b/i.test(text);
+    if (refersToRecord && !pinned && !range) {
+      return {
+        status: "clarification",
+        confidence,
+        partial: { goal, outcomes: [...outcomes], scope, trace },
+        clarification: {
+          slot: "selection",
+          question: "Which payments do you mean? Select them on the Payments page (or open the order), or pick a window:",
+          options: [
+            { label: "Failed in the last 24 hours", append: " (the failed ones from the last 24 hours)" },
+            { label: "Failed today", append: " (the failed ones from today)" },
+          ],
+        },
+      };
+    }
     if (!range && !pinned) {
       if (outcomes.has("retry")) {
         return {

@@ -190,3 +190,28 @@ describe("navigation", () => {
     expect(run.steps[0].error).toMatch(/doesn't exist/);
   });
 });
+
+describe("selection context", () => {
+  it("retries exactly the selected payments", async () => {
+    const [p1, p2] = await db
+      .select({ id: schema.payments.id })
+      .from(schema.payments)
+      .where(and(eq(schema.payments.status, "failed"), eq(schema.payments.failureCode, "gateway_timeout"), eq(schema.payments.retryCount, 0)))
+      .limit(2);
+    const s = await submitObjective(finance, "Retry these payments", { route: "/payments", selection: [{ type: "payment", id: p1.id }, { type: "payment", id: p2.id }] });
+    expect(s.plan!.steps.map((x) => x.capability)).not.toContain("payments.find_failed"); // context replaced the search
+    const run = await startRun(finance, s.plan!.id);
+    const gate = stepOut<{ approvalId: string; preview: { items: { paymentId: string }[] } }>(run, "approvals.request_retry");
+    expect(gate.preview.items.map((i) => i.paymentId).sort()).toEqual([p1.id, p2.id].sort());
+  });
+
+  it("stops cleanly when nothing selected is eligible, without an empty approval", async () => {
+    const [p] = await db.select({ id: schema.payments.id }).from(schema.payments).where(eq(schema.payments.failureCode, "fraud_suspected")).limit(1);
+    const s = await submitObjective(finance, "Retry this payment", { route: "/payments", selection: [{ type: "payment", id: p.id }] });
+    const run = await startRun(finance, s.plan!.id);
+    expect(run.status).toBe("succeeded");
+    expect(run.steps.find((x) => x.capability === "payments.retry")?.status).toBe("skipped");
+    const apr = await db.select().from(schema.approvals).where(eq(schema.approvals.runId, run.id));
+    expect(apr).toHaveLength(0);
+  });
+});

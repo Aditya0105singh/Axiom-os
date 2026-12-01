@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { Pill } from "@/components/app/status-badge";
 import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SelectAllCell, SelectCell, SelectionScopeGuard } from "@/components/selection/select-cells";
+import { SelectionBar } from "@/components/selection/ask-axiom";
 import { formatINR, formatNumber, formatPercent } from "@/lib/format";
 import { numParam, oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
 
@@ -50,7 +52,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-4">Product</TableHead>
+                <TableHead className="w-10 pl-4">
+                  <SelectAllCell scope="products" items={rows.map((p) => ({ type: "product" as const, id: p.id, label: p.name }))} />
+                </TableHead>
+                <TableHead>Product</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead className="text-right">Price</TableHead>
                 <TableHead className="text-right">Rating</TableHead>
@@ -64,6 +69,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
               {rows.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell className="pl-4">
+                    <SelectCell scope="products" item={{ type: "product", id: p.id, label: p.name }} />
+                  </TableCell>
+                  <TableCell>
                     <p className="max-w-72 truncate font-medium">{p.name}</p>
                     <p className="font-mono text-[11px] text-muted-foreground">{p.sku}</p>
                   </TableCell>
@@ -90,6 +98,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
               ))}
             </TableBody>
           </Table>
+          <SelectionScopeGuard scope="products" />
+          <SelectionBar scope="products" />
           <div className="border-t px-3 pb-3">
             <Pagination base="/products" params={clean} page={page} pageSize={pageSize} total={total} />
           </div>
