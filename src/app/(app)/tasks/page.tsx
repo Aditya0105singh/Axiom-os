@@ -26,8 +26,9 @@ export default async function TasksPage({ searchParams }: { searchParams: RawSea
         title="Tasks"
         description={`Follow-ups created by AXIOM workflows: payments that can't be retried, declines after retry, Finance handoffs. Showing ${mine ? `tasks for ${ROLE_LABEL[user.role]}` : "every role"}.`}
       />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
+          label="Status"
           base="/tasks"
           params={clean}
           name="status"
@@ -37,7 +38,7 @@ export default async function TasksPage({ searchParams }: { searchParams: RawSea
             { value: "all", label: "All" },
           ]}
         />
-        <FilterTabs base="/tasks" params={clean} name="mine" options={[{ label: "Assigned to my role" }, { value: "0", label: "Every role" }]} />
+        <FilterTabs label="Assigned" base="/tasks" params={clean} name="mine" options={[{ label: "My role" }, { value: "0", label: "Every role" }]} />
       </div>
       {rows.length === 0 ? (
         <EmptyState
@@ -45,7 +46,7 @@ export default async function TasksPage({ searchParams }: { searchParams: RawSea
           description="Run “Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest” and AXIOM will create review tasks here."
         />
       ) : (
-        <div className="rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-[20px] border bg-background">
           <ul className="divide-y">
             {rows.map((t) => (
               <li key={t.id} className="flex flex-wrap items-start gap-3 px-4 py-3 text-sm">

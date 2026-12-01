@@ -9,12 +9,12 @@ const TONE: Record<Tone, string> = {
   warning: "bg-warning-soft text-[color-mix(in_oklch,var(--warning),var(--foreground)_35%)]",
   danger: "bg-danger-soft text-destructive",
   info: "bg-info-soft text-info",
-  accent: "bg-accent text-accent-foreground",
+  accent: "bg-brand-soft text-brand",
 };
 
 export function Pill({ tone = "neutral", children, className, dot = true }: { tone?: Tone; children: React.ReactNode; className?: string; dot?: boolean }) {
   return (
-    <span className={cn("inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium", TONE[tone], className)}>
+    <span className={cn("inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[11.5px] font-medium", TONE[tone], className)}>
       {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
       {children}
     </span>

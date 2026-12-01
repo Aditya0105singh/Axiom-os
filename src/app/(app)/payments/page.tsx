@@ -75,39 +75,28 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
       <ActiveFilters base="/payments" params={clean} chips={chips} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
+          label="Status"
           base="/payments"
           params={clean}
           name="status"
           options={[{ label: "All" }, ...schema.PAYMENT_STATUSES.map((s) => ({ value: s, label: s === "retry_pending" ? "Retry pending" : s[0].toUpperCase() + s.slice(1) }))]}
         />
-        <FilterTabs base="/payments" params={clean} name="range" options={RANGE_KEYS.map((r) => ({ value: r === "7d" ? undefined : r, label: RANGE_LABEL[r] }))} />
+        <FilterTabs label="Period" base="/payments" params={clean} name="range" options={RANGE_KEYS.map((r) => ({ value: r === "7d" ? undefined : r, label: RANGE_LABEL[r] }))} />
+        {breakdown.length > 0 && (
+          <FilterTabs
+            label="Reason"
+            base="/payments"
+            params={clean}
+            name="code"
+            options={[{ label: "Any" }, ...breakdown.map((b) => ({ value: b.code, label: FAILURE_LABEL[b.code] ?? b.code, count: b.count }))]}
+          />
+        )}
       </div>
-
-      {breakdown.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="mr-1 text-muted-foreground">Failure reason</span>
-          <Link
-            href={`/payments?${new URLSearchParams({ ...(clean.range && { range: clean.range }), status: "failed" })}`}
-            className={`rounded-full border px-2.5 py-1 ${!code ? "border-primary/40 bg-accent text-accent-foreground" : "hover:bg-muted"}`}
-          >
-            Any
-          </Link>
-          {breakdown.map((b) => (
-            <Link
-              key={b.code}
-              href={`/payments?${new URLSearchParams({ ...(clean.range && { range: clean.range }), status: "failed", code: b.code })}`}
-              className={`rounded-full border px-2.5 py-1 ${code === b.code ? "border-primary/40 bg-accent text-accent-foreground" : "hover:bg-muted"}`}
-            >
-              {FAILURE_LABEL[b.code] ?? b.code} <span className="tabular text-muted-foreground">{b.count}</span>
-            </Link>
-          ))}
-        </div>
-      )}
 
       {rows.length === 0 ? (
         <EmptyState title="No payments match these filters" description="Try a wider date range or a different status." />
       ) : (
-        <div className="rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

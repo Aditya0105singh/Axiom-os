@@ -40,9 +40,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
       />
       <ActiveFilters base="/products" params={clean} chips={chips} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <FilterTabs base="/products" params={clean} name="category" options={[{ label: "All" }, ...categories.map((c) => ({ value: c.category, label: c.category, count: c.count }))]} />
-        <FilterTabs base="/products" params={clean} name="stock" options={[{ label: "Any stock" }, { value: "short", label: "Shortage" }]} />
+        <FilterTabs label="Category" base="/products" params={clean} name="category" options={[{ label: "All" }, ...categories.map((c) => ({ value: c.category, label: c.category, count: c.count }))]} />
+        <FilterTabs label="Stock" base="/products" params={clean} name="stock" options={[{ label: "Any" }, { value: "short", label: "Short vs paid orders" }]} />
         <FilterTabs
+          label="Sort"
           base="/products"
           params={clean}
           name="sort"
@@ -52,7 +53,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
       {rows.length === 0 ? (
         <EmptyState title="No products found" description="Try another category or search term." />
       ) : (
-        <div className="rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

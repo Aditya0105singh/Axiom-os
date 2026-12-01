@@ -35,8 +35,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
     <>
       <PageHeader title="Orders" description="Search by order number, customer name or email." actions={<SearchBox base="/orders" params={clean} placeholder="Search orders…" />} />
       <ActiveFilters base="/orders" params={clean} chips={chips} />
-      <div className="mb-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
+          label="Status"
           base="/orders"
           params={clean}
           name="status"
@@ -46,7 +47,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
       {rows.length === 0 ? (
         <EmptyState title="No orders found" description={q ? `Nothing matches “${q}”.` : "No orders match these filters."} />
       ) : (
-        <div className="rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

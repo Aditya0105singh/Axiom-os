@@ -7,6 +7,7 @@ import { AUTONOMY_SUMMARY, type Autonomy } from "@/engine/domains";
 import { AutonomyBar, StatusDot, TonePill, pillOutline } from "@/components/automation/autonomy-bar";
 import { PauseControl } from "@/components/automation/pause-control";
 import { PageHeader } from "@/components/app/page-header";
+import { EngineRing } from "@/components/automation/engine-ring";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -55,9 +56,7 @@ export default async function AutomationPage() {
         <div className="flex flex-col justify-between gap-5">
           <div>
             <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">
-              <span className={cn("grid size-5 place-items-center rounded-full", o.control.paused ? "bg-warning/20" : "bg-brand/25")}>
-                <span className={cn("size-2.5 rounded-full border-2", o.control.paused ? "border-warning" : "border-brand border-r-transparent")} />
-              </span>
+              <EngineRing paused={o.control.paused} className="size-5" />
               {o.control.paused ? `Writes paused${o.control.byName ? ` by ${o.control.byName}` : ""}` : `${h.domainsActive} of ${o.cards.length} domains active · live`}
             </p>
             <p className="mt-3.5 max-w-2xl text-[17px] leading-snug tracking-[-0.01em]">
@@ -108,8 +107,9 @@ export default async function AutomationPage() {
             </p>
             <ul className="space-y-1 text-[11.5px] text-hero-muted">
               {o.asks.slice(0, 5).map((t) => (
-                <li key={t} className="flex items-center gap-2">
-                  <Lock className="size-3 text-brand" /> {t}
+                <li key={t.label} className="flex items-center gap-2">
+                  <Lock className="size-3 text-brand" /> {t.label}
+                  {t.otherRole && <span className="rounded bg-white/10 px-1 text-[10px] text-hero-muted">other role</span>}
                 </li>
               ))}
             </ul>

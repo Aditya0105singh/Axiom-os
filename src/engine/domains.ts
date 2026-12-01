@@ -100,6 +100,27 @@ export const DOMAINS: DomainDef[] = [
   },
 ];
 
+/** Short labels for compact lists (hero panels), in the reference's terse style. */
+export const SHORT_LABEL: Record<string, string> = {
+  "payments.find_failed": "Find failed payments",
+  "payments.diagnose": "Diagnose failures",
+  "payments.check_eligibility": "Check retry rules",
+  "approvals.request_retry": "Request approval",
+  "payments.retry": "Retry payments",
+  "payments.reconcile": "Reconcile outcomes",
+  "approvals.delegate_retry": "Hand off to Finance",
+  "tasks.create_review": "Open review tasks",
+  "products.resolve": "Find products",
+  "products.compare": "Compare products",
+  "reports.aggregate": "Build reports",
+  "reports.export": "Export reports",
+  "inventory.check_stock": "Check stock",
+  "inventory.calculate_shortage": "Spot shortages",
+  "inventory.create_restock_draft": "Draft restocks",
+  "app.navigate": "Open filtered views",
+};
+export const shortLabel = (c: CapabilityMeta) => SHORT_LABEL[c.id] ?? c.title;
+
 export function getDomain(id: string) {
   return DOMAINS.find((d) => d.id === id) ?? null;
 }

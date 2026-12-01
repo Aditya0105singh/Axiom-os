@@ -28,17 +28,18 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
       <PageHeader title="Executions" description="Every workflow run: who asked, what was planned, what happened and what was verified." actions={<SearchBox base="/executions" params={clean} placeholder="Search objectives…" />} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
+          label="Status"
           base="/executions"
           params={clean}
           name="status"
           options={[{ label: "All" }, ...STATUS_TABS.map((s) => ({ value: s, label: s === "awaiting_approval" ? "Awaiting approval" : s[0].toUpperCase() + s.slice(1) }))]}
         />
-        <FilterTabs base="/executions" params={clean} name="mine" options={[{ label: "Everyone" }, { value: "1", label: "Mine" }]} />
+        <FilterTabs label="Requested by" base="/executions" params={clean} name="mine" options={[{ label: "Everyone" }, { value: "1", label: "Me" }]} />
       </div>
       {rows.length === 0 ? (
         <EmptyState title="No executions yet" description="Run an objective from the Intent workspace and it will appear here with its full trace." />
       ) : (
-        <div className="rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

@@ -79,3 +79,15 @@ test.describe("phone width", () => {
     expect(sw).toBeLessThanOrEqual(375);
   });
 });
+
+test("activity log filters by domain and exports CSV", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/audit?domain=payments");
+  await expect(page.getByRole("heading", { name: "Activity log", level: 1 })).toBeVisible();
+  const res = await page.request.get("/api/audit/csv?domain=payments");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("text/csv");
+  const lines = (await res.text()).trim().split("\n");
+  expect(lines[0]).toContain("id,created_at,actor,action");
+  for (const l of lines.slice(1)) expect(l).toMatch(/,(payments|approvals)\.[a-z_]+,/);
+});

@@ -188,6 +188,8 @@
   }
   html {
     @apply font-sans;
+    font-feature-settings: "cv11", "ss01", "ss03";
+    letter-spacing: -0.006em;
   }
 }
 @layer base {

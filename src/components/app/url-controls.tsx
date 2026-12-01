@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
+import { FilterMenu } from "./filter-menu";
 
 type Params = Record<string, string | undefined>;
 
@@ -19,12 +20,16 @@ export function FilterTabs({
   params,
   name,
   options,
+  label,
 }: {
   base: string;
   params: Params;
   name: string;
   options: { value?: string; label: string; count?: number }[];
+  /** With a label, renders as the compact pill dropdown ("Status  All ▾"). */
+  label?: string;
 }) {
+  if (label) return <FilterMenu base={base} params={params} name={name} label={label} options={options} />;
   const current = params[name];
   return (
     <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border bg-muted/40 p-0.5" role="tablist">

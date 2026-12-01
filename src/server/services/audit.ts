@@ -1,10 +1,10 @@
 import "server-only";
-import { and, count, desc, eq, like, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, like, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 
 const { auditEvents, users } = schema;
 
-export type AuditFilter = { runId?: string; authorization?: "denied"; verification?: "failed"; writesOnly?: boolean };
+export type AuditFilter = { runId?: string; authorization?: "denied"; verification?: "failed" | "passed"; writesOnly?: boolean; actions?: string[] };
 
 export async function listAudit(f: AuditFilter, opts: { page?: number; pageSize?: number } = {}) {
   const pageSize = opts.pageSize ?? 40;
@@ -13,9 +13,10 @@ export async function listAudit(f: AuditFilter, opts: { page?: number; pageSize?
   if (f.runId) c.push(eq(auditEvents.runId, f.runId));
   if (f.authorization) c.push(eq(auditEvents.authorization, f.authorization));
   if (f.verification) c.push(eq(auditEvents.verification, f.verification));
+  if (f.actions) c.push(inArray(auditEvents.action, f.actions.length ? f.actions : ["__none__"]));
   if (f.writesOnly) c.push(like(auditEvents.action, "%.%"), eq(auditEvents.authorization, "allowed"));
   const w = c.length ? and(...c) : undefined;
-  const [rows, [{ total }], [{ denied }], [{ failed }]] = await Promise.all([
+  const [rows, [{ total }], [t]] = await Promise.all([
     db
       .select({ e: auditEvents, actorName: users.name, actorTitle: users.title })
       .from(auditEvents)
@@ -25,14 +26,21 @@ export async function listAudit(f: AuditFilter, opts: { page?: number; pageSize?
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     db.select({ total: count() }).from(auditEvents).where(w),
-    db.select({ denied: count() }).from(auditEvents).where(eq(auditEvents.authorization, "denied")),
-    db.select({ failed: count() }).from(auditEvents).where(eq(auditEvents.verification, "failed")),
+    db
+      .select({
+        all: sql<number>`count(*)::int`,
+        denied: sql<number>`count(*) filter (where ${auditEvents.authorization} = 'denied')::int`,
+        failed: sql<number>`count(*) filter (where ${auditEvents.verification} = 'failed')::int`,
+        passed: sql<number>`count(*) filter (where ${auditEvents.verification} = 'passed')::int`,
+        approvals: sql<number>`count(*) filter (where ${auditEvents.action} = 'approval.decide' and ${auditEvents.authorization} = 'allowed')::int`,
+      })
+      .from(auditEvents),
   ]);
   return {
     rows: rows.map((r) => ({ ...r.e, actorName: r.actorName ?? r.e.actorId, actorTitle: r.actorTitle ?? "" })),
     total: Number(total),
     page,
     pageSize,
-    totals: { denied: Number(denied), failed: Number(failed) },
+    totals: { all: Number(t.all), denied: Number(t.denied), failed: Number(t.failed), passed: Number(t.passed), approvals: Number(t.approvals) },
   };
 }

@@ -1,9 +1,9 @@
 import "server-only";
 import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
-import { ROLE_LABEL } from "@/server/auth/permissions";
+import { ROLE_LABEL, can } from "@/server/auth/permissions";
 import type { CurrentUser } from "@/server/auth/current-user";
-import { DOMAINS, autonomySplit, capabilityAutonomy, domainAutonomy, domainCapabilities, domainOf, getDomain, type DomainDef, type DomainId } from "@/engine/domains";
+import { DOMAINS, shortLabel, autonomySplit, capabilityAutonomy, domainAutonomy, domainCapabilities, domainOf, getDomain, type DomainDef, type DomainId } from "@/engine/domains";
 import { getCapability } from "@/engine/registry";
 import { paymentStats } from "./payments";
 import { resolveRange } from "./time";
@@ -144,8 +144,9 @@ export async function getAutomationOverview(user: CurrentUser) {
       awaiting: pending.length,
       domainsActive: cards.filter((c) => c.status.kind !== "idle").length,
     },
-    own: split.own.slice(0, 6).map((c) => c.title),
-    asks: [...split.asks.map((a) => `${a.cap.title}${a.why === "another role" ? " (other role)" : ""}`), "Approve sensitive actions"].slice(0, 6),
+    own: split.own.map(shortLabel),
+    // Things this role can't do alone: gated by an approval, or needing another role (marked).
+    asks: [...split.asks.map((a) => ({ label: shortLabel(a.cap), otherRole: a.why === "another role" })), { label: "Approve sensitive actions", otherRole: !can(user.role, "approvals.decide") }],
     cards,
     role: ROLE_LABEL[user.role],
   };
