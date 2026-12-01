@@ -13,6 +13,7 @@ import {
   ListTodo,
   FileText,
   Settings,
+  Gauge,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "AXIOM",
     items: [
+      { href: "/automation", label: "Automation", icon: Gauge, keywords: ["home", "automation", "autonomy", "pause", "domains", "agents"] },
       { href: "/workspace", label: "Intent workspace", icon: Command, keywords: ["objective", "intent", "ask", "plan"] },
       { href: "/studio", label: "Intent Studio", icon: Workflow, keywords: ["canvas", "graph", "workflow", "nodes"] },
       { href: "/intentlens", label: "IntentLens", icon: Telescope, keywords: ["what if", "scenario", "counterfactual", "compare plans"] },

@@ -13,7 +13,7 @@ export default function NotFound() {
           <Link href="/workspace" className="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-sm text-primary-foreground hover:bg-primary/85">
             Intent workspace
           </Link>
-          <Link href="/overview" className="inline-flex h-8 items-center rounded-lg border px-3 text-sm hover:bg-muted">
+          <Link href="/automation" className="inline-flex h-8 items-center rounded-lg border px-3 text-sm hover:bg-muted">
             Overview
           </Link>
         </div>

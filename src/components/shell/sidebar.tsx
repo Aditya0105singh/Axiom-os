@@ -1,142 +1,118 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsLeft, ChevronsRight } from "lucide-react";
-import { AxiomMark, AxiomWordmark } from "@/components/brand";
+import { Fragment } from "react";
+import { AxiomMark } from "@/components/brand";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { NAV, type BadgeKey } from "./nav";
 
-export type EngineStatus = { compiler: string; gateway: { mode: string; remaining: number }; database: "embedded" | "postgres" };
+export type EngineStatus = { compiler: string; gateway: { mode: string; remaining: number }; database: "embedded" | "postgres"; paused?: boolean };
 
-const KEY = "axiom.sidebar.collapsed";
-
-export function Sidebar({ badges = {}, engine }: { badges?: Partial<Record<BadgeKey, number>>; engine: EngineStatus }) {
+/** Icon rail: every destination is one icon with a tooltip; counts sit on the icon as red badges. */
+export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Record<BadgeKey, number>>; engine: EngineStatus; footer?: React.ReactNode }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
-
-  useEffect(() => {
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a per-viewer preference after hydration
-      setCollapsed(localStorage.getItem(KEY) === "1");
-    } catch {}
-  }, []);
-  const toggle = () => {
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem(KEY, c ? "0" : "1");
-      } catch {}
-      return !c;
-    });
-  };
-
   const gatewayLabel =
     engine.gateway.mode === "off" ? "Gateway healthy" : engine.gateway.mode === "unavailable" ? `Outage injected ×${engine.gateway.remaining}` : `Lost responses ×${engine.gateway.remaining}`;
+  // Settings lives at the bottom of the rail.
+  const items = NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/settings") }));
 
   return (
     <aside
-      className={cn(
-        "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
-        collapsed ? "w-[60px]" : "w-56",
-      )}
       aria-label="Sidebar"
+      className="sticky top-0 hidden h-[calc(100vh-24px)] w-[68px] shrink-0 flex-col items-center bg-sidebar py-4 text-sidebar-foreground md:flex"
     >
-      <div className={cn("flex h-[52px] items-center", collapsed ? "justify-center" : "px-4")}>
-        <Link href="/overview" className="rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label="AXIOM OS home">
-          {collapsed ? <AxiomMark /> : <AxiomWordmark />}
-        </Link>
-      </div>
-      {!collapsed && (
-        <div className="mx-3 mb-2 rounded-md border border-sidebar-border px-2.5 py-1.5">
-          <p className="text-[11px] text-muted-foreground">Workspace</p>
-          <p className="truncate text-xs font-medium">Demo Commerce · Sandbox</p>
-        </div>
-      )}
-      <nav className="flex-1 space-y-5 overflow-y-auto px-2 py-2" aria-label="Main">
-        {NAV.map((group) => (
-          <div key={group.section}>
-            {!collapsed && <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{group.section}</p>}
-            <ul className="space-y-px">
+      <Link href="/automation" aria-label="AXIOM OS home" className="mb-5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <AxiomMark className="size-9" />
+      </Link>
+      <nav aria-label="Main" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto">
+        {items.map((group, gi) => (
+          <Fragment key={group.section}>
+            {gi > 0 && <span className="my-2.5 h-px w-7 shrink-0 bg-sidebar-border" aria-hidden />}
+            <ul className="flex flex-col items-center gap-1" aria-label={group.section}>
               {group.items.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(item.href + "/");
                 const badge = item.badgeKey ? badges[item.badgeKey] : undefined;
-                const link = (
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    aria-label={collapsed ? item.label : undefined}
-                    className={cn(
-                      "relative flex h-8 items-center gap-2.5 rounded-md text-[13px] transition-colors",
-                      collapsed ? "justify-center" : "px-2",
-                      "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                      active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
-                    )}
-                  >
-                    {active && <span className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-primary" aria-hidden />}
-                    <item.icon className={cn("size-4 shrink-0", active ? "text-foreground" : "text-muted-foreground")} />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                    {!!badge && (
-                      <span
-                        className={cn(
-                          "rounded-full bg-primary text-[10px] font-semibold leading-4 text-primary-foreground tabular",
-                          collapsed ? "absolute right-1 top-0.5 min-w-4 px-1 text-center" : "ml-auto px-1.5",
-                        )}
-                        aria-label={`${badge} pending`}
-                      >
-                        {badge}
-                      </span>
-                    )}
-                  </Link>
-                );
                 return (
                   <li key={item.href}>
-                    {collapsed ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>{link}</TooltipTrigger>
-                        <TooltipContent side="right">{item.label}</TooltipContent>
-                      </Tooltip>
-                    ) : (
-                      link
-                    )}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? "page" : undefined}
+                          aria-label={badge ? `${item.label}, ${badge} pending` : item.label}
+                          className={cn(
+                            "relative grid size-10 place-items-center rounded-xl transition-colors",
+                            "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                            active && "bg-sidebar-accent text-sidebar-accent-foreground",
+                          )}
+                        >
+                          <item.icon className="size-[19px]" strokeWidth={active ? 2.2 : 1.9} />
+                          {!!badge && (
+                            <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-sidebar tabular" aria-hidden>
+                              {badge > 99 ? "99+" : badge}
+                            </span>
+                          )}
+                        </Link>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">
+                        {item.label}
+                        {badge ? ` · ${badge}` : ""}
+                      </TooltipContent>
+                    </Tooltip>
                   </li>
                 );
               })}
             </ul>
-          </div>
+          </Fragment>
         ))}
       </nav>
-      <div className={cn("border-t border-sidebar-border p-2", !collapsed && "px-3")}>
-        {!collapsed && (
-          <dl className="mb-2 space-y-1 text-[11px]">
-            <div className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-success" aria-hidden />
-              <dt className="text-muted-foreground">Engine</dt>
-              <dd className="ml-auto font-mono">{engine.compiler}</dd>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className={cn("size-1.5 rounded-full", engine.gateway.mode === "off" ? "bg-success" : "bg-warning")} aria-hidden />
-              <dt className="text-muted-foreground">Sandbox</dt>
-              <dd className="ml-auto truncate">{gatewayLabel}</dd>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-success" aria-hidden />
-              <dt className="text-muted-foreground">Database</dt>
-              <dd className="ml-auto">{engine.database === "embedded" ? "Embedded Postgres" : "Postgres"}</dd>
-            </div>
-          </dl>
-        )}
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className={cn("flex h-7 w-full items-center gap-2 rounded-md text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground", collapsed ? "justify-center" : "px-2")}
-        >
-          {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
-          {!collapsed && "Collapse"}
-        </button>
+      <div className="mt-3 flex flex-col items-center gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              aria-current={pathname.startsWith("/settings") ? "page" : undefined}
+              className={cn(
+                "grid size-10 place-items-center rounded-xl text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                pathname.startsWith("/settings") && "bg-sidebar-accent text-sidebar-accent-foreground",
+              )}
+            >
+              <SettingsGlyph />
+            </Link>
+          </TooltipTrigger>
+          <TooltipContent side="right">Settings</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              tabIndex={0}
+              aria-label={`Engine ${engine.paused ? "paused" : "running"} · ${engine.compiler} · ${gatewayLabel} · ${engine.database === "embedded" ? "embedded Postgres" : "Postgres"}`}
+              className="grid size-9 place-items-center rounded-full bg-hero text-hero-foreground"
+            >
+              <span className={cn("size-3 rounded-full border-2", engine.paused ? "border-warning" : "border-brand border-r-transparent")} />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="text-left">
+            <p className="font-medium">{engine.paused ? "Writes paused" : "Engine running"}</p>
+            <p>{engine.compiler}</p>
+            <p>{gatewayLabel}</p>
+            <p>{engine.database === "embedded" ? "Embedded Postgres" : "Postgres"}</p>
+          </TooltipContent>
+        </Tooltip>
+        {footer}
       </div>
     </aside>
+  );
+}
+
+function SettingsGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
   );
 }

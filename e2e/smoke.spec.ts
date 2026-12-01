@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function signIn(page: Page, who: "Aarav Mehta" | "Priya Nair" | "Rohan Iyer" = "Aarav Mehta") {
   await page.goto("/login");
   await page.getByRole("button", { name: new RegExp(who) }).click();
-  await page.waitForURL("**/overview");
+  await page.waitForURL("**/automation");
 }
 
 test("landing page is public and links to the demo", async ({ page }) => {
@@ -19,8 +19,16 @@ test("app pages require a session", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test("sign-in lands on the automation hub with live domains", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payment recovery" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Pause all writes|Resume writes/ })).toBeVisible();
+});
+
 test("overview shows live metrics and the action queue", async ({ page }) => {
   await signIn(page);
+  await page.goto("/overview");
   await expect(page.getByRole("heading", { name: "Operations overview" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Action queue" })).toBeVisible();
   await expect(page.getByText("Failed payments · 24h")).toBeVisible();
@@ -63,8 +71,10 @@ test("analyst sees permission limits in settings", async ({ page }) => {
 
 test.describe("phone width", () => {
   test.use({ viewport: { width: 375, height: 812 } });
-  test("overview has no horizontal scroll", async ({ page }) => {
+  test("automation hub and overview have no horizontal scroll", async ({ page }) => {
     await signIn(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.goto("/overview");
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(sw).toBeLessThanOrEqual(375);
   });

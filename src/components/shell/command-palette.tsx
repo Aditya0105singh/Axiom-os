@@ -51,11 +51,12 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-8 w-full max-w-md items-center gap-2 rounded-lg border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:border-ring/40 hover:text-foreground"
+        aria-label="Search or describe an objective"
+        className="flex h-9 w-9 items-center gap-2 rounded-full bg-muted px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:w-64 sm:px-3.5"
       >
         <Search className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-left">Describe an objective or jump to a page…</span>
-        <kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
+        <span className="hidden min-w-0 flex-1 truncate text-left sm:inline">Search pages or plan…</span>
+        <kbd className="hidden rounded-md bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">⌘K</kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen} title="Command palette" description="Navigate or run a command">
         <CommandInput placeholder="Describe what you want to accomplish, or type a page…" value={query} onValueChange={setQuery} />

@@ -35,7 +35,7 @@ export default async function Landing() {
   const latest = bench.latest;
   const holdout2 = latest?.intents.find((s) => s.set === "holdout2");
   const challengesPassed = latest?.challenges.filter((c) => c.passed).length;
-  const cta = user ? { href: "/overview", label: "Open your workspace" } : { href: "/login", label: "Launch the demo" };
+  const cta = user ? { href: "/automation", label: "Open your workspace" } : { href: "/login", label: "Launch the demo" };
 
   return (
     <div className="min-h-screen bg-background text-foreground">

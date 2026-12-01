@@ -21,7 +21,7 @@ const ROLES = [
   { id: "usr_finance", label: "Finance Manager" },
 ];
 
-export function UserMenu({ user }: { user: { id: string; name: string; title: string } }) {
+export function UserMenu({ user, compact = false }: { user: { id: string; name: string; title: string }; compact?: boolean }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
@@ -33,14 +33,18 @@ export function UserMenu({ user }: { user: { id: string; name: string; title: st
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <span className="grid size-7 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{initials}</span>
-        <span className="hidden leading-tight sm:block">
-          <span className="block text-sm font-medium">{user.name}</span>
-          <span className="block text-[11px] text-muted-foreground">{user.title}</span>
-        </span>
+      <DropdownMenuTrigger
+        aria-label={`${user.name}, ${user.title}. Account menu`}
+        className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-[#f4c7a1] to-[#c96f4a] text-[11px] font-semibold text-white ring-2 ring-background transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {initials}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align={compact ? "start" : "end"} side={compact ? "right" : "bottom"} className="w-60">
+        <div className="px-2 py-1.5">
+          <p className="text-sm font-medium">{user.name}</p>
+          <p className="text-xs text-muted-foreground">{user.title}</p>
+        </div>
+        <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground">Switch demo role</DropdownMenuLabel>
         {ROLES.map((r) => (
           <DropdownMenuItem

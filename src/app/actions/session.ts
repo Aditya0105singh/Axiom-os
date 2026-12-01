@@ -16,7 +16,7 @@ export async function signInAs(userId: string) {
   const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
   if (!u) return { error: "Unknown demo account. Reset the demo data and try again." };
   await createSession(u.id);
-  redirect("/overview");
+  redirect("/automation");
 }
 
 export async function signOut() {

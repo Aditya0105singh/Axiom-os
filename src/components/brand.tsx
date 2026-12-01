@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 export function AxiomMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden className={cn("size-6", className)}>
-      <rect width="24" height="24" rx="6" className="fill-primary" />
-      <path d="M6.5 17 12 6.5 17.5 17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground" />
-      <path d="M9 13.5h6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="text-primary-foreground" />
+      <rect width="24" height="24" rx="7" className="fill-hero" />
+      <path d="M6.5 17 12 6.5 17.5 17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-hero-foreground" />
+      <path d="M9 13.5h6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="text-hero-accent" />
     </svg>
   );
 }

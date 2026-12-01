@@ -10,6 +10,7 @@ import { plan } from "./planner";
 import { authorize } from "./policy";
 import { getCapability, isRegistered } from "./registry";
 import { IMPLEMENTATIONS } from "./runtime";
+import { getEngineControl } from "@/server/services/control";
 import { ContextSchema, CompiledIntentSchema, type AppContext, type CompileResult, type CompiledIntent } from "./intent";
 import type { Actor, PlanResult, PlanStep } from "./types";
 
@@ -160,6 +161,17 @@ async function execute(runId: string, actor: Actor, intent: CompiledIntent, appC
       await audit({ runId, stepId: step.id, actorId: actor.id, action: cap.id, authorization: "denied", verification: "n/a", detail: decision.reason });
       status = "failed";
       break;
+    }
+    // Kill switch: while writes are paused, mutating steps are blocked (reads and previews still run).
+    if (cap.mutates) {
+      const control = await getEngineControl();
+      if (control.paused) {
+        const reason = `Writes are paused${control.byName ? ` by ${control.byName}` : ""}${control.reason ? `: ${control.reason}` : ""}`;
+        await db.update(workflowSteps).set({ status: "blocked", error: reason, finishedAt: new Date() }).where(eq(workflowSteps.id, step.id));
+        await audit({ runId, stepId: step.id, actorId: actor.id, action: cap.id, authorization: "denied", verification: "n/a", detail: reason });
+        status = "failed";
+        break;
+      }
     }
     const impl = IMPLEMENTATIONS[cap.id];
     if (!impl) {
