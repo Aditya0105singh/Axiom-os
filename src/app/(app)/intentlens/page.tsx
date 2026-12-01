@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Telescope as TelescopeIcon } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -24,6 +25,7 @@ export default async function IntentLensPage({ searchParams }: { searchParams: R
     return (
       <div className="mx-auto max-w-xl pt-10">
         <EmptyState
+          icon={TelescopeIcon}
           title="No plan to analyse yet"
           description="IntentLens compares the workflows AXIOM considered for one of your objectives and re-plans it under hypothetical conditions, without changing any data."
           action={
@@ -44,6 +46,7 @@ export default async function IntentLensPage({ searchParams }: { searchParams: R
     return (
       <div className="mx-auto max-w-xl pt-10">
         <EmptyState
+          icon={TelescopeIcon}
           title="This plan belongs to another user"
           description={`IntentLens re-plans with the owner's permissions, so it only opens your own plans. Plan "${data.objective}" yourself to analyse it as ${user.title}.`}
           action={

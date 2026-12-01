@@ -9,6 +9,7 @@ export const LIMITS = {
   objective: { max: 30, windowS: 60 },
   run: { max: 20, windowS: 60 },
   scenario: { max: 40, windowS: 60 },
+  preview: { max: 120, windowS: 60 },
   decide: { max: 20, windowS: 60 },
   task: { max: 30, windowS: 60 },
   fault: { max: 20, windowS: 60 },

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Workflow as WorkflowIcon } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/server/auth/current-user";
@@ -23,6 +24,7 @@ export default async function StudioPage({ searchParams }: { searchParams: RawSe
     return (
       <div className="mx-auto max-w-xl pt-10">
         <EmptyState
+          icon={WorkflowIcon}
           title="Nothing to visualise yet"
           description="Intent Studio shows the real workflow AXIOM planned for an objective: every node is a registered capability, every edge a dependency."
           action={

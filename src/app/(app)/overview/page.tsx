@@ -88,7 +88,7 @@ export default async function OverviewPage() {
 
       <dl className="grid grid-cols-2 overflow-hidden rounded-[20px] bg-card lg:grid-cols-4">
         {metrics.map((m, i) => (
-          <Link key={m.label} href={m.href} className={cn("group block px-4 py-3 transition-colors hover:bg-muted/40", i % 2 === 1 && "border-l", i >= 2 && "border-t lg:border-t-0", i >= 1 && "lg:border-l")}>
+          <Link key={m.label} href={m.href} className={cn("group block px-4 py-3 transition-colors hover:bg-background", i % 2 === 1 && "border-l", i >= 2 && "border-t lg:border-t-0", i >= 1 && "lg:border-l")}>
             <dt className="text-xs text-muted-foreground">{m.label}</dt>
             <dd className="mt-1 flex items-end justify-between gap-2">
               <span className={cn("text-[26px] font-semibold leading-none tracking-tight tabular", m.tone === "danger" && "text-destructive", m.tone === "warning" && "text-warning")}>{m.value}</span>

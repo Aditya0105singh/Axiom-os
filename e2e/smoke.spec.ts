@@ -103,3 +103,14 @@ test("a manager can replay a draft automation policy in the sandbox", async ({ p
   await expect(dialog.getByText("Export report:")).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing" }).click();
 });
+
+test("command palette opens with Ctrl+K and previews an objective without running it", async ({ page }) => {
+  await signIn(page);
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.type("retry failed payments from yesterday");
+  await expect(dialog.getByText(/Understood|Needs a detail/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

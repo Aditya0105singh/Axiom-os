@@ -68,3 +68,19 @@ export async function simulateScenarioAction(planId: string, scenario: z.input<t
     return { error: e instanceof Error ? e.message : "Simulation failed." } as const;
   }
 }
+
+/**
+ * Command-palette preview: how the deterministic rules compiler reads the text right now.
+ * Read-only (nothing is stored, no plan is made, the language-model fallback is never called).
+ */
+export async function previewObjectiveAction(text: string) {
+  await requireUser();
+  if (await limited("preview")) return null;
+  const t = String(text ?? "").slice(0, 400);
+  if (t.trim().length < 3) return null;
+  const { compile } = await import("@/engine/compiler");
+  const r = compile(t, { route: "/workspace", selection: [], filters: {} });
+  if (r.status === "compiled") return { status: r.status, summary: r.intent.summary, goal: r.intent.goal, confidence: r.confidence } as const;
+  if (r.status === "clarification") return { status: r.status, summary: r.clarification.question, goal: null, confidence: r.confidence } as const;
+  return { status: r.status, summary: r.reason, goal: null, confidence: r.confidence } as const;
+}

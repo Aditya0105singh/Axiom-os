@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchX as SearchXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { requirePermission } from "@/server/auth/current-user";
 import { listOrders } from "@/server/services/orders";
@@ -45,7 +46,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
         />
       </div>
       {rows.length === 0 ? (
-        <EmptyState title="No orders found" description={q ? `Nothing matches “${q}”.` : "No orders match these filters."} />
+        <EmptyState icon={SearchXIcon} title="No orders found" description={q ? `Nothing matches “${q}”.` : "No orders match these filters."} />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>

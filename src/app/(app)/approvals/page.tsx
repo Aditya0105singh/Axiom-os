@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Hand as HandIcon } from "lucide-react";
 import { inArray } from "drizzle-orm";
 import { requireUser } from "@/server/auth/current-user";
 import { db, schema } from "@/server/db";
@@ -32,6 +33,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Ra
       />
       {approvals.length === 0 ? (
         <EmptyState
+          icon={HandIcon}
           title="No approval requests yet"
           description="Run an objective that retries payments, for example from the Intent workspace, and its approval gate will appear here."
         />

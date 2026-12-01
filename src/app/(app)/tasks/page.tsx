@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListTodo as ListTodoIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { requireUser } from "@/server/auth/current-user";
 import { ROLE_LABEL, type Role } from "@/server/auth/permissions";
@@ -42,6 +43,7 @@ export default async function TasksPage({ searchParams }: { searchParams: RawSea
       </div>
       {rows.length === 0 ? (
         <EmptyState
+          icon={ListTodoIcon}
           title={status === "open" ? "No open tasks" : "No tasks"}
           description="Run “Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest” and AXIOM will create review tasks here."
         />

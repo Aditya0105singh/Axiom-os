@@ -68,7 +68,7 @@ export function ApprovalsInbox({
                 <Link
                   href={href({ id: a.id })}
                   aria-current={selected?.id === a.id ? "true" : undefined}
-                  className={cn("block px-4 py-3 text-sm hover:bg-muted/40", selected?.id === a.id && "bg-muted/60 shadow-[inset_2px_0_0_var(--primary)]")}
+                  className={cn("block px-4 py-3 text-sm transition-colors hover:bg-background", selected?.id === a.id && "bg-muted/60 shadow-[inset_2px_0_0_var(--primary)]")}
                 >
                   <div className="flex items-center gap-2">
                     <DecisionPill decision={a.decision} />

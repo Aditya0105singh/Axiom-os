@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { History as HistoryIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { requirePermission } from "@/server/auth/current-user";
 import { listRuns } from "@/server/services/runs";
@@ -37,7 +38,7 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
         <FilterTabs label="Requested by" base="/executions" params={clean} name="mine" options={[{ label: "Everyone" }, { value: "1", label: "Me" }]} />
       </div>
       {rows.length === 0 ? (
-        <EmptyState title="No executions yet" description="Run an objective from the Intent workspace and it will appear here with its full trace." />
+        <EmptyState icon={HistoryIcon} title="No executions yet" description="Run an objective from the Intent workspace and it will appear here with its full trace." />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>

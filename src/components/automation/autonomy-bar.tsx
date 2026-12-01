@@ -46,5 +46,5 @@ export function StatusDot({ kind, count }: { kind: "needs" | "active" | "idle"; 
 }
 
 /** Outline pill link/button used in page headers (video: "Activity log", "Permissions"). */
-export const pillOutline = "inline-flex h-9 items-center gap-1.5 rounded-full border bg-background px-3.5 text-[13px] font-medium hover:bg-muted";
-export const pillSolid = "inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground hover:bg-primary/85 disabled:opacity-50";
+export const pillOutline = "inline-flex h-9 items-center gap-1.5 rounded-full border bg-background px-3.5 text-[13px] font-medium transition-[background-color,transform] hover:bg-muted active:scale-[0.97] disabled:opacity-50";
+export const pillSolid = "inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-[background-color,transform] hover:bg-primary/85 active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100";

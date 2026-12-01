@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchX as SearchXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { requirePermission } from "@/server/auth/current-user";
 import { listPayments, failureBreakdown, paymentStats } from "@/server/services/payments";
@@ -94,7 +95,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState title="No payments match these filters" description="Try a wider date range or a different status." />
+        <EmptyState icon={SearchXIcon} title="No payments match these filters" description="Try a wider date range or a different status." />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>

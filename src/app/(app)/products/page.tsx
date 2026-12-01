@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SearchX as SearchXIcon } from "lucide-react";
 import { requirePermission } from "@/server/auth/current-user";
 import { listCategories, listProducts, type ProductSort } from "@/server/services/products";
 import { PageHeader } from "@/components/app/page-header";
@@ -51,7 +52,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
         />
       </div>
       {rows.length === 0 ? (
-        <EmptyState title="No products found" description="Try another category or search term." />
+        <EmptyState icon={SearchXIcon} title="No products found" description="Try another category or search term." />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>

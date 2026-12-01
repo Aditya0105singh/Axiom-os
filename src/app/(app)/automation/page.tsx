@@ -8,7 +8,8 @@ import { AutonomyBar, StatusDot, TonePill, pillOutline } from "@/components/auto
 import { PauseControl } from "@/components/automation/pause-control";
 import { PageHeader } from "@/components/app/page-header";
 import { EngineRing } from "@/components/automation/engine-ring";
-import { formatNumber, formatPercent } from "@/lib/format";
+import { CountUp } from "@/components/app/count-up";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Automation" };
@@ -30,7 +31,6 @@ export default async function AutomationPage() {
   const user = await requireUser();
   const o = await getAutomationOverview(user);
   const h = o.hero;
-  const pct = (v: number | null) => (v == null ? "—" : formatPercent(v, 1));
 
   return (
     <div className="w-full">
@@ -73,10 +73,10 @@ export default async function AutomationPage() {
           </div>
           <dl className="flex flex-wrap gap-x-9 gap-y-3">
             {[
-              { l: "Runs today", v: formatNumber(h.runsToday) },
-              { l: "Verified", v: pct(h.verifiedPct) },
-              { l: "Override rate", v: pct(h.overridePct) },
-              { l: "Awaiting you", v: String(h.awaiting), accent: true },
+              { l: "Runs today", v: <CountUp value={h.runsToday} /> },
+              { l: "Verified", v: h.verifiedPct == null ? "—" : <CountUp value={h.verifiedPct * 100} decimals={1} suffix="%" /> },
+              { l: "Override rate", v: h.overridePct == null ? "—" : <CountUp value={h.overridePct * 100} decimals={1} suffix="%" /> },
+              { l: "Awaiting you", v: <CountUp value={h.awaiting} />, accent: true },
             ].map((m) => (
               <div key={m.l}>
                 <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-hero-muted">{m.l}</dt>
@@ -124,7 +124,7 @@ export default async function AutomationPage() {
             className="min-w-0 animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-500 ease-out"
             style={{ animationDelay: `${120 + o.cards.indexOf(c) * 60}ms` }}
           >
-            <Link href={`/automation/${c.id}`} className="group flex h-full flex-col rounded-[20px] bg-card px-4 pb-4 pt-3.5 transition-shadow hover:shadow-[0_6px_24px_-10px_rgba(0,0,0,0.18)]">
+            <Link href={`/automation/${c.id}`} className="group flex h-full flex-col rounded-[20px] bg-card px-4 pb-4 pt-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:bg-background hover:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.3)] hover:ring-1 hover:ring-border active:translate-y-0">
               <div className="flex items-start justify-between">
                 <span className="grid size-7 place-items-center rounded-lg bg-hero text-hero-foreground [&_svg]:size-3.5">{ICON[c.id]}</span>
                 <StatusDot kind={c.status.kind} count={c.status.count} />
@@ -134,7 +134,9 @@ export default async function AutomationPage() {
               <dl className="mt-3 grid grid-cols-2 gap-3">
                 {c.stats.map((s) => (
                   <div key={s.label}>
-                    <dd className="text-[20px] font-medium leading-none tracking-tight tabular">{formatNumber(s.value)}</dd>
+                    <dd className="text-[20px] font-medium leading-none tracking-tight tabular">
+                      <CountUp value={s.value} />
+                    </dd>
                     <dt className="mt-1 text-[11px] text-muted-foreground">{s.label}</dt>
                   </div>
                 ))}

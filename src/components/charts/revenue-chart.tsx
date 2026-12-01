@@ -11,10 +11,10 @@ const dayLabel = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en
 function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: { value: number; name: string }[]; label?: string }) {
   if (!active || !payload?.length || !label) return null;
   return (
-    <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-md">
-      <p className="mb-1 font-medium">{dayLabel(label)}</p>
+    <div className="rounded-xl bg-hero px-3 py-2.5 text-[11px] text-hero-foreground shadow-[0_12px_28px_-10px_rgba(0,0,0,0.5)]">
+      <p className="mb-1 text-hero-muted">{dayLabel(label)}</p>
       {payload.map((p) => (
-        <p key={p.name} className="tabular text-muted-foreground">
+        <p key={p.name} className="font-medium tabular">
           {p.name === "revenue" ? `Revenue ${formatINR(p.value)}` : `${p.name === "orders" ? "Orders" : "Failed / cancelled"} ${p.value}`}
         </p>
       ))}
@@ -29,15 +29,23 @@ export function RevenueChart({ data }: { data: Point[] }) {
         <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.28} />
+              <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.16} />
               <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
           <XAxis dataKey="day" tickFormatter={dayLabel} tick={tick} axisLine={false} tickLine={false} minTickGap={24} />
           <YAxis tickFormatter={formatCompactINR} tick={tick} axisLine={false} tickLine={false} width={56} />
-          <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)" }} />
-          <Area type="monotone" dataKey="revenue" stroke="var(--chart-1)" strokeWidth={2} fill="url(#rev)" animationDuration={500} />
+          <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--foreground)", strokeOpacity: 0.25, strokeDasharray: "3 3" }} />
+          <Area
+            type="monotone"
+            dataKey="revenue"
+            stroke="var(--chart-1)"
+            strokeWidth={2}
+            fill="url(#rev)"
+            animationDuration={700}
+            activeDot={{ r: 5, fill: "var(--brand)", stroke: "var(--background)", strokeWidth: 2 }}
+          />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -55,9 +63,9 @@ export function FailureBars({ data }: { data: { label: string; count: number; re
             cursor={{ fill: "var(--muted)" }}
             content={({ active, payload }) =>
               active && payload?.length ? (
-                <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-md">
+                <div className="rounded-xl bg-hero px-3 py-2.5 text-[11px] text-hero-foreground shadow-lg">
                   <p className="font-medium">{payload[0].payload.label}</p>
-                  <p className="text-muted-foreground">
+                  <p className="text-hero-muted">
                     {payload[0].payload.count} failed · {payload[0].payload.retryable ? "retryable" : "not retryable"}
                   </p>
                 </div>

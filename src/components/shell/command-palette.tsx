@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Search, Sparkles, SunMoon } from "lucide-react";
+import { CircleHelp, Search, Sparkles, SunMoon, TriangleAlert, Ban } from "lucide-react";
+import { previewObjectiveAction } from "@/app/actions/intent";
+import { cn } from "@/lib/utils";
 import {
   CommandDialog,
   CommandEmpty,
@@ -22,6 +24,24 @@ export function CommandPalette() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { resolvedTheme, setTheme } = useTheme();
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewObjectiveAction>>>(null);
+
+  // Live reading of the objective from the deterministic compiler (debounced, read-only).
+  useEffect(() => {
+    const t = query.trim();
+    if (t.length < 3) return;
+    let cancelled = false;
+    const id = setTimeout(() => {
+      previewObjectiveAction(t)
+        .then((r) => !cancelled && setPreview(r))
+        .catch(() => {});
+    }, 260);
+    return () => {
+      cancelled = true;
+      clearTimeout(id);
+    };
+  }, [query]);
+  const shownPreview = query.trim().length >= 3 ? preview : null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,17 +79,38 @@ export function CommandPalette() {
         <kbd className="hidden rounded-md bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">⌘K</kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen} title="Command palette" description="Navigate or run a command">
-        <CommandInput placeholder="Describe what you want to accomplish, or type a page…" value={query} onValueChange={setQuery} />
+        <CommandInput placeholder="What would you like to accomplish? Or jump to a page…" value={query} onValueChange={setQuery} />
         <CommandList>
           <CommandEmpty>No matching page or command.</CommandEmpty>
           {query.trim().length > 2 && (
             <CommandGroup heading="Objective">
-              <CommandItem value={`__objective__ ${query}`} onSelect={planObjective}>
-                <Sparkles className="text-primary" />
-                <span className="truncate">
-                  Plan: <span className="font-medium">{query.trim()}</span>
+              <CommandItem value={`__objective__ ${query}`} onSelect={planObjective} className="items-start">
+                <span className={cn("mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg", shownPreview?.status === "compiled" ? "bg-hero text-hero-foreground" : "bg-muted text-muted-foreground")}>
+                  {shownPreview?.status === "clarification" ? <CircleHelp className="size-3.5" /> : shownPreview?.status === "unsupported" || shownPreview?.status === "rejected" ? <Ban className="size-3.5" /> : <Sparkles className="size-3.5" />}
                 </span>
-                <CommandShortcut>Enter</CommandShortcut>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">
+                    Plan <span className="font-medium">“{query.trim()}”</span>
+                  </span>
+                  <span className="mt-0.5 block text-[11.5px] text-muted-foreground">
+                    {shownPreview == null ? (
+                      "Reading…"
+                    ) : shownPreview.status === "compiled" ? (
+                      <>
+                        <span className="text-success">Understood</span> · {shownPreview.summary}
+                      </>
+                    ) : shownPreview.status === "clarification" ? (
+                      <>
+                        <span className="text-warning">Needs a detail</span> · {shownPreview.summary}
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        <TriangleAlert className="size-3 text-destructive" /> {shownPreview.summary}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <CommandShortcut>↵</CommandShortcut>
               </CommandItem>
             </CommandGroup>
           )}
@@ -91,6 +132,18 @@ export function CommandPalette() {
             </CommandItem>
           </CommandGroup>
         </CommandList>
+        <div className="flex items-center gap-3 border-t px-4 py-2.5 text-[11px] text-muted-foreground">
+          <span>
+            <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-mono">↑↓</kbd> navigate
+          </span>
+          <span>
+            <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-mono">↵</kbd> open or plan
+          </span>
+          <span>
+            <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-mono">esc</kbd> close
+          </span>
+          <span className="ml-auto hidden sm:inline">Read by the rules compiler · nothing runs until you confirm</span>
+        </div>
       </CommandDialog>
     </>
   );

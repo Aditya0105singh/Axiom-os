@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollText as ScrollTextIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { requirePermission } from "@/server/auth/current-user";
@@ -96,7 +97,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState title="No activity" description={runId ? "This run has no recorded events." : "Run an objective from the Intent workspace to create some."} />
+        <EmptyState icon={ScrollTextIcon} title="No activity" description={runId ? "This run has no recorded events." : "Run an objective from the Intent workspace to create some."} />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <div className="hidden grid-cols-[170px_190px_minmax(0,1fr)_170px_160px] gap-4 border-b px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground lg:grid">

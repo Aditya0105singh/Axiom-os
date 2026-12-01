@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FileText as FileTextIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { desc, eq } from "drizzle-orm";
 import { FileText, Sparkles } from "lucide-react";
@@ -43,7 +44,7 @@ export default async function ReportsPage() {
         </div>
       </section>
       {rows.length === 0 ? (
-        <EmptyState title="No reports yet" description="Pick one of the objectives above; AXIOM aggregates, verifies and saves the report here." />
+        <EmptyState icon={FileTextIcon} title="No reports yet" description="Pick one of the objectives above; AXIOM aggregates, verifies and saves the report here." />
       ) : (
         <ul className="divide-y rounded-[20px] bg-card">
           {rows.map(({ r, by }) => {

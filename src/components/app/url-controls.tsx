@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Inbox, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
 import { FilterMenu } from "./filter-menu";
@@ -111,11 +111,21 @@ export function SearchBox({ base, params, placeholder }: { base: string; params:
   );
 }
 
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: React.ReactNode }) {
+/** Empty state with a small illustration: soft rings around an icon (default: an empty tray). */
+export function EmptyState({ title, description, action, icon: Icon = Inbox }: { title: string; description?: string; action?: React.ReactNode; icon?: LucideIcon }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 py-14 text-center">
-      <p className="text-sm font-medium">{title}</p>
-      {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
+    <div className="flex flex-col items-center justify-center gap-2 rounded-[20px] bg-card px-6 py-14 text-center">
+      <div className="relative mb-2 grid size-24 place-items-center" aria-hidden>
+        <span className="absolute inset-0 rounded-full border border-dashed border-foreground/15" />
+        <span className="absolute inset-3 rounded-full bg-background shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)]" />
+        <span className="relative grid size-10 place-items-center rounded-xl bg-hero text-hero-foreground">
+          <Icon className="size-[18px]" />
+        </span>
+        <span className="absolute right-1 top-3 size-2 rounded-full bg-brand" />
+        <span className="absolute bottom-4 left-0.5 size-1.5 rounded-full bg-hero-accent" />
+      </div>
+      <p className="text-[15px] font-semibold">{title}</p>
+      {description && <p className="max-w-sm text-[13px] text-muted-foreground">{description}</p>}
       {action}
     </div>
   );
