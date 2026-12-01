@@ -88,3 +88,39 @@ export async function getPayment(id: string) {
   const { rows } = await listPayments({ ids: [id] }, { pageSize: 1 });
   return rows[0] ?? null;
 }
+
+/** Totals for the Payments metric strip, using the same eligibility rule as the engine. */
+export async function paymentStats(range: DateRange) {
+  const rows = await db
+    .select({ status: payments.status, failureCode: payments.failureCode, retryCount: payments.retryCount, orderStatus: orders.status, amount: payments.amount })
+    .from(payments)
+    .innerJoin(orders, eq(orders.id, payments.orderId))
+    .where(and(gte(payments.createdAt, range.from), lt(payments.createdAt, range.to)));
+  let succeeded = 0, failed = 0, eligible = 0, failedAmount = 0, processedAmount = 0;
+  for (const r of rows) {
+    processedAmount += r.amount;
+    if (r.status === "succeeded") succeeded++;
+    if (r.status === "failed") {
+      failed++;
+      failedAmount += r.amount;
+      if (retryEligibility(r, r.orderStatus).eligible) eligible++;
+    }
+  }
+  return { processed: rows.length, processedAmount, succeeded, failed, failedAmount, eligible, successRate: rows.length ? succeeded / rows.length : 0 };
+}
+
+/** Everything the inspector shows for one payment: the row, gateway attempts and audit events that touched it. */
+export async function inspectPayment(id: string) {
+  const p = await getPayment(id);
+  if (!p) return null;
+  const [attempts, events] = await Promise.all([
+    db.select().from(schema.gatewayAttempts).where(eq(schema.gatewayAttempts.paymentId, id)).orderBy(asc(schema.gatewayAttempts.createdAt)),
+    db
+      .select({ id: schema.auditEvents.id, action: schema.auditEvents.action, runId: schema.auditEvents.runId, verification: schema.auditEvents.verification, authorization: schema.auditEvents.authorization, detail: schema.auditEvents.detail, createdAt: schema.auditEvents.createdAt })
+      .from(schema.auditEvents)
+      .where(and(eq(schema.auditEvents.resourceType, "payment"), sql`${schema.auditEvents.resourceId} ~ ${`(^|,)${id}(,|$)`}`))
+      .orderBy(desc(schema.auditEvents.createdAt))
+      .limit(12),
+  ]);
+  return { payment: p, attempts, events };
+}

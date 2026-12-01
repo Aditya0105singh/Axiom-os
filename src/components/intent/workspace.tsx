@@ -118,6 +118,7 @@ export function IntentWorkspace({
 
   return (
     <div className="mx-auto max-w-6xl">
+      <h1 className="sr-only">Intent workspace</h1>
       <div className="mb-5">
         <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
           Intent workspace · acting as {role}

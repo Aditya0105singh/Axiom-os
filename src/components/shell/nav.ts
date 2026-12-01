@@ -12,6 +12,7 @@ import {
   History,
   ListTodo,
   FileText,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 
@@ -45,6 +46,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { href: "/audit", label: "Audit trail", icon: ScrollText, keywords: ["audit", "log", "history", "events", "trace"] },
       { href: "/evaluation", label: "Evaluation Lab", icon: FlaskConical, keywords: ["benchmark", "test", "challenge", "evaluate", "judge"] },
+      { href: "/settings", label: "Settings", icon: Settings, keywords: ["preferences", "theme", "roles", "permissions", "reset"] },
     ],
   },
 ];

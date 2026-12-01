@@ -1,16 +1,17 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePermission } from "@/server/auth/current-user";
-import { listPayments, failureBreakdown } from "@/server/services/payments";
+import { listPayments, failureBreakdown, paymentStats } from "@/server/services/payments";
 import { resolveRange, RANGE_KEYS, type RangeKey } from "@/server/services/time";
 import { schema } from "@/server/db";
 import { PageHeader } from "@/components/app/page-header";
 import { FailureReason, PaymentStatus, Pill } from "@/components/app/status-badge";
-import { ActiveFilters, EmptyState, FilterTabs, Pagination } from "@/components/app/url-controls";
+import { ActiveFilters, EmptyState, FilterTabs, Pagination, hrefWith } from "@/components/app/url-controls";
+import { PaymentInspector } from "./payment-inspector";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SelectAllCell, SelectCell, SelectionScopeGuard } from "@/components/selection/select-cells";
 import { SelectionBar } from "@/components/selection/ask-axiom";
-import { FAILURE_LABEL, METHOD_LABEL, formatINR, formatRelative } from "@/lib/format";
+import { FAILURE_LABEL, METHOD_LABEL, formatCompactINR, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
 import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -28,10 +29,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
   const method = oneOf(params.method, ["upi", "card", "netbanking", "wallet"] as const);
   const city = textParam(params.city);
   const min = numParam(params.min);
-  const [{ rows, total, page, pageSize }, breakdown] = await Promise.all([
+  const [{ rows, total, page, pageSize }, breakdown, stats] = await Promise.all([
     listPayments({ status, failureCode: code, range, method, city, minAmount: min }, { page: pageParam(params.page) }),
     failureBreakdown(range),
+    paymentStats(range),
   ]);
+  const inspect = params.inspect && /^pay_[a-z0-9]{4,20}$/i.test(params.inspect) ? params.inspect : null;
   const clean = {
     status,
     code,
@@ -42,6 +45,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
     from: custom ? params.from : undefined,
     to: custom ? params.to : undefined,
   };
+  const here = { ...clean, page: page > 1 ? String(page) : undefined };
   const chips = [
     ...(custom ? [{ key: "from", label: custom.label }] : []),
     ...(method ? [{ key: "method", label: `Method: ${METHOD_LABEL[method]}` }] : []),
@@ -52,6 +56,21 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
   return (
     <>
       <PageHeader title="Payments" description={`${range.label} · every transaction, with retry eligibility computed by the same rule the engine uses.`} />
+
+      <dl className="mb-3 grid grid-cols-2 overflow-hidden rounded-xl border bg-card lg:grid-cols-4">
+        {[
+          { label: "Processed", value: formatNumber(stats.processed), hint: formatCompactINR(stats.processedAmount) },
+          { label: "Successful", value: formatNumber(stats.succeeded), hint: `${formatPercent(stats.successRate)} success rate` },
+          { label: "Failed", value: formatNumber(stats.failed), hint: `${formatCompactINR(stats.failedAmount)} at risk`, tone: "text-destructive" },
+          { label: "Eligible for retry", value: formatNumber(stats.eligible), hint: `of ${formatNumber(stats.failed)} failed`, tone: stats.eligible ? "text-info" : "" },
+        ].map((m, i) => (
+          <div key={m.label} className={`px-4 py-3 ${i % 2 === 1 ? "border-l" : ""} ${i >= 2 ? "border-t lg:border-t-0" : ""} ${i >= 1 ? "lg:border-l" : ""}`}>
+            <dt className="text-xs text-muted-foreground">{m.label}</dt>
+            <dd className={`mt-1 text-[22px] font-semibold leading-none tracking-tight tabular ${m.tone ?? ""}`}>{m.value}</dd>
+            <dd className="mt-1 text-[11px] text-muted-foreground">{m.hint}</dd>
+          </div>
+        ))}
+      </dl>
 
       <ActiveFilters base="/payments" params={clean} chips={chips} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -108,11 +127,15 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
             </TableHeader>
             <TableBody>
               {rows.map((p) => (
-                <TableRow key={p.id}>
+                <TableRow key={p.id} data-state={inspect === p.id ? "selected" : undefined}>
                   <TableCell className="pl-4">
                     <SelectCell scope="payments" item={{ type: "payment", id: p.id, label: p.id }} />
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{p.id}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    <Link href={hrefWith("/payments", here, { inspect: p.id })} scroll={false} aria-label={`Inspect ${p.id}`} className={inspect === p.id ? "font-medium text-primary" : "text-muted-foreground hover:text-foreground hover:underline"}>
+                      {p.id}
+                    </Link>
+                  </TableCell>
                   <TableCell>
                     <Link href={`/orders/${p.orderNumber}`} className="font-mono text-xs text-primary hover:underline">
                       #{p.orderNumber}
@@ -148,6 +171,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
           </div>
         </div>
       )}
+      {inspect && <PaymentInspector id={inspect} closeHref={hrefWith("/payments", here, {})} />}
     </>
   );
 }

@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const hasSession = request.cookies.has("axiom_session");
   const { pathname } = request.nextUrl;
-  if (!hasSession && pathname !== "/login") {
+  // The landing page and sign-in page are public; everything else needs a session cookie.
+  if (!hasSession && pathname !== "/login" && pathname !== "/") {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return NextResponse.next();

@@ -104,3 +104,21 @@ export async function listCategories() {
   const rows = await db.select({ category: products.category, n: count() }).from(products).groupBy(products.category).orderBy(products.category);
   return rows.map((r) => ({ category: r.category, count: Number(r.n) }));
 }
+
+/** Product inspector: metrics row, paid orders waiting on it, and restock drafts. */
+export async function inspectProduct(id: string) {
+  const { rows } = await listProducts({ ids: [id] }, { pageSize: 1 });
+  const p = rows[0];
+  if (!p) return null;
+  const [waiting, drafts] = await Promise.all([
+    db
+      .select({ number: orders.number, qty: orderItems.qty, createdAt: orders.createdAt })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .where(and(eq(orderItems.productId, id), eq(orders.status, "paid")))
+      .orderBy(desc(orders.createdAt))
+      .limit(8),
+    db.select().from(schema.restockDrafts).where(eq(schema.restockDrafts.productId, id)).orderBy(desc(schema.restockDrafts.createdAt)).limit(5),
+  ]);
+  return { product: p, waiting, drafts };
+}

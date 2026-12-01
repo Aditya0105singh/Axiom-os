@@ -3,7 +3,9 @@ import { requirePermission } from "@/server/auth/current-user";
 import { listCategories, listProducts, type ProductSort } from "@/server/services/products";
 import { PageHeader } from "@/components/app/page-header";
 import { Pill } from "@/components/app/status-badge";
-import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
+import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox, hrefWith } from "@/components/app/url-controls";
+import Link from "next/link";
+import { ProductInspector } from "./product-inspector";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SelectAllCell, SelectCell, SelectionScopeGuard } from "@/components/selection/select-cells";
 import { SelectionBar } from "@/components/selection/ask-axiom";
@@ -25,6 +27,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
   const max = numParam(params.max);
   const { rows, total, page, pageSize } = await listProducts({ category, q, shortOnly, maxPrice: max }, { page: pageParam(params.page), sort });
   const clean = { category, sort: sort === "revenue" ? undefined : sort, stock: shortOnly ? "short" : undefined, q, max: max ? String(max) : undefined };
+  const here = { ...clean, page: page > 1 ? String(page) : undefined };
+  const inspect = params.inspect && /^[a-z0-9_]{3,40}$/i.test(params.inspect) ? params.inspect : null;
   const chips = [...(max ? [{ key: "max", label: `Price ≤ ${formatINR(max)}` }] : []), ...(q ? [{ key: "q", label: `Search: ${q}` }] : [])];
 
   return (
@@ -67,12 +71,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
             </TableHeader>
             <TableBody>
               {rows.map((p) => (
-                <TableRow key={p.id}>
+                <TableRow key={p.id} data-state={inspect === p.id ? "selected" : undefined}>
                   <TableCell className="pl-4">
                     <SelectCell scope="products" item={{ type: "product", id: p.id, label: p.name }} />
                   </TableCell>
                   <TableCell>
-                    <p className="max-w-72 truncate font-medium">{p.name}</p>
+                    <Link href={hrefWith("/products", here, { inspect: p.id })} scroll={false} className="block max-w-72 truncate font-medium hover:underline">
+                      {p.name}
+                    </Link>
                     <p className="font-mono text-[11px] text-muted-foreground">{p.sku}</p>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{p.category}</TableCell>
@@ -105,6 +111,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
           </div>
         </div>
       )}
+      {inspect && <ProductInspector id={inspect} closeHref={hrefWith("/products", here, {})} />}
     </>
   );
 }
