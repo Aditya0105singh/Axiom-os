@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BadgeCheck, Check, FlaskConical, GitBranch, ListChecks, Lock, ShieldCheck, Workflow } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check, FlaskConical, GitBranch, ListChecks, Lock, RotateCcw, ScrollText, ShieldCheck, Workflow } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MEASURED } from "@/engine/benchmark/measured";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { dbReady } from "@/server/db";
 import { getOverview } from "@/server/services/overview";
@@ -25,15 +27,24 @@ const PIPELINE = [
   { icon: GitBranch, title: "Plan", body: "Uniform-cost search over registered capabilities finds the shortest valid workflow and shows what it pruned." },
   { icon: Lock, title: "Authorize", body: "Permissions come from the server session and are checked at plan time, approval time and before every write." },
   { icon: Workflow, title: "Execute", body: "Steps run against the real database with transactions, idempotency keys and a sandbox payment gateway." },
-  { icon: BadgeCheck, title: "Verify", body: "Each step is checked against independent queries and recorded in the activity log and an Intent Passport." },
+  { icon: BadgeCheck, title: "Verify", body: "Each step's postcondition is checked against independent queries before the next one starts." },
+  { icon: RotateCcw, title: "Recover", body: "A failed or ambiguous step is reconciled, retried safely or escalated to a person, never silently skipped." },
+  { icon: ScrollText, title: "Audit", body: "Every step writes before/after state to the activity log, and the run ends in a signed Intent Passport." },
 ];
 
 const FLAGSHIP = "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest";
-/** The flagship workflow as the planner builds it for a Finance Manager (titles from the capability registry). */
-const WORKFLOW = ["payments.find_failed", "payments.diagnose", "payments.check_eligibility", "approvals.request_retry", "payments.retry", "payments.reconcile"].map((id) => {
-  const c = getCapability(id);
-  return { id, title: c.title, gate: c.approval };
-});
+const steps = (ids: string[]) =>
+  ids.map((id) => {
+    const c = getCapability(id);
+    return { id, title: c.title, gate: c.approval, writes: c.kind === "write" };
+  });
+/** Four objectives and the workflows the planner builds for them (titles and gates come from the capability registry). */
+const EXAMPLES = [
+  { id: "payments", label: "Payments", text: FLAGSHIP, steps: steps(["payments.find_failed", "payments.diagnose", "payments.check_eligibility", "approvals.request_retry", "payments.retry", "payments.reconcile"]) },
+  { id: "compare", label: "Compare", text: "Compare our top 3 best-selling headphones by revenue and rating", steps: steps(["products.resolve", "products.compare"]) },
+  { id: "report", label: "Report", text: "Prepare last month's sales report and export it", steps: steps(["reports.aggregate", "reports.export"]) },
+  { id: "navigate", label: "Navigate", text: "Show delivered orders from Pune", steps: steps(["app.navigate"]) },
+];
 
 const pill = "inline-flex h-10 items-center gap-2 rounded-lg px-5 text-[14px] font-medium transition-colors duration-150";
 
@@ -76,7 +87,8 @@ export default async function Landing() {
                 <br />
                 <span className="text-muted-foreground">Start accomplishing.</span>
               </h1>
-              <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-muted-foreground">
+              <p className="mt-5 text-[17px] font-medium">Intent-native web navigation, shown on a working commerce app.</p>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
                 AXIOM is an intent-native operations console for a commerce business. State an objective and it builds the workflow, checks what you&apos;re allowed to do, previews every change, executes it and proves the result.{" "}
                 <span className="text-foreground">The language layer only proposes. Deterministic code decides.</span>
               </p>
@@ -95,36 +107,50 @@ export default async function Landing() {
               <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                 <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live from the sandbox, right now
               </p>
-              <div className="rounded-[24px] bg-card p-2.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.04]">
-                <div className="rounded-[18px] bg-hero p-5 text-hero-foreground">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">You type one sentence</p>
-                  <p className="mt-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] text-[#171717]">&ldquo;{FLAGSHIP}&rdquo;</p>
-                  <dl className="mt-4 grid grid-cols-3 gap-3">
-                    {[
-                      { l: "Failed · 24h", v: formatNumber(stats.failed) },
-                      { l: "Safe to retry", v: formatNumber(stats.eligible) },
-                      { l: "To a person", v: formatNumber(stats.failed - stats.eligible), accent: true },
-                    ].map((m) => (
-                      <div key={m.l}>
-                        <dt className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-hero-muted">{m.l}</dt>
-                        <dd className={cn("mt-1 text-[20px] font-medium leading-none tabular", m.accent && "text-hero-accent")}>{m.v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-                <div className="mt-2.5 rounded-[18px] bg-background p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">AXIOM builds the shortest valid workflow</p>
-                  <ol className="mt-2.5 space-y-1.5">
-                    {WORKFLOW.map((w, i) => (
-                      <li key={w.id} className="flex items-center gap-2.5 text-[12.5px]">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-md bg-hero font-mono text-[10px] text-hero-foreground">{i + 1}</span>
-                        <span className="min-w-0 flex-1 truncate">{w.title}</span>
-                        <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium", w.gate ? "bg-brand-soft text-brand-ink" : "bg-success-soft text-success")}>{w.gate ? "needs approval" : "verified"}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </div>
+              <Tabs defaultValue="payments" className="gap-2 rounded-[24px] bg-card p-2.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.04]">
+                <TabsList aria-label="Example objectives" className="self-start">
+                  {EXAMPLES.map((e) => (
+                    <TabsTrigger key={e.id} value={e.id}>
+                      {e.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {EXAMPLES.map((e) => (
+                  <TabsContent key={e.id} value={e.id} className="space-y-2.5">
+                    <div className="rounded-[18px] bg-hero p-5 text-hero-foreground">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">You type one sentence</p>
+                      <p className="mt-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] text-[#171717]">&ldquo;{e.text}&rdquo;</p>
+                      {e.id === "payments" && <dl className="mt-4 grid grid-cols-3 gap-3">
+                        {[
+                          { l: "Failed · 24h", v: formatNumber(stats.failed) },
+                          { l: "Safe to retry", v: formatNumber(stats.eligible) },
+                          { l: "To a person", v: formatNumber(stats.failed - stats.eligible), accent: true },
+                        ].map((m) => (
+                          <div key={m.l}>
+                            <dt className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-hero-muted">{m.l}</dt>
+                            <dd className={cn("mt-1 text-[20px] font-medium leading-none tabular", m.accent && "text-hero-accent")}>{m.v}</dd>
+                          </div>
+                        ))}
+                      </dl>}
+                    </div>
+                    <div className="rounded-[18px] bg-background p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">AXIOM builds the shortest valid workflow</p>
+                      <ol className="mt-2.5 space-y-1.5">
+                        {e.steps.map((w, i) => (
+                          <li key={w.id} className="flex items-center gap-2.5 text-[12.5px]">
+                            <span className="grid size-5 shrink-0 place-items-center rounded-md bg-hero font-mono text-[10px] text-hero-foreground">{i + 1}</span>
+                            <span className="min-w-0 flex-1 truncate">{w.title}</span>
+                            <code className="hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">{w.id}</code>
+                            <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium", w.gate ? "bg-brand-soft text-brand-ink" : w.writes ? "bg-warning-soft text-warning" : "bg-success-soft text-success")}>
+                              {w.gate ? "needs approval" : w.writes ? "writes · verified" : "verified"}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                    </TabsContent>
+                ))}
+              </Tabs>
             </div>
           </section>
 
@@ -138,10 +164,21 @@ export default async function Landing() {
                   Today&apos;s scenario, from live sandbox data: {stats.failed} payments failed in the last 24 hours and {stats.eligible} are safe to retry. Modelled path count: the conventional UI has no bulk retry, so this path is counted, not clicked. Simpler tasks are measured by driving the real UI; see the Evaluation Lab.
                 </p>
                 <p className="mt-3 text-[12px] text-muted-foreground">{resolve.note}</p>
+                <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Measured by driving the real UI</p>
+                <ul className="mt-2 space-y-1.5 text-[12.5px]">
+                  {MEASURED.tasks.map((t) => (
+                    <li key={t.id} className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">{t.task}</span>
+                      <span className="shrink-0 tabular">
+                        {t.manual ? t.manual.actions : "no manual path"} → <span className="font-semibold">{t.axiom.actions}</span> actions
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-[20px] bg-background p-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Conventional admin</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Conventional admin · modelled</p>
                   <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular">{resolve.manual}</p>
                   <p className="mt-1 text-[12px] text-muted-foreground">deliberate actions</p>
                   <ol className="mt-4 space-y-1.5 text-[12px] text-muted-foreground">
@@ -176,7 +213,7 @@ export default async function Landing() {
             <h2 id="how-h" className="text-[26px] font-semibold tracking-[-0.02em]">
               How an objective becomes a verified result
             </h2>
-            <ol className="mt-6 grid gap-2 rounded-[24px] bg-card p-2 sm:grid-cols-2 lg:grid-cols-5">
+            <ol className="mt-6 grid gap-2 rounded-[24px] bg-card p-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
               {PIPELINE.map((p, i) => (
                 <li key={p.title} className="rounded-[18px] bg-background p-4">
                   <div className="flex items-center justify-between">
@@ -216,10 +253,10 @@ export default async function Landing() {
               </div>
               <dl className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
                 {[
-                  { label: "Unseen phrasings understood", value: holdout2 ? `${holdout2.passed}/${holdout2.total}` : "—", hint: holdout2 ? `${formatPercent(holdout2.passed / holdout2.total, 0)} · holdout never used for tuning` : "Holdout v2, never used for tuning" },
+                  { label: "Unseen phrasings understood", value: holdout2 ? `${holdout2.passed}/${holdout2.total}` : "Not run yet", hint: holdout2 ? `${formatPercent(holdout2.passed / holdout2.total, 0)} · holdout never used for tuning` : "Holdout v2, never used for tuning" },
                   { label: "Red-team challenges", value: latest ? `${challengesPassed}/${latest.challenges.length}` : `${CHALLENGE_IDS.length} suites`, hint: "Injection, stale approvals, duplicates, lost responses" },
-                  { label: "Permission checks", value: latest ? `${latest.permissions.passed}/${latest.permissions.checks}` : "—", hint: "Every role × capability × phase" },
-                  { label: "Compile + plan, p95", value: latest ? `${(latest.latency.compileP95 + latest.latency.planP95).toFixed(1)} ms` : "—", hint: `${INTENT_CASES.length} phrasings · ${CAPABILITIES.length} capabilities` },
+                  { label: "Permission checks", value: latest ? `${latest.permissions.passed}/${latest.permissions.checks}` : "Not run yet", hint: "Every role × capability × phase" },
+                  { label: "Compile + plan, p95", value: latest ? `${(latest.latency.compileP95 + latest.latency.planP95).toFixed(1)} ms` : "Not run yet", hint: `${INTENT_CASES.length} phrasings · ${CAPABILITIES.length} capabilities` },
                 ].map((m) => (
                   <div key={m.label} className="rounded-[18px] bg-hero-panel p-4">
                     <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-hero-muted">{m.label}</dt>

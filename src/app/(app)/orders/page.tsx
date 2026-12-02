@@ -2,12 +2,16 @@ import Link from "next/link";
 import { SearchX as SearchXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { requirePermission } from "@/server/auth/current-user";
+import { getNavReceipt } from "@/server/services/nav-receipt";
+import { NavReceipt } from "@/components/app/nav-receipt";
 import { listOrderCities, listOrders } from "@/server/services/orders";
 import { resolveRange, RANGE_KEYS } from "@/server/services/time";
 import { schema } from "@/server/db";
 import { PageHeader } from "@/components/app/page-header";
 import { OrderStatus } from "@/components/app/status-badge";
 import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox, ValueFilters } from "@/components/app/url-controls";
+import { SelectAllCell, SelectCell, SelectionScopeGuard } from "@/components/selection/select-cells";
+import { SelectionBar } from "@/components/selection/ask-axiom";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ORDER_STATUS_LABEL, formatDateTime, formatINR } from "@/lib/format";
 import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
@@ -15,8 +19,9 @@ import { customRange, numParam, oneOf, pageParam, readParams, textParam, type Ra
 export const metadata: Metadata = { title: "Orders" };
 
 export default async function OrdersPage({ searchParams }: { searchParams: RawSearchParams }) {
-  await requirePermission("orders.read");
+  const user = await requirePermission("orders.read");
   const params = await readParams(searchParams);
+  const receipt = await getNavReceipt(user.id, params.nav, "orders", params);
   const status = oneOf(params.status, schema.ORDER_STATUSES);
   const rangeKey = oneOf(params.range, RANGE_KEYS);
   const q = params.q?.slice(0, 80) || undefined;
@@ -36,7 +41,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
   return (
     <>
       <PageHeader title="Orders" description="Search by order number, customer name or email." actions={<SearchBox base="/orders" params={clean} placeholder="Search orders…" />} />
-      <ActiveFilters base="/orders" params={clean} chips={chips} />
+      {receipt ? <NavReceipt r={receipt} base="/orders" params={params} /> : <ActiveFilters base="/orders" params={clean} chips={chips} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
           label="Status"
@@ -61,7 +66,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-4">Order</TableHead>
+                <TableHead className="w-10 pl-4">
+                  <SelectAllCell scope="orders" items={rows.map((o) => ({ type: "order" as const, id: String(o.number), label: `#${o.number}` }))} />
+                </TableHead>
+                <TableHead>Order</TableHead>
                 <TableHead>Customer</TableHead>
                 <TableHead>City</TableHead>
                 <TableHead>Status</TableHead>
@@ -74,6 +82,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
               {rows.map((o) => (
                 <TableRow key={o.id} className="group">
                   <TableCell className="pl-4">
+                    <SelectCell scope="orders" item={{ type: "order", id: String(o.number), label: `#${o.number}` }} />
+                  </TableCell>
+                  <TableCell>
                     <Link href={`/orders/${o.number}`} className="font-mono text-xs text-primary hover:underline">
                       #{o.number}
                     </Link>
@@ -93,6 +104,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
           <div className="border-t px-3 pb-3">
             <Pagination base="/orders" params={clean} page={page} pageSize={pageSize} total={total} />
           </div>
+          <SelectionScopeGuard scope="orders" />
+          <SelectionBar scope="orders" />
         </div>
       )}
     </>

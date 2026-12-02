@@ -50,6 +50,30 @@ const STATUS_ICON: Record<string, React.ReactNode> = {
   awaiting: <Pause className="size-4 text-info" />,
 };
 
+const STEP_LABEL: Record<string, [string, string]> = {
+  succeeded: ["Verified", "text-success"],
+  failed: ["Failed", "text-destructive"],
+  blocked: ["Blocked", "text-destructive"],
+  skipped: ["Skipped", "text-muted-foreground"],
+  pending: ["Pending", "text-muted-foreground"],
+  awaiting: ["Waiting for approval", "text-info"],
+};
+
+/** Seconds since `key` last changed (null key = stopped). Client-side only; it is UI time, not engine time. */
+function useElapsed(key: string | null) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    if (!key) return;
+    const at = Date.now();
+    const t = setInterval(() => setSecs((Date.now() - at) / 1000), 100);
+    return () => {
+      clearInterval(t);
+      setSecs(0);
+    };
+  }, [key]);
+  return key ? secs : 0;
+}
+
 export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan: Plan; run: RunView | null; running: boolean; onRun: () => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [view, setViewState] = useState<"list" | "graph">("list");
@@ -70,13 +94,17 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
   const byIdx = new Map(run?.steps.map((s) => [s.idx, s]));
   const awaitingIdx = run?.status === "awaiting_approval" ? run.steps.find((s) => s.status === "pending" && s.output)?.idx : undefined;
   const writes = plan.steps.filter((s) => s.kind === "write" || s.kind === "approval").length;
+  const runningIdx = run?.steps.find((s) => s.status === "running")?.idx;
+  const elapsed = useElapsed(runningIdx != null && run ? `${run.id}:${runningIdx}` : null);
+  const engineMs = run?.steps.reduce((n, s) => n + (s.durationMs ?? 0), 0) ?? 0;
+  const doneCount = run?.steps.filter((s) => s.status === "succeeded").length ?? 0;
 
   return (
     <section data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-medium">{compact ? "Execution log" : plan.ok ? "Planned workflow" : "Partial plan"}</h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground" title={`${COST_TIP} ${STATES_TIP}`}>
             {plan.steps.length} steps · cost {plan.cost} · {plan.expanded} states explored · {plan.alternatives.length} alternative{plan.alternatives.length === 1 ? "" : "s"}
           </p>
         </div>
@@ -161,6 +189,11 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
                   <code className="font-mono text-[11px] text-muted-foreground">{s.capability}</code>
                   {s.approval && <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info">approval gate</span>}
                   {s.kind === "write" && <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium">writes data</span>}
+                  {run && status && (
+                    <span className={cn("ml-auto text-[11px] font-medium tabular", status === "running" ? "text-primary" : STEP_LABEL[status]?.[1])} aria-live={status === "running" ? "polite" : undefined}>
+                      {status === "running" ? `Running · ${elapsed.toFixed(1)} s` : (STEP_LABEL[status]?.[0] ?? status)}
+                    </span>
+                  )}
                 </div>
                 {r?.summary && <p className="mt-1 text-xs">{r.summary}</p>}
                 {r?.error && <p className="mt-1 text-xs text-destructive">{r.error}</p>}
@@ -181,46 +214,86 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
           );
         })}
       </ol>
+      {run && (
+        <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+          {doneCount} of {plan.steps.length} steps verified · engine time <span className="tabular text-foreground">{engineMs} ms</span>
+          {run.status === "running" && " · the screen paces steps 280 ms apart so you can follow them; that pacing is not engine time"}
+        </p>
+      )}
 
-      {(plan.alternatives.length > 0 || plan.pruned.length > 0) && (
-        <div className="border-t">
-          <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground">
-            <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-            Why this plan: {plan.alternatives.length} alternative{plan.alternatives.length === 1 ? "" : "s"}, {plan.pruned.length} capabilit{plan.pruned.length === 1 ? "y" : "ies"} ruled out
-          </button>
-          {open && (
-            <div className="grid gap-4 px-4 pb-4 text-xs sm:grid-cols-2">
-              <div>
-                <p className="mb-1.5 font-medium">Alternatives considered</p>
-                {plan.alternatives.length ? (
-                  <ul className="space-y-2">
-                    {plan.alternatives.map((a, k) => (
-                      <li key={k} className="rounded-lg border p-2">
-                        <p className="text-muted-foreground">
-                          Cost {a.cost} · {a.reason}
-                        </p>
-                        <p className="mt-1 font-mono text-[10px] leading-relaxed">{a.steps.join(" → ")}</p>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-muted-foreground">No other valid path exists.</p>
-                )}
-              </div>
-              <div>
-                <p className="mb-1.5 font-medium">Ruled out</p>
-                <ul className="space-y-1.5">
-                  {plan.pruned.map((p) => (
-                    <li key={p.capability} className="flex gap-2">
-                      {p.reason === "Not permitted" ? <Lock className="mt-0.5 size-3 shrink-0 text-destructive" /> : <CircleDashed className="mt-0.5 size-3 shrink-0 text-muted-foreground" />}
-                      <span>
-                        <span className="font-medium">{p.title}</span> — {p.detail ?? p.reason}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+      <WhyThisPlan plan={plan} open={open} setOpen={setOpen} />
+    </section>
+  );
+}
+
+const COST_TIP = "Cost function: each read, compute, validate, verify or generate step costs 1; each write or approval gate costs 2; handing a step to another role costs 8. The planner picks the cheapest valid sequence.";
+const STATES_TIP = "Possible app states the planner searched (uniform-cost search over facts like “failures diagnosed” or “approval granted”) before it proved this path is the cheapest.";
+
+/** "Why this plan": the planner's own numbers and reasons, each with what it means. */
+function WhyThisPlan({ plan, open, setOpen }: { plan: Plan; open: boolean; setOpen: (f: (o: boolean) => boolean) => void }) {
+  const handedOff = plan.steps.some((s) => s.capability === "approvals.delegate_retry");
+  const denied = plan.pruned.filter((p) => p.reason === "Not permitted");
+  const other = plan.pruned.filter((p) => p.reason !== "Not permitted");
+  const stat = (label: string, value: React.ReactNode, tip: string) => (
+    <div className="min-w-0 bg-card px-3 py-2" title={tip}>
+      <dt className="text-[11px] text-muted-foreground">
+        <span className="cursor-help underline decoration-dotted underline-offset-2">{label}</span>
+      </dt>
+      <dd className="text-sm font-semibold tabular">{value}</dd>
+      <span className="sr-only">{tip}</span>
+    </div>
+  );
+  return (
+    <section aria-label="Why this plan" className="border-t">
+      <h3 className="px-4 pt-3 text-xs font-semibold">Why this plan</h3>
+      <dl className="mx-4 mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
+        {stat("Steps", plan.steps.length, "Capabilities in the chosen sequence, in execution order.")}
+        {stat("Cost", plan.cost, COST_TIP)}
+        {stat("States searched", plan.expanded, STATES_TIP)}
+        {stat("Ruled out", plan.pruned.length, "Registered capabilities the planner did not use, each with the planner's reason below.")}
+      </dl>
+      {(denied.length > 0 || other.length > 0) && (
+        <ul className="space-y-1.5 px-4 pt-2.5 text-xs">
+          {denied.map((p) => (
+            <li key={p.capability} className="flex gap-2">
+              <Lock className="mt-0.5 size-3 shrink-0 text-destructive" aria-hidden />
+              <span>
+                Your role can&apos;t run <span className="font-medium">{p.title}</span> <code className="font-mono text-[10px] text-muted-foreground">{p.capability}</code>
+                {handedOff && p.capability === "payments.retry" ? <> → handed to Finance as an approval request.</> : <span className="text-muted-foreground"> · {p.detail ?? p.reason}</span>}
+              </span>
+            </li>
+          ))}
+          {(open ? other : other.slice(0, 2)).map((p) => (
+            <li key={p.capability} className="flex gap-2">
+              <CircleDashed className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden />
+              <span>
+                <span className="font-medium">{p.title}</span> <code className="font-mono text-[10px] text-muted-foreground">{p.capability}</code>
+                <span className="text-muted-foreground"> · {p.detail ?? p.reason}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-1.5 px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground">
+        <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden />
+        {open ? "Show less" : `${plan.alternatives.length} alternative${plan.alternatives.length === 1 ? "" : "s"} considered${other.length > 2 ? ` · ${other.length - 2} more ruled out` : ""}`}
+      </button>
+      {open && (
+        <div className="px-4 pb-4 text-xs">
+          <p className="mb-1.5 font-medium">Alternatives considered</p>
+          {plan.alternatives.length ? (
+            <ul className="space-y-2">
+              {plan.alternatives.map((a, k) => (
+                <li key={k} className="rounded-lg border p-2">
+                  <p className="text-muted-foreground" title={COST_TIP}>
+                    Cost {a.cost} (vs {plan.cost}) · {a.reason}
+                  </p>
+                  <p className="mt-1 font-mono text-[10px] leading-relaxed">{a.steps.join(" → ")}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No other valid path exists within the registered capabilities.</p>
           )}
         </div>
       )}

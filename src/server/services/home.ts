@@ -1,4 +1,5 @@
 import "server-only";
+import { getLifecycle } from "./lifecycle";
 import { and, count, eq, sql } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import type { CurrentUser } from "@/server/auth/current-user";
@@ -15,11 +16,11 @@ import { openTaskCount } from "./tasks";
  * and each demonstrates a different requirement. All are checked against the compiler in tests.
  */
 export const EXAMPLES = [
-  { text: "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest", shows: "Full workflow · permissions · recovery" },
-  { text: "Compare our top 3 best-selling headphones by revenue and rating", shows: "Compare these products" },
-  { text: "Prepare last month's sales report and export it", shows: "Report from last month's data" },
-  { text: "show delivered orders from Pune", shows: "Intent-based navigation" },
-  { text: "retry this payment", shows: "Asks when unsure" },
+  { label: "Resolve payments", text: "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest", shows: "Full workflow · permissions · recovery" },
+  { label: "Compare products", text: "Compare our top 3 best-selling headphones by revenue and rating", shows: "Compare these products" },
+  { label: "Last month's report", text: "Prepare last month's sales report and export it", shows: "Report from last month's data" },
+  { label: "Find orders", text: "show delivered orders from Pune", shows: "Intent-based navigation" },
+  { label: "Retry this payment", text: "retry this payment", shows: "Asks when unsure" },
 ] as const;
 
 /** Everything the intent-first Home shows. Live data only; nothing is hard-coded. */
@@ -47,7 +48,18 @@ export async function getHome(user: CurrentUser) {
     },
     waiting: { approvals: Number(pending), canDecide: can(user.role, "approvals.decide"), tasks },
     study: study.filter((t) => t.id === "resolve" || t.id === "restock" || t.id === "navigate"),
-    recent: recent.rows.map((r) => ({ id: r.id, text: r.text, status: r.status, createdAt: r.createdAt.toISOString(), verified: r.verified, steps: r.steps })),
+    recent: await Promise.all(
+      recent.rows.map(async (r) => ({
+        id: r.id,
+        text: r.text,
+        status: r.status,
+        createdAt: r.createdAt.toISOString(),
+        verified: r.verified,
+        steps: r.steps,
+        // The objective can differ from the run (an approval or a Finance run continues it).
+        objective: (await getLifecycle(r.id))?.status ?? null,
+      })),
+    ),
     proof: latest
       ? {
           holdout: holdout ? { passed: holdout.passed, total: holdout.total } : null,

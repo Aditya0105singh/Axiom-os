@@ -112,3 +112,64 @@ test("command palette opens with Ctrl+K and previews an objective without runnin
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("navigation receipt survives refresh and back, and a follow-up refines it", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("show delivered orders from Pune");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/orders\?.*nav=run_/);
+  const receipt = page.getByRole("region", { name: "Opened by AXIOM" });
+  await expect(receipt).toContainText("City: Pune");
+  await expect(receipt).toContainText("verified");
+  await page.reload();
+  await expect(receipt).toContainText("verified");
+  const first = page.url();
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("only above 50000");
+  await expect(page.getByRole("dialog").getByText(/\(refined\)/)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/min=50000.*nav=run_/);
+  await expect(receipt).toContainText("Minimum total");
+  await expect(receipt).toContainText("City: Pune");
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(first);
+  await expect(receipt).toContainText("verified");
+});
+
+test("selection bar compares exactly the selected products", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/products");
+  const boxes = page.getByRole("checkbox", { name: /^Select (?!all)/ });
+  const names: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const label = (await boxes.nth(i).getAttribute("aria-label"))!.replace(/^Select /, "");
+    names.push(label);
+    await boxes.nth(i).click();
+  }
+  const bar = page.getByRole("region", { name: "Selection actions" });
+  await expect(bar.getByText("3 products selected")).toBeVisible();
+  await bar.getByRole("button", { name: "Compare", exact: true }).click();
+  await page.waitForURL(/\/workspace\?.*sel=product/);
+  const sel = new URL(page.url()).searchParams.get("sel")!;
+  expect(sel.split(",")).toHaveLength(3);
+  await expect(page.getByText("Context: 3 products selected")).toBeVisible();
+  await page.getByRole("button", { name: "Run plan" }).click();
+  for (const n of names) await expect(page.getByText(n).first()).toBeVisible();
+});
+
+test("order detail separates statuses and 'Why did this fail?' resolves to that order", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/orders?status=payment_failed");
+  const link = page.getByRole("link", { name: /^#\d{5}$/ }).first();
+  const num = (await link.textContent())!.replace("#", "");
+  await link.click();
+  await expect(page.getByText("Fulfilment", { exact: true })).toBeVisible();
+  const ask = page.getByRole("region", { name: "Ask AXIOM about this order" });
+  await ask.getByRole("textbox").fill("Why did this fail?");
+  await ask.getByRole("textbox").press("Enter");
+  await page.waitForURL(/\/workspace\?/);
+  await expect(page.getByText(`Context: order #${num}`)).toBeVisible();
+});

@@ -4,12 +4,13 @@ import { ArrowRight, BadgeCheck, Boxes, CreditCard, FlaskConical, GitBranch, Han
 import { requireUser } from "@/server/auth/current-user";
 import { EXAMPLES, getHome } from "@/server/services/home";
 import { PageHeader } from "@/components/app/page-header";
-import { RunStatus } from "@/components/app/run-status";
+import { PassportStatusPill, RunStatus } from "@/components/app/run-status";
 import { CountUp } from "@/components/app/count-up";
 import { pillOutline } from "@/components/app/pills";
 import { FAILURE_LABEL, formatCompactINR, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { HomeLauncher } from "./home-launcher";
+import { PipelineDisclosure } from "./pipeline-disclosure";
 import { MEASURED } from "@/engine/benchmark/measured";
 
 export const metadata: Metadata = { title: "Home" };
@@ -35,7 +36,7 @@ export default async function HomePage() {
 
   return (
     <div className="w-full space-y-3">
-      <PageHeader title={`Hi ${first}, what do you need done?`} description={`Tell AXIOM the goal, not the clicks. You are signed in as ${user.title}; plans follow what your role may do.`} />
+      <PageHeader title={`Hi ${first}`} description={`Say the goal, not the clicks. Plans follow what a ${user.title} may do.`} />
 
       <section
         data-req="① Intent interpretation"
@@ -47,8 +48,8 @@ export default async function HomePage() {
           <HomeLauncher examples={EXAMPLES} />
           <p className="mt-3 text-[11.5px] text-hero-muted">Nothing runs until you press Run. Unsupported requests are refused, never guessed.</p>
         </div>
-        <ol className="space-y-1.5 rounded-2xl bg-hero-panel p-4" aria-label="What AXIOM does with your objective">
-          <li className="mb-1 text-[12px] font-medium">What AXIOM does with it</li>
+        <PipelineDisclosure>
+          <ol className="space-y-1.5 px-4 pb-4" aria-label="What AXIOM does with your objective">
           {PIPELINE.map((s, i) => (
             <li key={s.t} className="flex items-start gap-2.5">
               <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-white/10">
@@ -63,7 +64,8 @@ export default async function HomePage() {
               </span>
             </li>
           ))}
-        </ol>
+          </ol>
+        </PipelineDisclosure>
       </section>
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -119,9 +121,14 @@ export default async function HomePage() {
                   </p>
                 </div>
               </div>
-              <Link href={plan(FLAGSHIP)} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/85">
-                Resolve with one sentence <ArrowRight className="size-3.5" />
-              </Link>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Link href={plan(FLAGSHIP)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/85">
+                  Resolve with one sentence <ArrowRight className="size-3.5" />
+                </Link>
+                <Link href="/payments?status=failed&range=24h" className={cn(pillOutline, "h-8 text-[12px]")}>
+                  See the {h.exceptions.failed}
+                </Link>
+              </div>
             </li>
             <li className="rounded-xl bg-background p-3">
               <div className="flex items-start gap-3">
@@ -133,9 +140,14 @@ export default async function HomePage() {
                   <p className="text-[11.5px] text-muted-foreground">Restocks are drafted by the Operations Manager role</p>
                 </div>
               </div>
-              <Link href={plan("Find products that can't fulfil paid orders and prepare replenishment requests")} className={cn(pillOutline, "mt-2.5 h-8 text-[12px]")}>
-                Plan restock <ArrowRight className="size-3.5" />
-              </Link>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Link href={plan("Find products that can't fulfil paid orders and prepare replenishment requests")} className={cn(pillOutline, "h-8 text-[12px]")}>
+                  Plan restock <ArrowRight className="size-3.5" />
+                </Link>
+                <Link href="/products?stock=short" className={cn(pillOutline, "h-8 text-[12px]")}>
+                  See the {h.exceptions.shortages}
+                </Link>
+              </div>
             </li>
           </ul>
         </section>
@@ -201,6 +213,7 @@ export default async function HomePage() {
                       </span>
                     )}
                     <RunStatus status={r.status} />
+                    {r.objective && !(r.objective === "achieved" && r.status === "succeeded") && <PassportStatusPill status={r.objective} />}
                     <span className="hidden w-16 shrink-0 text-right text-[11px] text-muted-foreground sm:inline">{formatRelative(r.createdAt)}</span>
                   </Link>
                 </li>

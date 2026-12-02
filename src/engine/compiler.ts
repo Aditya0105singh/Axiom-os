@@ -17,6 +17,8 @@ import {
   NAV_VERBS,
   VAGUE_GOAL,
   FOLLOW_UP_REF,
+  REFINE_LEAD,
+  REFINE_FILTER,
   FOLLOW_UP_ACTION,
   NUMBER_WORDS,
   ORDER_STATUS_LEX,
@@ -184,6 +186,17 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
       combined.intent.summary = `${combined.intent.summary} (follow-up)`;
     }
     return combined;
+  }
+
+  // Refinement: on a view AXIOM just opened, "only above ₹50,000" narrows that objective instead of starting a new
+  // one. The refinement is appended to the previous objective and compiled normally; only navigation is refined.
+  if (ctx.previous?.text && ctx.selection.length === 0 && subjectless && REFINE_LEAD.test(text) && REFINE_FILTER.test(text) && text.split(" ").length <= 8) {
+    const combined = compile(`${ctx.previous.text} ${text.replace(REFINE_LEAD, "")}`, { ...ctx, previous: undefined }, now);
+    if (combined.status === "compiled" && combined.intent.goal === "navigate") {
+      combined.intent.trace.unshift({ slot: "context", value: `Refines: “${ctx.previous.text}”`, matched: text });
+      combined.intent.summary = `${combined.intent.summary} (refined)`;
+      return combined;
+    }
   }
 
   const trace: Trace = [];

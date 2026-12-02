@@ -3,7 +3,8 @@ import { ScrollText as ScrollTextIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { requirePermission } from "@/server/auth/current-user";
-import { listAudit } from "@/server/services/audit";
+import { getAuditEvent, listAudit } from "@/server/services/audit";
+import { EventInspector } from "./event-inspector";
 import { DOMAINS, SHORT_LABEL, domainOf, getDomain } from "@/engine/domains";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, Pagination } from "@/components/app/url-controls";
@@ -55,6 +56,12 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
     { page: pageParam(p.page) },
   );
   const clean = { run: runId, result, domain: domain?.id };
+  const qs = (extra: Record<string, string | undefined> = {}) => {
+    const s = new URLSearchParams(Object.entries({ ...clean, page: page > 1 ? String(page) : undefined, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
+    return s ? `/audit?${s}` : "/audit";
+  };
+  const eventId = p.event && /^[\w-]{1,64}$/.test(p.event) ? p.event : undefined;
+  const inspected = eventId ? await getAuditEvent(eventId) : null;
   const csv = `/api/audit/csv?${new URLSearchParams(Object.entries(clean).filter(([, v]) => v) as [string, string][])}`;
 
   return (
@@ -81,6 +88,13 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
             { value: "denied", label: "Denied by policy", count: totals.denied },
           ]}
         />
+        <Link
+          href={qs({ result: result === "denied" ? undefined : "denied", page: undefined })}
+          aria-current={result === "denied" ? "true" : undefined}
+          className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12px] transition-colors", result === "denied" ? "border-destructive/40 bg-danger-soft text-destructive" : "border-input/60 bg-background hover:bg-muted")}
+        >
+          Denied only{result === "denied" && " ✕"}
+        </Link>
         {runId && (
           <Link href={`/audit?${new URLSearchParams(Object.entries({ ...clean, run: undefined }).filter(([, v]) => v) as [string, string][])}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input/60 bg-background px-3 text-[12px] transition-colors hover:bg-muted">
             <span className="text-muted-foreground">Run</span> <span className="font-mono">{runId}</span> ✕
@@ -153,6 +167,11 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
                           </Row>
                         )}
                         {e.durationMs != null && <Row k="Duration">{e.durationMs} ms</Row>}
+                        <Row k="Inspect">
+                          <Link href={qs({ event: e.id })} scroll={false} className="text-brand-ink hover:underline">
+                            Field changes and links →
+                          </Link>
+                        </Row>
                       </dl>
                       <div className="min-w-0 space-y-2">
                         <p className="whitespace-pre-wrap">{e.detail}</p>
@@ -174,6 +193,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
           </div>
         </div>
       )}
+      {inspected && <EventInspector e={inspected} label={actionLabel(inspected.action)} closeHref={qs()} />}
     </div>
   );
 }

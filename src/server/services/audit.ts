@@ -44,3 +44,19 @@ export async function listAudit(f: AuditFilter, opts: { page?: number; pageSize?
     totals: { all: Number(t.all), denied: Number(t.denied), failed: Number(t.failed), passed: Number(t.passed), approvals: Number(t.approvals) },
   };
 }
+
+/** One event with what it links to: actor, the approvals of its run, and the run's Passport. */
+export async function getAuditEvent(id: string) {
+  const [r] = await db.select({ e: auditEvents, actorName: users.name, actorTitle: users.title }).from(auditEvents).leftJoin(users, eq(users.id, auditEvents.actorId)).where(eq(auditEvents.id, id));
+  if (!r) return null;
+  const e = r.e;
+  const apr = e.runId
+    ? await db
+        .select({ id: schema.approvals.id, decision: schema.approvals.decision })
+        .from(schema.approvals)
+        .where(sql`${schema.approvals.runId} = ${e.runId} or ${schema.approvals.childRunId} = ${e.runId}${e.resourceType === "approval" && e.resourceId ? sql` or ${schema.approvals.id} = ${e.resourceId}` : sql``}`)
+    : e.resourceType === "approval" && e.resourceId
+      ? await db.select({ id: schema.approvals.id, decision: schema.approvals.decision }).from(schema.approvals).where(eq(schema.approvals.id, e.resourceId))
+      : [];
+  return { ...e, actorName: r.actorName ?? e.actorId, actorTitle: r.actorTitle ?? "", approvals: apr };
+}

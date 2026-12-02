@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { AxiomMark } from "@/components/brand";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -11,27 +12,86 @@ import { EngineRing } from "@/components/app/engine-ring";
 
 export type EngineStatus = { compiler: string; gateway: { mode: string; remaining: number }; database: "embedded" | "postgres"; paused?: boolean };
 
-/** Icon rail: every destination is one icon with a tooltip; counts sit on the icon as red badges. */
+const KEY = "axiom.sidebar";
+
+/**
+ * Starts expanded (labels visible) so first-time visitors can read every destination; collapsing to the icon rail is
+ * remembered per browser. `[` toggles it. Storage is a convenience only: without it the sidebar stays expanded.
+ */
+function useExpanded() {
+  const [expanded, setExpanded] = useState(true);
+  useEffect(() => {
+    try {
+      // Read after mount so server and first client render match.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem(KEY) === "collapsed") setExpanded(false);
+    } catch {}
+  }, []);
+  const set = (v: boolean) => {
+    setExpanded(v);
+    try {
+      localStorage.setItem(KEY, v ? "expanded" : "collapsed");
+    } catch {}
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      setExpanded((v) => {
+        try {
+          localStorage.setItem(KEY, v ? "collapsed" : "expanded");
+        } catch {}
+        return !v;
+      });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return [expanded, set] as const;
+}
+
+/** Navigation: labelled list (default) or icon rail with tooltips; counts sit on the icon as red badges. */
 export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Record<BadgeKey, number>>; engine: EngineStatus; footer?: React.ReactNode }) {
   const pathname = usePathname();
   const gatewayLabel =
     engine.gateway.mode === "off" ? "Gateway healthy" : engine.gateway.mode === "unavailable" ? `Outage injected ×${engine.gateway.remaining}` : `Lost responses ×${engine.gateway.remaining}`;
   // Settings lives at the bottom of the rail.
   const items = NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/settings") }));
+  const [expanded, setExpanded] = useExpanded();
+  const icon = "grid size-10 shrink-0 place-items-center rounded-[13px] text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
+  const row = (active: boolean) =>
+    cn(
+      "relative flex items-center rounded-[13px] transition-colors",
+      expanded ? "h-9 w-full gap-3 px-2.5 text-[13px] font-medium" : "size-10 justify-center",
+      "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+      active && "bg-sidebar-accent text-sidebar-accent-foreground",
+    );
 
   return (
     <aside
       aria-label="Sidebar"
-      className="sticky top-3 hidden h-[calc(100vh-24px)] w-[76px] shrink-0 flex-col items-center rounded-l-[28px] bg-sidebar py-4 text-sidebar-foreground md:flex"
+      data-expanded={expanded}
+      className={cn(
+        "sticky top-3 hidden h-[calc(100vh-24px)] shrink-0 flex-col rounded-l-[28px] bg-sidebar py-4 text-sidebar-foreground md:flex",
+        expanded ? "w-[208px] items-stretch px-3" : "w-[76px] items-center",
+      )}
     >
-      <Link href="/home" aria-label="AXIOM OS home" className="mb-5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <AxiomMark className="size-10" />
+      <Link href="/home" aria-label="AXIOM OS home" className={cn("mb-4 flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50", expanded && "px-1")}>
+        <AxiomMark className="size-10 shrink-0" />
+        {expanded && <span className="text-sm font-semibold tracking-tight">AXIOM OS</span>}
       </Link>
-      <nav aria-label="Main" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden pt-1">
+      <nav aria-label="Main" className={cn("flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden pt-1", !expanded && "items-center")}>
         {items.map((group, gi) => (
           <Fragment key={group.section}>
-            {gi > 0 && <span className="my-2.5 h-px w-8 shrink-0 bg-sidebar-border" aria-hidden />}
-            <ul className="flex flex-col items-center gap-1" aria-label={group.section}>
+            {expanded ? (
+              <span className={cn("px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground", gi > 0 && "pt-2")} aria-hidden>
+                {group.section}
+              </span>
+            ) : (
+              gi > 0 && <span className="my-2.5 h-px w-8 shrink-0 bg-sidebar-border" aria-hidden />
+            )}
+            <ul className={cn("flex flex-col", expanded ? "gap-0.5" : "items-center gap-1")} aria-label={group.section}>
               {group.items.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(item.href + "/");
                 const badge = item.badgeKey ? badges[item.badgeKey] : undefined;
@@ -43,24 +103,29 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
                           href={item.href}
                           aria-current={active ? "page" : undefined}
                           aria-label={badge ? `${item.label}, ${badge} pending` : item.label}
-                          className={cn(
-                            "relative grid size-10 place-items-center rounded-[13px] transition-colors",
-                            "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                            active && "bg-sidebar-accent text-sidebar-accent-foreground",
-                          )}
+                          className={row(active)}
                         >
-                          <item.icon className="size-5" strokeWidth={active ? 2.3 : 2} />
+                          <item.icon className="size-5 shrink-0" strokeWidth={active ? 2.3 : 2} />
+                          {expanded && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
                           {!!badge && (
-                            <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-sidebar tabular" aria-hidden>
+                            <span
+                              className={cn(
+                                "min-w-[18px] rounded-full bg-destructive px-1 text-center text-[10px] font-semibold leading-[18px] text-white tabular",
+                                !expanded && "absolute -right-1 -top-1 ring-2 ring-sidebar",
+                              )}
+                              aria-hidden
+                            >
                               {badge > 99 ? "99+" : badge}
                             </span>
                           )}
                         </Link>
                       </TooltipTrigger>
-                      <TooltipContent side="right">
-                        {item.label}
-                        {badge ? ` · ${badge}` : ""}
-                      </TooltipContent>
+                      {!expanded && (
+                        <TooltipContent side="right">
+                          {item.label}
+                          {badge ? ` · ${badge}` : ""}
+                        </TooltipContent>
+                      )}
                     </Tooltip>
                   </li>
                 );
@@ -69,22 +134,22 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
           </Fragment>
         ))}
       </nav>
-      <div className="mt-2 flex flex-col items-center gap-2.5">
+      <div className={cn("mt-2 flex gap-2.5", expanded ? "flex-row items-center justify-between border-t border-sidebar-border pt-3" : "flex-col items-center")}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Link
-              href="/settings"
-              aria-label="Settings"
-              aria-current={pathname.startsWith("/settings") ? "page" : undefined}
-              className={cn(
-                "grid size-10 place-items-center rounded-[13px] text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                pathname.startsWith("/settings") && "bg-sidebar-accent text-sidebar-accent-foreground",
-              )}
-            >
+            <Link href="/settings" aria-label="Settings" aria-current={pathname.startsWith("/settings") ? "page" : undefined} className={cn(icon, pathname.startsWith("/settings") && "bg-sidebar-accent text-sidebar-accent-foreground")}>
               <SettingsGlyph />
             </Link>
           </TooltipTrigger>
-          <TooltipContent side="right">Settings</TooltipContent>
+          <TooltipContent side={expanded ? "top" : "right"}>Settings</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"} aria-keyshortcuts="[" className={icon}>
+              {expanded ? <PanelLeftClose className="size-5 shrink-0" aria-hidden /> : <PanelLeftOpen className="size-5 shrink-0" aria-hidden />}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side={expanded ? "top" : "right"}>{expanded ? "Collapse to icons" : "Show labels"} · [</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -97,7 +162,7 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
               <EngineRing paused={!!engine.paused} />
             </span>
           </TooltipTrigger>
-          <TooltipContent side="right" className="text-left">
+          <TooltipContent side={expanded ? "top" : "right"} className="text-left">
             <p className="font-medium">{engine.paused ? "Writes paused" : "Engine running"}</p>
             <p>{engine.compiler}</p>
             <p>{gatewayLabel}</p>

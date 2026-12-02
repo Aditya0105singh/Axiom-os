@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/format";
 import { readParams, type RawSearchParams } from "@/lib/search-params";
 import { Check, Minus } from "lucide-react";
 import { requireUser } from "@/server/auth/current-user";
-import { PERMISSIONS, ROLES, ROLE_LABEL, can } from "@/server/auth/permissions";
+import { PERMISSIONS, PERMISSION_LABEL, ROLES, ROLE_LABEL, can, type Permission } from "@/server/auth/permissions";
 import { CAPABILITIES } from "@/engine/registry";
 import { STALE_RUN_MS } from "@/engine/pipeline";
 import { MAX_RETRIES, RETRYABLE_CODES } from "@/server/rules/payments";
@@ -83,6 +83,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
   const user = await requireUser();
   const p = await readParams(searchParams);
   const tab: Tab = (TABS.find((t) => t.id === p.tab)?.id ?? "profile") as Tab;
+  const perm = PERMISSIONS.find((x) => x === p.perm) as Permission | undefined;
   const llm = Boolean(process.env.GEMINI_API_KEY);
   const nav = <SettingsNav tab={tab} />;
 
@@ -120,7 +121,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
           )}
           {tab === "team" && (
             <>
-      <Section title="Roles and permissions" description="The single source of truth used by pages, services and the policy engine at plan, approval and execution time.">
+      <Section title="Roles and permissions" description="Rendered from the same matrix the executor enforces: pages, services and the policy engine read it at plan time, approval time and before every write. Select a permission to see what it allows.">
         <div className="overflow-x-auto rounded-[20px] bg-card">
           <table className="w-full text-xs">
             <caption className="sr-only">Permissions granted to each role</caption>
@@ -140,8 +141,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
             <tbody className="divide-y">
               {PERMISSIONS.map((p) => (
                 <tr key={p}>
-                  <th scope="row" className="px-3 py-1.5 text-left font-mono font-normal">
-                    {p}
+                  <th scope="row" className="px-3 py-1.5 text-left font-normal">
+                    <Link href={`/settings?tab=team&perm=${p}`} scroll={false} aria-current={perm === p ? "true" : undefined} className={cn("block hover:underline", perm === p && "font-medium text-brand-ink")}>
+                      {PERMISSION_LABEL[p]} <span className="font-mono text-[10.5px] text-muted-foreground">{p}</span>
+                    </Link>
                   </th>
                   {ROLES.map((r) => (
                     <td key={r} className={cn("px-3 py-1.5 text-center", r === user.role && "bg-primary/5")}>
@@ -153,6 +156,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
             </tbody>
           </table>
         </div>
+        {perm && (
+          <div className="mt-3 rounded-[16px] border bg-card p-4 text-xs" aria-live="polite">
+            <p className="text-sm font-medium">
+              {PERMISSION_LABEL[perm]} <code className="font-mono text-[11px] text-muted-foreground">{perm}</code>
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {ROLES.map((r) => (
+                <li key={r} className={cn("rounded-md px-2 py-0.5 font-medium", can(r, perm) ? "bg-success-soft text-success" : "bg-muted text-muted-foreground")}>
+                  {ROLE_LABEL[r]}: {can(r, perm) ? "granted" : "not granted"}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2.5 text-muted-foreground">Capabilities that require it:</p>
+            <p className="mt-0.5">
+              {CAPABILITIES.filter((c) => c.permission === perm)
+                .map((c) => c.title)
+                .join(" · ") || "None of the registered capabilities; pages use it for access."}
+            </p>
+          </div>
+        )}
       </Section>
       <Section title="Approvals" description="Who can approve what, routed by the permission each approval requires, and the rules every decision follows.">
         <dl className="divide-y rounded-[20px] bg-card px-4">

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { SearchX as SearchXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { requirePermission } from "@/server/auth/current-user";
+import { getNavReceipt } from "@/server/services/nav-receipt";
+import { NavReceipt } from "@/components/app/nav-receipt";
 import { listPayments, failureBreakdown, paymentStats } from "@/server/services/payments";
 import { resolveRange, RANGE_KEYS, type RangeKey } from "@/server/services/time";
 import { schema } from "@/server/db";
@@ -12,7 +14,8 @@ import { PaymentInspector } from "./payment-inspector";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SelectAllCell, SelectCell, SelectionScopeGuard } from "@/components/selection/select-cells";
 import { SelectionBar } from "@/components/selection/ask-axiom";
-import { FAILURE_LABEL, METHOD_LABEL, formatCompactINR, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
+import { FAILURE_LABEL, METHOD_LABEL, formatCompactINR, formatDateTime, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
+import { MAX_RETRIES, RETRYABLE_CODES } from "@/server/rules/payments";
 import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -20,8 +23,9 @@ export const metadata: Metadata = { title: "Payments" };
 const RANGE_LABEL: Record<RangeKey, string> = { today: "Today", "24h": "24h", "7d": "7 days", "30d": "30 days", last_month: "Last month", "90d": "90 days" };
 
 export default async function PaymentsPage({ searchParams }: { searchParams: RawSearchParams }) {
-  await requirePermission("payments.read");
+  const user = await requirePermission("payments.read");
   const params = await readParams(searchParams);
+  const receipt = await getNavReceipt(user.id, params.nav, "payments", params);
   const status = oneOf(params.status, schema.PAYMENT_STATUSES);
   const code = oneOf(params.code, schema.FAILURE_CODES);
   const custom = params.range ? undefined : customRange(params.from, params.to);
@@ -56,24 +60,69 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
 
   return (
     <>
-      <PageHeader title="Payments" description={`${range.label} · every transaction, with retry eligibility computed by the same rule the engine uses.`} />
+      <PageHeader
+        title="Payments"
+        description={
+          <>
+            <span title={`${formatDateTime(range.from)} – ${formatDateTime(range.to)} (IST)`} className="cursor-help underline decoration-dotted underline-offset-2">
+              {range.label}
+            </span>{" "}
+            · every transaction, with retry eligibility computed by the same rule the engine uses.
+          </>
+        }
+      />
 
       <dl className="mb-3 grid grid-cols-2 overflow-hidden rounded-[20px] bg-card lg:grid-cols-4">
         {[
           { label: "Processed", value: formatNumber(stats.processed), hint: formatCompactINR(stats.processedAmount) },
           { label: "Successful", value: formatNumber(stats.succeeded), hint: `${formatPercent(stats.successRate)} success rate` },
-          { label: "Failed", value: formatNumber(stats.failed), hint: `${formatCompactINR(stats.failedAmount)} at risk`, tone: "text-destructive" },
+          {
+            label: "Failed",
+            value: formatNumber(stats.failed),
+            hint: `${formatCompactINR(stats.failedAmount)} at risk`,
+            tip: `Sum of failed payment amounts in ${range.label.toLowerCase()} (${formatDateTime(range.from)} – ${formatDateTime(range.to)}). Not all of it is retryable.`,
+            tone: "text-destructive",
+          },
           { label: "Eligible for retry", value: formatNumber(stats.eligible), hint: `of ${formatNumber(stats.failed)} failed`, tone: stats.eligible ? "text-info" : "" },
         ].map((m, i) => (
           <div key={m.label} className={`px-4 py-3 ${i % 2 === 1 ? "border-l" : ""} ${i >= 2 ? "border-t lg:border-t-0" : ""} ${i >= 1 ? "lg:border-l" : ""}`}>
             <dt className="text-xs text-muted-foreground">{m.label}</dt>
             <dd className={`mt-1 text-[22px] font-semibold leading-none tracking-tight tabular ${m.tone ?? ""}`}>{m.value}</dd>
-            <dd className="mt-1 text-[11px] text-muted-foreground">{m.hint}</dd>
+            <dd className={`mt-1 text-[11px] text-muted-foreground ${"tip" in m ? "cursor-help underline decoration-dotted underline-offset-2" : ""}`} title={"tip" in m ? m.tip : undefined}>
+              {m.hint}
+            </dd>
           </div>
         ))}
       </dl>
 
-      <ActiveFilters base="/payments" params={clean} chips={chips} />
+      <details className="group mb-3 rounded-[16px] bg-card text-xs">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-medium [&::-webkit-details-marker]:hidden">
+          AXIOM sandbox retry policy
+          <span className="font-normal text-muted-foreground">· the rule behind every “Eligible” below, applied in this order</span>
+          <span className="ml-auto text-muted-foreground group-open:hidden">Show</span>
+        </summary>
+        <table className="w-full border-t">
+          <caption className="sr-only">Retry eligibility rules</caption>
+          <tbody className="divide-y">
+            {[
+              ["Payment status", "Must be failed"],
+              ["Order", "Must not be cancelled"],
+              ["Failure reason", `Must be transient: ${[...RETRYABLE_CODES].map((c) => FAILURE_LABEL[c] ?? c).join(", ")}`],
+              ["Attempts", `Fewer than ${MAX_RETRIES} retries already used`],
+              ["Before each charge", "Version re-checked; an ambiguous gateway response is reconciled with the ledger, never blindly retried"],
+            ].map(([k, v]) => (
+              <tr key={k}>
+                <th scope="row" className="w-40 px-4 py-1.5 text-left font-normal text-muted-foreground">
+                  {k}
+                </th>
+                <td className="px-4 py-1.5">{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+
+      {receipt ? <NavReceipt r={receipt} base="/payments" params={params} /> : <ActiveFilters base="/payments" params={clean} chips={chips} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
           label="Status"
@@ -142,7 +191,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
                   <TableCell>
                     {p.status === "failed" ? (
                       <Pill tone={p.eligibility.eligible ? "info" : "neutral"} dot={false} className="font-normal">
-                        <span title={p.eligibility.reason}>{p.eligibility.eligible ? `Eligible · ${p.retryCount}/3` : p.eligibility.reason}</span>
+                        <span title={p.eligibility.reason}>{p.eligibility.eligible ? `Eligible · ${p.retryCount} of ${MAX_RETRIES} attempts used` : p.eligibility.reason}</span>
                       </Pill>
                     ) : (
                       <span className="text-muted-foreground">—</span>

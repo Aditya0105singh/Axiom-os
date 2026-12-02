@@ -4,6 +4,7 @@ import { can } from "@/server/auth/permissions";
 import { listAudit } from "@/server/services/audit";
 import { getDomain } from "@/engine/domains";
 import { hit } from "@/server/security/rate-limit";
+import { redact } from "@/lib/redact";
 
 const cell = (v: unknown) => {
   const s = v == null ? "" : typeof v === "string" ? v : JSON.stringify(v);
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
   );
   const head = ["id", "created_at", "actor", "action", "run_id", "authorization", "verification", "resource_type", "resource_id", "duration_ms", "detail"];
   const lines = rows.map((e) =>
-    [e.id, e.createdAt.toISOString(), e.actorName, e.action, e.runId, e.authorization, e.verification, e.resourceType, e.resourceId, e.durationMs, e.detail].map(cell).join(","),
+    [e.id, e.createdAt.toISOString(), e.actorName, e.action, e.runId, e.authorization, e.verification, e.resourceType, e.resourceId, e.durationMs, redact(e.detail)].map(cell).join(","),
   );
   return new NextResponse([head.join(","), ...lines].join("\n"), {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="axiom-activity-log.csv"` },

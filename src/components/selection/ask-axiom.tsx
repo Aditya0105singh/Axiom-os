@@ -9,10 +9,22 @@ import { selectionParam, useSelection, type SelectedItem, type SelectableType } 
 
 const NONE: SelectedItem[] = [];
 
-const SUGGEST: Record<SelectableType, (n: number) => string[]> = {
-  payment: (n) => (n === 1 ? ["Why did this payment fail?", "Retry this payment", "Escalate this payment for review"] : ["Why did these payments fail?", "Retry these payments", "Escalate these payments for review"]),
-  product: (n) => (n >= 2 ? [`Compare these ${n} products`, "Compare these products on return rate and rating"] : ["Select at least two products to compare"]),
-  order: () => ["Why did this order's payment fail?", "Retry this order's payment"],
+/**
+ * The actions that apply to a selection, as [verb, objective]. Only capabilities AXIOM can run on that record type
+ * and count are offered; the objective is planned (never run) when picked, with the exact ids as context.
+ */
+const ACTIONS: Record<SelectableType, (n: number) => [string, string][]> = {
+  payment: (n) =>
+    n === 1
+      ? [["Investigate", "Why did this payment fail?"], ["Retry", "Retry this payment"], ["Escalate", "Escalate this payment for review"]]
+      : [["Investigate", "Why did these payments fail?"], ["Retry", "Retry these payments"], ["Escalate", "Escalate these payments for review"]],
+  product: (n) => (n >= 2 ? [["Compare", `Compare these ${n} products`], ["Compare quality", "Compare these products on return rate and rating"]] : []),
+  order: (n) => (n === 1 ? [["Investigate", "Why did this order's payment fail?"], ["Retry payment", "Retry this order's payment"]] : []),
+};
+const NEEDS: Record<SelectableType, (n: number) => string | null> = {
+  payment: () => null,
+  product: (n) => (n < 2 ? "Select at least two products to compare them." : null),
+  order: (n) => (n > 1 ? "Order actions work on one order at a time. Select a single order." : null),
 };
 
 function useAsk() {
@@ -26,19 +38,28 @@ function useAsk() {
   };
 }
 
-function Composer({ items, onAsk, autoFocus }: { items: SelectedItem[]; onAsk: (t: string) => void; autoFocus?: boolean }) {
-  const [text, setText] = useState("");
+function Actions({ items, onAsk }: { items: SelectedItem[]; onAsk: (t: string) => void }) {
   const type = items[0]?.type ?? "payment";
-  const suggestions = SUGGEST[type](items.length).filter((s) => !s.startsWith("Select at least"));
+  return (
+    <>
+      {ACTIONS[type](items.length).map(([verb, text]) => (
+        <button key={verb} type="button" title={text} onClick={() => onAsk(text)} className="h-7 rounded-md border bg-background px-2.5 text-xs font-medium hover:border-primary/40 hover:bg-accent">
+          {verb}
+        </button>
+      ))}
+    </>
+  );
+}
+
+function Composer({ items, onAsk, autoFocus, withActions }: { items: SelectedItem[]; onAsk: (t: string) => void; autoFocus?: boolean; withActions?: boolean }) {
+  const [text, setText] = useState("");
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5">
-        {suggestions.map((s) => (
-          <button key={s} type="button" onClick={() => onAsk(s)} className="rounded-full border bg-background px-2.5 py-1 text-xs hover:border-primary/40 hover:bg-accent">
-            {s}
-          </button>
-        ))}
-      </div>
+      {withActions && (
+        <div className="flex flex-wrap gap-1.5">
+          <Actions items={items} onAsk={onAsk} />
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -70,7 +91,7 @@ export function SelectionBar({ scope }: { scope: string }) {
   const clear = useSelection((s) => s.clear);
   const ask = useAsk();
   const reduce = useReducedMotion();
-  const tooFewProducts = items[0]?.type === "product" && items.length < 2;
+  const need = items[0] ? NEEDS[items[0].type](items.length) : null;
 
   return (
     <AnimatePresence>
@@ -84,22 +105,21 @@ export function SelectionBar({ scope }: { scope: string }) {
           aria-label="Selection actions"
           className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-2xl rounded-2xl border bg-popover p-3 shadow-lg md:bottom-4"
         >
-          <div className="mb-2 flex items-center gap-2 text-sm">
-            <Sparkles className="size-4 text-primary" />
-            <span className="font-medium">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 text-sm">
+            <Sparkles className="size-4 text-primary" aria-hidden />
+            <span className="mr-1 font-medium" aria-live="polite">
               {items.length} {items[0].type}
               {items.length === 1 ? "" : "s"} selected
             </span>
-            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{items.map((i) => i.label).join(", ")}</span>
-            <button type="button" onClick={clear} aria-label="Clear selection" className="grid size-6 place-items-center rounded-md hover:bg-muted">
-              <X className="size-3.5" />
+            {!need && <Actions items={items} onAsk={(t) => ask(t, items)} />}
+            <button type="button" onClick={clear} className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
+              <X className="size-3.5" aria-hidden /> Clear
             </button>
           </div>
-          {tooFewProducts ? (
-            <p className="text-xs text-muted-foreground">Select at least two products to compare them.</p>
-          ) : (
-            <Composer items={items} onAsk={(t) => ask(t, items)} />
-          )}
+          <p className="mb-2 truncate text-[11px] text-muted-foreground" title={items.map((i) => i.label).join(", ")}>
+            {items.map((i) => i.label).join(", ")} · kept while you page through results
+          </p>
+          {need ? <p className="text-xs text-muted-foreground">{need}</p> : <Composer items={items} onAsk={(t) => ask(t, items)} />}
         </motion.div>
       )}
     </AnimatePresence>
@@ -116,8 +136,30 @@ export function AskAxiomButton({ item, label = "Ask AXIOM about this" }: { item:
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96">
         <p className="mb-2 text-xs text-muted-foreground">AXIOM will use this {item.type} as context. Nothing runs until you review the plan.</p>
-        <Composer items={[item]} onAsk={(t) => ask(t, [item])} autoFocus />
+        <Composer items={[item]} onAsk={(t) => ask(t, [item])} autoFocus withActions />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** A prominent "Ask AXIOM about this …" box for a record page: the record is the context, suggestions are its actions. */
+export function AskAxiomInline({ item, extra = [], title }: { item: SelectedItem; extra?: [string, string][]; title: string }) {
+  const ask = useAsk();
+  const onAsk = (t: string) => ask(t, [item]);
+  return (
+    <section aria-label={title} className="rounded-[20px] border border-primary/25 bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-1.5 text-sm font-medium">
+        <Sparkles className="size-4 text-primary" aria-hidden /> {title}
+      </h2>
+      <p className="mb-2.5 text-xs text-muted-foreground">This {item.type} is the context. AXIOM plans first; nothing runs until you review it.</p>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {[...ACTIONS[item.type](1), ...extra].map(([verb, text]) => (
+          <button key={verb} type="button" onClick={() => onAsk(text)} className="rounded-full border bg-background px-2.5 py-1 text-xs hover:border-primary/40 hover:bg-accent">
+            {text}
+          </button>
+        ))}
+      </div>
+      <Composer items={[item]} onAsk={onAsk} />
+    </section>
   );
 }

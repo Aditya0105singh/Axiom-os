@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SearchX as SearchXIcon } from "lucide-react";
 import { requirePermission } from "@/server/auth/current-user";
+import { getNavReceipt } from "@/server/services/nav-receipt";
+import { NavReceipt } from "@/components/app/nav-receipt";
 import { listCategories, listProducts, type ProductSort } from "@/server/services/products";
 import { PageHeader } from "@/components/app/page-header";
 import { Pill } from "@/components/app/status-badge";
@@ -18,8 +20,9 @@ export const metadata: Metadata = { title: "Products" };
 const SORTS: ProductSort[] = ["revenue", "units", "rating", "price", "name"];
 
 export default async function ProductsPage({ searchParams }: { searchParams: RawSearchParams }) {
-  await requirePermission("products.read");
+  const user = await requirePermission("products.read");
   const params = await readParams(searchParams);
+  const receipt = await getNavReceipt(user.id, params.nav, "products", params);
   const categories = await listCategories();
   const category = oneOf(params.category, categories.map((c) => c.category));
   const sort = oneOf(params.sort, SORTS) ?? "revenue";
@@ -39,7 +42,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
         description="Catalog with all-time sales, return rate and live stock position."
         actions={<SearchBox base="/products" params={clean} placeholder="Search name, SKU, brand…" />}
       />
-      <ActiveFilters base="/products" params={clean} chips={chips} />
+      {receipt ? <NavReceipt r={receipt} base="/products" params={params} /> : <ActiveFilters base="/products" params={clean} chips={chips} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs label="Category" base="/products" params={clean} name="category" options={[{ label: "All" }, ...categories.map((c) => ({ value: c.category, label: c.category, count: c.count }))]} />
         <FilterTabs label="Stock" base="/products" params={clean} name="stock" options={[{ label: "Any" }, { value: "short", label: "Short vs paid orders" }]} />
@@ -66,9 +69,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
                 <TableHead className="text-right">Price</TableHead>
                 <TableHead className="text-right">Rating</TableHead>
                 <TableHead className="text-right">Units sold</TableHead>
-                <TableHead className="text-right">Revenue</TableHead>
-                <TableHead className="text-right">Return rate</TableHead>
-                <TableHead className="pr-4 text-right">Stock</TableHead>
+                <TableHead className="text-right">
+                  <span className="cursor-help underline decoration-dotted underline-offset-2" title="Units × unit price across all sold orders (paid, shipped, delivered; refunds included as sold), all time.">Revenue</span>
+                </TableHead>
+                <TableHead className="text-right">
+                  <span className="cursor-help underline decoration-dotted underline-offset-2" title="Units returned ÷ units sold for this product, across the same orders as revenue.">Return rate</span>
+                </TableHead>
+                <TableHead className="pr-4 text-right">
+                  <span className="cursor-help underline decoration-dotted underline-offset-2" title="Available = on hand. Needed = units reserved by paid orders that haven't shipped. Short = needed − available.">Stock</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -93,12 +102,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
                   <TableCell className="text-right tabular">{formatPercent(p.returnRate)}</TableCell>
                   <TableCell className="pr-4 text-right">
                     {p.shortage > 0 ? (
-                      <Pill tone="danger">
-                        Short {p.shortage} · {p.onHand}/{p.reserved}
-                      </Pill>
+                      <span className="inline-flex flex-col items-end gap-0.5">
+                        <Pill tone="danger">Short {p.shortage}</Pill>
+                        <span className="text-[11px] text-muted-foreground tabular">
+                          {p.onHand} available · {p.reserved} needed for paid orders
+                        </span>
+                      </span>
                     ) : (
                       <span className="tabular text-sm">
-                        {p.onHand} <span className="text-xs text-muted-foreground">({p.reserved} reserved)</span>
+                        {p.onHand} <span className="text-xs text-muted-foreground">available · {p.reserved} needed</span>
                       </span>
                     )}
                   </TableCell>

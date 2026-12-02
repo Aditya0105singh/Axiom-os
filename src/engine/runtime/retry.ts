@@ -280,7 +280,19 @@ export const retryImpl: Record<string, Implementation> = {
         resourceType: "payment",
         resourceIds: results.map((r) => r.paymentId),
         before: items.slice(0, 50).map((i) => ({ id: i.paymentId, status: "failed", retryCount: i.retryCount, version: i.version })),
-        after: results.slice(0, 50).map((r) => ({ id: r.paymentId, outcome: r.outcome, reference: r.reference ?? null })),
+        // The state written for each payment (unchanged rows keep their old values), so the activity log can diff it.
+        after: results.slice(0, 50).map((r) => {
+          const was = items.find((i) => i.paymentId === r.paymentId);
+          const wrote = r.outcome === "succeeded" || r.outcome === "declined";
+          return {
+            id: r.paymentId,
+            status: r.outcome === "succeeded" ? "succeeded" : "failed",
+            retryCount: wrote && was ? was.retryCount + 1 : (was?.retryCount ?? null),
+            version: wrote && was ? was.version + 1 : (was?.version ?? null),
+            outcome: r.outcome,
+            reference: r.reference ?? null,
+          };
+        }),
       };
     },
     async verify(ctx, r) {
@@ -321,8 +333,16 @@ export const retryImpl: Record<string, Implementation> = {
           .where(eq(payments.id, r.paymentId));
         repaired.push({ paymentId: r.paymentId, from: row.status, to: expected });
       }
+      // Duplicate charges, counted from the gateway ledger itself: more than one successful attempt per payment.
+      const ids = touched.map((x) => x.paymentId);
+      const ledgerRows = ids.length
+        ? await ctx.db.select({ paymentId: schema.gatewayAttempts.paymentId, outcome: schema.gatewayAttempts.outcome }).from(schema.gatewayAttempts).where(inArray(schema.gatewayAttempts.paymentId, ids))
+        : [];
+      const okPer = new Map<string, number>();
+      for (const a of ledgerRows) if (a.outcome === "succeeded") okPer.set(a.paymentId, (okPer.get(a.paymentId) ?? 0) + 1);
+      const duplicates = [...okPer.values()].reduce((n, c) => n + Math.max(0, c - 1), 0);
       return {
-        output: { checked: touched.length, matched, repaired, mismatches },
+        output: { checked: touched.length, matched, repaired, mismatches, duplicates },
         summary: `${matched} of ${touched.length} match the gateway ledger${repaired.length ? `; repaired ${repaired.length}` : ""}${mismatches.length ? `; ${mismatches.length} unresolved` : ""}`,
         resourceType: "payment",
         resourceIds: touched.map((x) => x.paymentId),

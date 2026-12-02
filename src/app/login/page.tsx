@@ -62,9 +62,11 @@ export default async function LoginPage() {
             <Link href="/" className="mb-8 inline-block lg:hidden">
               <AxiomWordmark className="text-lg" />
             </Link>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Sign in</p>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Sandbox demo access</p>
             <h2 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.02em]">Choose a demo account</h2>
-            <p className="mt-2 text-[14px] text-muted-foreground">Each role has different permissions, so the same objective produces a different plan. You can switch roles any time from your avatar.</p>
+            <p className="mt-2 text-[14px] text-muted-foreground">
+              <span className="font-medium text-foreground">Try the same objective as two roles and the plan changes.</span> Switch roles any time from your avatar.
+            </p>
             <div className="mt-7">
               <AccountPicker />
             </div>

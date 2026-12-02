@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, Check, ChevronDown, FlaskConical, Hand, Loader2, Lock, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check, ChevronDown, FlaskConical, Hand, Loader2, Lock, X } from "lucide-react";
 import { toast } from "sonner";
 import { decideApprovalAction, getGatewayFaultAction, setGatewayFaultAction, simulateConcurrentEditAction } from "@/app/actions/approvals";
 import type { DecisionResult } from "@/engine/pipeline";
 import type { RetryPreview } from "@/engine/runtime/retry";
-import { FAILURE_LABEL, formatINR } from "@/lib/format";
+import { FAILURE_LABEL, formatCompactINR, formatINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type FaultMode = "off" | "unavailable" | "response_lost";
@@ -21,6 +21,7 @@ export function ApprovalPanel({
   kind,
   preview,
   requestedBy,
+  requires = "payments.retry",
   canDecide,
   cannotReason,
   onDecided,
@@ -30,6 +31,8 @@ export function ApprovalPanel({
   kind: "retry_gate" | "retry_handoff";
   preview: RetryPreview;
   requestedBy?: string;
+  /** Permission the approver needs; shown in the summary. */
+  requires?: string;
   canDecide: boolean;
   cannotReason?: string | null;
   onDecided: (r: DecisionResult) => void;
@@ -59,67 +62,110 @@ export function ApprovalPanel({
   };
 
   const rows = showAll ? preview.items : preview.items.slice(0, 6);
+  const causes = Object.entries(
+    preview.items.reduce<Record<string, number>>((m, i) => {
+      const k = FAILURE_LABEL[i.failureCode ?? ""] ?? "Other";
+      m[k] = (m[k] ?? 0) + 1;
+      return m;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+  const versioned = preview.items.filter((i) => Number.isInteger(i.version)).length;
 
   return (
-    <section data-req="④ Permission validation" className="overflow-hidden rounded-xl border border-info/40 bg-card">
-      <header className="flex flex-wrap items-center gap-3 border-b bg-info-soft/50 px-4 py-3">
-        <Hand className="size-4 text-info" />
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-medium">{kind === "retry_handoff" ? "Finance approval requested" : "Approval required before anything is charged"}</h3>
-          <p className="text-xs text-muted-foreground">
-            Retry {preview.items.length} payments · <span className="font-medium text-foreground tabular">{formatINR(preview.amount)}</span> on the sandbox gateway
-            {requestedBy ? ` · requested by ${requestedBy}` : ""}
-          </p>
-        </div>
+    <section data-req="④ Permission validation" aria-label="Approval summary" className="rounded-xl border border-info/40 bg-card">
+      <header className="flex flex-wrap items-center gap-3 rounded-t-xl border-b bg-info-soft/50 px-4 py-3">
+        <Hand className="size-4 text-info" aria-hidden />
+        <h3 className="min-w-0 flex-1 text-sm font-medium">{kind === "retry_handoff" ? "Finance approval requested" : "Approval required before anything is charged"}</h3>
         <code className="hidden font-mono text-[11px] text-muted-foreground sm:block">{approvalId}</code>
       </header>
 
-      <div className="px-4 pt-3 text-xs text-muted-foreground">
-        Simulated without side effects. Each row was snapshotted at version shown; if any record changes before you approve, the approval expires.
+      <dl className="grid grid-cols-2 gap-px border-b bg-border sm:grid-cols-5">
+        {[
+          ["Payments", String(preview.items.length)],
+          ["Amount", formatCompactINR(preview.amount), formatINR(preview.amount)],
+          ["Environment", "Sandbox gateway"],
+          ["Requested by", requestedBy ?? "—"],
+          ["Requires", requires],
+        ].map(([k, v, title]) => (
+          <div key={k} className="min-w-0 bg-card px-4 py-2.5">
+            <dt className="text-[11px] text-muted-foreground">{k}</dt>
+            <dd className={cn("truncate", k === "Payments" || k === "Amount" ? "text-lg font-semibold tabular" : "text-xs font-medium", k === "Requires" && "font-mono")} title={title ?? v}>
+              {v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-3 px-4 py-3 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <ul className="space-y-1" aria-label="Checks before approval">
+          <li className="flex items-start gap-1.5">
+            <BadgeCheck className="mt-px size-3.5 shrink-0 text-success" aria-hidden /> Record versions captured for {versioned} of {preview.items.length} payments
+          </li>
+          <li className="flex items-start gap-1.5">
+            <BadgeCheck className="mt-px size-3.5 shrink-0 text-success" aria-hidden /> Preview computed with no writes
+          </li>
+          <li className="flex items-start gap-1.5">
+            <BadgeCheck className="mt-px size-3.5 shrink-0 text-success" aria-hidden /> On approval, versions and eligibility are re-checked before each charge; any change expires the request
+          </li>
+        </ul>
+        <div>
+          <p className="text-muted-foreground">By cause</p>
+          <p className="mt-0.5">{causes.map(([c, n]) => `${c} ${n}`).join(" · ")}</p>
+          <p className="mt-2 text-muted-foreground">
+            Approval authorises an attempt, not a guaranteed recovery. Declines are escalated to Finance review automatically.
+          </p>
+        </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="mt-2 w-full min-w-[560px] text-sm">
-          <thead>
-            <tr className="border-y text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2 font-medium">Payment</th>
-              <th className="py-2 font-medium">Cause</th>
-              <th className="py-2 font-medium">Predicted change</th>
-              <th className="py-2 text-right font-medium">v</th>
-              <th className="px-4 py-2 text-right font-medium">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((i) => (
-              <tr key={i.paymentId} className="border-b last:border-0">
-                <td className="px-4 py-2">
-                  <span className="font-mono text-xs">{i.paymentId}</span>
-                  <span className="block text-[11px] text-muted-foreground">
-                    #{i.orderNumber} · {i.customerName}
-                  </span>
-                </td>
-                <td className="py-2 text-xs">{FAILURE_LABEL[i.failureCode ?? ""] ?? "—"}</td>
-                <td className="py-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="rounded bg-danger-soft px-1.5 py-0.5 text-destructive">failed · {i.retryCount}/3</span>
-                    <ArrowRight className="size-3 text-muted-foreground" />
-                    <span className="rounded bg-muted px-1.5 py-0.5">charged or declined · {i.retryCount + 1}/3</span>
-                  </span>
-                </td>
-                <td className="py-2 text-right font-mono text-[11px] text-muted-foreground">{i.version}</td>
-                <td className="px-4 py-2 text-right tabular">{formatINR(i.amount)}</td>
+
+      <details className="group border-t">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          Technical details · every payment, its version and the predicted change
+          <ChevronDown className="ml-auto size-3.5 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead>
+              <tr className="border-y text-left text-xs text-muted-foreground">
+                <th className="px-4 py-2 font-medium">Payment</th>
+                <th className="py-2 font-medium">Cause</th>
+                <th className="py-2 font-medium">Predicted change</th>
+                <th className="py-2 text-right font-medium">Version</th>
+                <th className="px-4 py-2 text-right font-medium">Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {preview.items.length > 6 && (
-        <button type="button" onClick={() => setShowAll((s) => !s)} className="w-full border-t px-4 py-2 text-left text-xs text-muted-foreground hover:text-foreground">
-          {showAll ? "Show fewer" : `Show all ${preview.items.length} payments`}
-        </button>
-      )}
-      <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">
-        If charged, each order moves <span className="font-medium text-foreground">payment failed → paid</span>. Declines are escalated to Finance review automatically.
-      </p>
+            </thead>
+            <tbody>
+              {rows.map((i) => (
+                <tr key={i.paymentId} className="border-b last:border-0">
+                  <td className="px-4 py-2">
+                    <span className="font-mono text-xs">{i.paymentId}</span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      #{i.orderNumber} · {i.customerName}
+                    </span>
+                  </td>
+                  <td className="py-2 text-xs">{FAILURE_LABEL[i.failureCode ?? ""] ?? "—"}</td>
+                  <td className="py-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="rounded bg-danger-soft px-1.5 py-0.5 text-destructive">failed · {i.retryCount} of 3 attempts used</span>
+                      <ArrowRight className="size-3 text-muted-foreground" aria-hidden />
+                      <span className="rounded bg-muted px-1.5 py-0.5">charged or declined · {i.retryCount + 1} of 3</span>
+                    </span>
+                  </td>
+                  <td className="py-2 text-right font-mono text-[11px] text-muted-foreground">v{i.version}</td>
+                  <td className="px-4 py-2 text-right tabular">{formatINR(i.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {preview.items.length > 6 && (
+          <button type="button" onClick={() => setShowAll((s) => !s)} className="w-full border-t px-4 py-2 text-left text-xs text-muted-foreground hover:text-foreground">
+            {showAll ? "Show fewer" : `Show all ${preview.items.length} payments`}
+          </button>
+        )}
+        <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">
+          If charged, each order moves <span className="font-medium text-foreground">payment failed → paid</span>.
+        </p>
+      </details>
 
       <div className="border-t">
         <button type="button" onClick={() => setSandboxOpen((o) => !o)} className="flex w-full items-center gap-1.5 px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground">
@@ -163,7 +209,7 @@ export function ApprovalPanel({
         )}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t bg-muted/30 px-4 py-3">
+      <footer className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-b-xl border-t bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/85">
         {canDecide ? (
           <>
             <input

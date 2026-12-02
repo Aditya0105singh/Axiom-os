@@ -100,6 +100,10 @@ export const BRANDS = ["Auralis", "Voltra", "Nimbus", "Kestrel", "Zephyr", "Orio
 /** Goals too open to act on ("do whatever is necessary"): AXIOM asks what outcome is wanted instead of guessing. */
 export const VAGUE_GOAL = /\b(whatever(?: is| it takes)?(?: necessary| needed)?|do (?:the )?needful|do (?:something|anything|everything)|fix (?:everything|it all|things)|sort (?:it|this|things) out|handle (?:it|this|everything)|help me|make it work|take care of (?:it|this|everything))\b/i;
 
+/** A short refinement of the view just opened: "only above ₹50,000", "just the ones from Mumbai", "but delivered". */
+export const REFINE_LEAD = /^\s*(?:only|just|but only|but|and|now|also|then)\b\s*/i;
+export const REFINE_FILTER = /\b(above|over|under|below|more than|less than|at least|from|in|delivered|cancelled|shipped|refunded|returned|upi|card|wallet|netbanking|cod)\b|₹|\d/i;
+
 /** Follow-up phrasing that only makes sense against the previous objective ("fix the ones that are eligible"). */
 export const FOLLOW_UP_REF = /\b(the ones?|those|them|these|that one|it|the same|the rest|the remaining|the eligible ones?)\b/i;
 export const FOLLOW_UP_ACTION = /\b(retry|re-?try|fix|recover|resolve|escalate|hand (?:them|it) (?:off|over)|send (?:them|it) to finance|do it|go ahead|proceed|carry on|continue|export|compare)\b/i;

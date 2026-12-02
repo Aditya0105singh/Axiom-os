@@ -37,7 +37,7 @@ export async function PaymentInspector({ id, closeHref }: { id: string; closeHre
         <Field label="Failure">
           <FailureReason code={p.failureCode} />
         </Field>
-        <Field label="Retries">{p.retryCount}/3</Field>
+        <Field label="Retries">{p.retryCount} of 3 attempts used</Field>
         <Field label="Gateway ref">
           <span className="font-mono text-xs">{p.gatewayRef ?? "—"}</span>
         </Field>

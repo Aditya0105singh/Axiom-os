@@ -7,6 +7,7 @@ import { ArrowUpRight, Boxes, Braces, Compass, CreditCard, FileText, Package } f
 import type { DecisionResult, RunView, SubmitResult } from "@/engine/pipeline";
 import type { WorkspaceSpec } from "@/engine/ui-composer";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlanPanel } from "./plan-panel";
 import { RESULT_VIEWS } from "./results";
 import { WhatIfPanel } from "./what-if-panel";
@@ -63,6 +64,29 @@ export function ComposedWorkspace({
   const reduce = useReducedMotion();
   const Icon = DOMAIN_ICON[spec.domain];
   const t = reduce ? { duration: 0 } : { type: "spring" as const, stiffness: 380, damping: 34, mass: 0.8 };
+  const render = (c: WorkspaceSpec["components"][number], animate = false) => {
+    const node =
+      c.id === "plan" ? (
+        <PlanPanel plan={submitted.plan!} run={run} running={running} onRun={onRun} compact={spec.layout === "results_first"} />
+      ) : run ? (
+        RESULT_VIEWS[c.id]?.({ run, source: c.source, canApprove, onDecided })
+      ) : null;
+    if (!node) return null;
+    const key = c.id + (c.source ?? "");
+    if (!animate) return <div key={key}>{node}</div>;
+    return (
+      <motion.div
+        key={key}
+        layout
+        transition={t}
+        initial={reduce ? false : { opacity: 0, y: 12, scale: 0.99 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={reduce ? undefined : { opacity: 0, scale: 0.98 }}
+      >
+        {node}
+      </motion.div>
+    );
+  };
 
   return (
     <LayoutGroup>
@@ -164,29 +188,27 @@ export function ComposedWorkspace({
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
-          <AnimatePresence mode="popLayout" initial={false}>
-            {spec.components.map((c) => {
-              const node =
-                c.id === "plan" ? (
-                  <PlanPanel plan={submitted.plan!} run={run} running={running} onRun={onRun} compact={spec.layout === "results_first"} />
-                ) : run ? (
-                  RESULT_VIEWS[c.id]?.({ run, source: c.source, canApprove, onDecided })
-                ) : null;
-              if (!node) return null;
-              return (
-                <motion.div
-                  key={c.id + (c.source ?? "")}
-                  layout
-                  transition={t}
-                  initial={reduce ? false : { opacity: 0, y: 12, scale: 0.99 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={reduce ? undefined : { opacity: 0, scale: 0.98 }}
-                >
-                  {node}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+          {spec.tabs?.length ? (
+            <Tabs key={`${spec.phase}:${spec.tabs[0].id}`} defaultValue={spec.tabs[0].id} className="gap-3">
+              <TabsList aria-label="Result views" className="flex-wrap">
+                {spec.tabs.map((tab) => (
+                  <TabsTrigger key={tab.id} value={tab.id}>
+                    {tab.label}
+                    {tab.count != null && <span className="ml-1 tabular text-muted-foreground">({tab.count})</span>}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {spec.tabs.map((tab) => (
+                <TabsContent key={tab.id} value={tab.id} className="space-y-4">
+                  {spec.components.filter((c) => c.tab === tab.id).map((c) => render(c))}
+                </TabsContent>
+              ))}
+            </Tabs>
+          ) : (
+            <AnimatePresence mode="popLayout" initial={false}>
+              {spec.components.map((c) => render(c, true))}
+            </AnimatePresence>
+          )}
         </div>
         <motion.aside layout transition={t} className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           {reading}

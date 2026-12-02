@@ -10,7 +10,7 @@ import { getLifecycle, type Lifecycle, type ObjectiveStatus } from "./lifecycle"
 
 const { workflowRuns, workflowSteps, workflowPlans, intentRequests, users, approvals, auditEvents, gatewayAttempts, payments } = schema;
 
-export type RunListFilter = { status?: string; userId?: string; q?: string };
+export type RunListFilter = { status?: string; userId?: string; q?: string; role?: string; since?: Date };
 
 /** Run history. Every role can read it (it's audit data); the detail page never exposes record data beyond step outputs. */
 export async function listRuns(f: RunListFilter, opts: { page?: number; pageSize?: number } = {}) {
@@ -21,6 +21,8 @@ export async function listRuns(f: RunListFilter, opts: { page?: number; pageSize
   if (f.status) c.push(eq(workflowRuns.status, f.status as (typeof schema.RUN_STATUSES)[number]));
   if (f.userId) c.push(eq(workflowRuns.userId, f.userId));
   if (f.q) c.push(sql`${intentRequests.text} ilike ${"%" + f.q + "%"}`);
+  if (f.role) c.push(eq(users.role, f.role as (typeof schema.users.$inferSelect)["role"]));
+  if (f.since) c.push(sql`${workflowRuns.createdAt} >= ${f.since}`);
   const w = c.length ? and(...c) : undefined;
   const [rows, [{ total }]] = await Promise.all([
     db
@@ -43,7 +45,7 @@ export async function listRuns(f: RunListFilter, opts: { page?: number; pageSize
       .orderBy(desc(workflowRuns.createdAt))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
-    db.select({ total: count() }).from(workflowRuns).innerJoin(intentRequests, eq(intentRequests.id, workflowRuns.intentId)).where(w),
+    db.select({ total: count() }).from(workflowRuns).innerJoin(intentRequests, eq(intentRequests.id, workflowRuns.intentId)).innerJoin(users, eq(users.id, workflowRuns.userId)).where(w),
   ]);
   return {
     rows: rows.map((r) => {

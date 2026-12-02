@@ -30,7 +30,9 @@ export const COMPONENT_IDS = [
 ] as const;
 export type ComponentId = (typeof COMPONENT_IDS)[number];
 
-export type SpecComponent = { id: ComponentId; source?: string; priority: number; width: "full" | "half"; reason: string };
+export type TabId = "results" | "payments" | "approval" | "tasks" | "trace";
+export type SpecComponent = { id: ComponentId; source?: string; priority: number; width: "full" | "half"; reason: string; tab?: TabId };
+export type SpecTab = { id: TabId; label: string; count?: number };
 export type SpecMetric = { label: string; value: string; tone?: "danger" | "success" | "warning" | "info" };
 export type SpecAction = { label: string; href: string; external?: boolean };
 
@@ -46,6 +48,18 @@ export type WorkspaceSpec = {
   actions: SpecAction[];
   /** Why the composer chose this arrangement, shown in the "workspace spec" inspector. */
   rationale: string[];
+  /** When present, components are grouped into these tabs (by `component.tab`); the first is the default. */
+  tabs?: SpecTab[];
+};
+
+/** Which tab a payments component belongs to once a run has produced results. */
+const TAB_OF: Partial<Record<ComponentId, TabId>> = {
+  approval_panel: "approval",
+  handoff_card: "approval",
+  task_list: "tasks",
+  eligibility_split: "payments",
+  payment_table: "payments",
+  plan: "trace",
 };
 
 export type RunLike = { id: string; status: string; steps: { capability: string; status: string; output: unknown }[] } | null;
@@ -130,7 +144,8 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
       if (c.id === "payment_table" && out("payments.check_eligibility")) continue;
       components.push({ id: c.id, source: s.capability, priority: PRIORITY[domain][c.id] ?? 10, width: c.width, reason: `Output of ${s.capability}` });
     }
-    components.push({ id: "plan", priority: 5, width: "full", reason: "Execution log moves below the results once the run has produced them" });
+    if (phase === "running") components.push({ id: "plan", priority: 115, width: "full", reason: "While the run is live, the step list (live status per step) leads" });
+    else components.push({ id: "plan", priority: 5, width: "full", reason: "Execution log moves below the results once the run has produced them" });
     rationale.push(phase === "completed" ? "Run completed: outcomes and verification lead, diagnostics follow." : "Results so far are shown in order of relevance to the objective.");
   }
   components.sort((a, b) => b.priority - a.priority);
@@ -145,8 +160,9 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
     // Outcome metrics lead once they exist; investigation metrics fill the remaining slots.
     if (r?.counts) metrics.push({ label: "Recovered", value: compactInr(r.recoveredAmount ?? 0), tone: "success" }, { label: "Charged / declined", value: `${r.counts.succeeded} / ${r.counts.declined}` });
     if (rec?.checked != null) metrics.push({ label: "Ledger match", value: `${rec.matched}/${rec.checked}`, tone: rec.matched === rec.checked ? "success" : "danger" });
-    if (f?.total != null) metrics.push({ label: "Failed payments", value: String(f.total), tone: "danger" }, { label: "At risk", value: compactInr(f.amount ?? 0) });
-    if (e?.eligible) metrics.push({ label: "Eligible to retry", value: String(e.eligible.length), tone: "info" }, { label: "Need review", value: String(e.ineligible?.length ?? 0) });
+    // Amounts are named for what they are: investigated / at risk before anything runs; "Recovered" only after a charge.
+    if (f?.total != null) metrics.push({ label: "Investigated", value: String(f.total), tone: "danger" }, { label: "At risk (investigated)", value: compactInr(f.amount ?? 0) });
+    if (e?.eligible) metrics.push({ label: "Eligible to retry", value: String(e.eligible.length), tone: "info" }, { label: "Awaiting review", value: String(e.ineligible?.length ?? 0) });
   } else if (domain === "products") {
     const c = out("products.compare") as { products?: { id: string; name: string }[]; leaders?: Record<string, string>; metrics?: string[] } | undefined;
     if (c?.products) {
@@ -208,6 +224,29 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
               ? "Stopped: approval rejected"
               : "Stopped: a step did not complete";
 
+  // 4. Payment runs produce many views: group them into tabs so the outcome fits on one screen.
+  let tabs: SpecTab[] | undefined;
+  if (domain === "payments" && phase !== "planned" && phase !== "running") {
+    for (const c of components) c.tab = TAB_OF[c.id] ?? "results";
+    const f = out("payments.find_failed") as { total?: number } | undefined;
+    const t = out("tasks.create_review") as { count?: number; alreadyOpen?: unknown[] } | undefined;
+    // Review tasks for this objective: the ones just created plus any already open for the same payments.
+    const taskCount = t ? (t.count ?? 0) + (t.alreadyOpen?.length ?? 0) : undefined;
+    const has = (id: TabId) => components.some((c) => c.tab === id);
+    const all: SpecTab[] = [
+      { id: "results", label: "Results" },
+      { id: "payments", label: "Payments", count: f?.total },
+      { id: "approval", label: "Approval", count: components.filter((c) => c.tab === "approval").length },
+      { id: "tasks", label: "Review tasks", count: taskCount },
+      { id: "trace", label: "Trace" },
+    ];
+    tabs = all.filter((x) => has(x.id));
+    // An approval waiting on this user is the thing to look at first.
+    if (phase === "awaiting_approval" && has("approval")) tabs = [tabs.find((x) => x.id === "approval")!, ...tabs.filter((x) => x.id !== "approval")];
+    if (!has("results")) tabs = tabs.filter((x) => x.id !== "results");
+    rationale.push("Payment results are grouped into tabs (outcome, payments, approval, review tasks, trace) so each fits on a screen.");
+  }
+
   return {
     version: 1,
     domain,
@@ -219,5 +258,6 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
     components,
     actions,
     rationale,
+    ...(tabs && { tabs }),
   };
 }

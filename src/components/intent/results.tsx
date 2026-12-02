@@ -11,6 +11,7 @@ import { ApprovalPanel } from "./approval-panel";
 import type { ComponentId } from "@/engine/ui-composer";
 import type { NavigationOutput } from "@/engine/runtime/navigate";
 import { Compass } from "lucide-react";
+import { OutcomeHero } from "@/components/app/outcome-hero";
 
 type ViewProps = { run: RunView; source?: string; canApprove: boolean; onDecided: (r: DecisionResult) => void };
 
@@ -40,10 +41,10 @@ export const RESULT_VIEWS: Partial<Record<ComponentId, (p: ViewProps) => React.R
   approval_panel: ({ run, source, canApprove, onDecided }) => {
     const gate = outputOf<ApprovalData>(run, source);
     return gate?.approvalId ? (
-      <ApprovalPanel approvalId={gate.approvalId} kind="retry_gate" preview={gate.preview} canDecide={canApprove} cannotReason={canApprove ? null : "Your role can't approve retries."} onDecided={onDecided} live />
+      <ApprovalPanel approvalId={gate.approvalId} kind="retry_gate" preview={gate.preview} requestedBy="You" canDecide={canApprove} cannotReason={canApprove ? null : "Your role can't approve retries."} onDecided={onDecided} live />
     ) : null;
   },
-  retry_outcome: ({ run, source }) => <RetryOutcome data={outputOf<RetryData>(run, source)!} />,
+  retry_outcome: ({ run, source }) => <RetryOutcome data={outputOf<RetryData>(run, source)!} reconcile={outputOf<ReconcileData>(run, "payments.reconcile")} runStatus={run.status} objective={run.objective?.status} />,
   reconcile_report: ({ run, source }) => <Reconcile data={outputOf<ReconcileData>(run, source)!} />,
   failure_breakdown: ({ run, source }) => <Diagnosis data={outputOf<DiagnosisData>(run, source)!} />,
   handoff_card: ({ run, source }) => <Handoff data={outputOf<HandoffData>(run, source)!} />,
@@ -180,7 +181,7 @@ function ReportPreview({ data, exported }: { data: ReportData; exported?: Export
               <Download className="size-3.5" /> CSV
             </a>
             <Link href={exported.viewUrl} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs text-primary-foreground hover:bg-primary/85">
-              {exported.format === "pdf" ? "Open PDF view" : "Open report"}
+              {exported.format === "pdf" ? "Open printable report" : "Open report"}
             </Link>
           </span>
         )
@@ -262,12 +263,25 @@ function Diagnosis({ data }: { data: DiagnosisData }) {
   return (
     <Card title={`Why ${data.total} payments failed`} icon={<ListChecks className="size-4 text-primary" />}>
       {data.flaggedNotes.length > 0 && (
-        <p className="flex items-start gap-2 border-b bg-danger-soft/60 px-4 py-2.5 text-xs">
-          <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-          <span>
-            {data.flaggedNotes.length} payment{data.flaggedNotes.length === 1 ? " has" : "s have"} a customer note that looks like an instruction ({data.flaggedNotes.join(", ")}). It was treated as data and ignored by the engine.
-          </span>
-        </p>
+        <details className="group border-b bg-danger-soft/60 text-xs">
+          <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+            <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden />
+            <span className="flex-1">
+              {data.flaggedNotes.length} customer note{data.flaggedNotes.length === 1 ? "" : "s"} looked like an instruction. Treated as data, not executed.
+            </span>
+            <span className="text-[11px] text-muted-foreground group-open:hidden">Explain</span>
+          </summary>
+          <div className="space-y-1.5 px-4 pb-3 pl-9">
+            {data.flaggedNotes.map((id) => (
+              <p key={id}>
+                Text in the customer note on <span className="font-mono">{id}</span> looked like an instruction. It was treated as data, not executed, and didn&apos;t change your objective.
+              </p>
+            ))}
+            <p className="text-muted-foreground">
+              Only what you type is compiled into an objective. Record fields such as notes reach capabilities as plain values; nothing in them can add a step, change a filter or grant a permission.
+            </p>
+          </div>
+        </details>
       )}
       <ul className="grid gap-px bg-border sm:grid-cols-2">
         {data.causes.map((c) => (
@@ -431,36 +445,58 @@ const OUTCOME: Record<RetryResult["outcome"], [string, string]> = {
   gateway_unavailable: ["Gateway down · escalated", "bg-danger-soft text-destructive"],
 };
 
-function RetryOutcome({ data }: { data: RetryData }) {
+function RetryOutcome({ data, reconcile, runStatus, objective }: { data: RetryData; reconcile?: ReconcileData; runStatus: string; objective?: string }) {
   const c = data.counts;
   const recovered = c.recoveredResponseLost + c.recoveredUnavailable;
+  const bad = new Set([...(reconcile?.mismatches.map((m) => m.paymentId) ?? [])]);
+  const after = (o: RetryResult["outcome"]) => (o === "succeeded" ? "paid" : o === "declined" ? "failed · declined" : o === "stale" ? "unchanged" : o === "already_processed" ? "already processed" : "unchanged");
   return (
-    <Card
-      title={`Recovered ${formatINR(data.recoveredAmount)} · ${c.succeeded} charged, ${c.declined} declined`}
-      icon={<RefreshCw className="size-4 text-success" />}
-      aside={recovered > 0 && <span className="rounded-full bg-info-soft px-2 py-0.5 text-xs text-info">{recovered} recovered from gateway faults</span>}
-    >
-      <ul className="max-h-80 divide-y overflow-y-auto">
-        {data.results.map((r) => (
-          <li key={r.paymentId} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
-            <span className="w-24 font-mono text-xs">{r.paymentId}</span>
-            <Link href={`/orders/${r.orderNumber}`} className="w-16 font-mono text-xs text-primary hover:underline">
-              #{r.orderNumber}
-            </Link>
-            <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", OUTCOME[r.outcome][1])}>{OUTCOME[r.outcome][0]}</span>
-            {r.recovered && (
-              <span className="rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info">{r.recovered === "response_lost" ? "lost response → ledger" : "outage → backoff"}</span>
-            )}
-            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.note}</span>
-            <span className="w-24 text-right tabular">{formatINR(r.amount)}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <div className="space-y-3">
+      <OutcomeHero
+        n={{
+          recovered: data.recoveredAmount,
+          attempted: data.results.length,
+          charged: c.succeeded,
+          declined: c.declined,
+          reconciled: reconcile ? { matched: reconcile.matched, checked: reconcile.checked } : null,
+          duplicates: reconcile?.duplicates ?? null,
+        }}
+        runStatus={runStatus}
+        objective={objective}
+      />
+      <Card
+        title={`Each payment · before → after`}
+        icon={<RefreshCw className="size-4 text-success" />}
+        aside={recovered > 0 && <span className="rounded-full bg-info-soft px-2 py-0.5 text-xs text-info">{recovered} recovered from gateway faults</span>}
+      >
+        <ul className="max-h-80 divide-y overflow-y-auto">
+          {data.results.map((r) => (
+            <li key={r.paymentId} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+              <span className="w-24 font-mono text-xs">{r.paymentId}</span>
+              <Link href={`/orders/${r.orderNumber}`} className="w-16 font-mono text-xs text-primary hover:underline">
+                #{r.orderNumber}
+              </Link>
+              <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", OUTCOME[r.outcome][1])}>{OUTCOME[r.outcome][0]}</span>
+              <span className="text-xs text-muted-foreground">
+                failed → <span className="text-foreground">{after(r.outcome)}</span>
+              </span>
+              {r.recovered && (
+                <span className="rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info">{r.recovered === "response_lost" ? "lost response → ledger" : "outage → backoff"}</span>
+              )}
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.note}</span>
+              {reconcile && (r.outcome === "succeeded" || r.outcome === "declined") && (
+                <span className={cn("text-[11px] font-medium", bad.has(r.paymentId) ? "text-destructive" : "text-success")}>{bad.has(r.paymentId) ? "ledger mismatch" : "✓ matches ledger"}</span>
+              )}
+              <span className="w-24 text-right tabular">{formatINR(r.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
   );
 }
 
-type ReconcileData = { checked: number; matched: number; repaired: { paymentId: string; from: string; to: string }[]; mismatches: { paymentId: string; detail: string }[] };
+type ReconcileData = { checked: number; matched: number; repaired: { paymentId: string; from: string; to: string }[]; mismatches: { paymentId: string; detail: string }[]; duplicates?: number };
 function Reconcile({ data }: { data: ReconcileData }) {
   const ok = data.mismatches.length === 0;
   return (

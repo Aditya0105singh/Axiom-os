@@ -21,8 +21,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   return (
     <main className="mx-auto max-w-3xl px-6 py-10 print:px-0 print:py-0">
       <div className="mb-8 flex items-center justify-between print:hidden">
-        <Link href="/workspace" className="text-sm text-muted-foreground hover:text-foreground">
-          ← Back to workspace
+        <Link href="/reports" className="text-sm text-muted-foreground hover:text-foreground">
+          ← Reports
         </Link>
         <div className="flex gap-2">
           <a href={`/api/reports/${r.id}/csv`} className="inline-flex h-8 items-center rounded-lg border px-3 text-sm hover:bg-muted">
@@ -35,7 +35,10 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <AxiomWordmark className="mb-6" />
         <h1 className="text-2xl font-semibold tracking-tight">{d.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {d.period.display ?? `${formatDate(d.period.from)} – ${formatDate(new Date(new Date(d.period.to).getTime() - 1))}`} · generated {formatDateTime(r.createdAt)} · report {r.id}
+          {d.period.display ?? `${formatDate(d.period.from)} – ${formatDate(new Date(new Date(d.period.to).getTime() - 1))}`} · report {r.id}
+        </p>
+        <p className="mt-2 inline-block rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+          Stored snapshot, as generated on {formatDateTime(r.createdAt)}. Orders placed later don&apos;t change it; generate a new report for current numbers.
         </p>
       </header>
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">

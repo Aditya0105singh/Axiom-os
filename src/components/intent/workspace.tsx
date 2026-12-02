@@ -24,6 +24,9 @@ const SUGGESTIONS = [
   "Which products can't fulfil paid orders right now?",
 ];
 
+/** Marks a list page AXIOM opened, so it can show its navigation receipt. */
+const withReceipt = (href: string, runId: string) => (/^\/(orders|payments|products)(\?|$)/.test(href) ? `${href}${href.includes("?") ? "&" : "?"}nav=${runId}` : href);
+
 export function IntentWorkspace({
   initialText,
   context,
@@ -68,7 +71,7 @@ export function IntentWorkspace({
         if ("error" in run) return void toast.error(run.error);
         setRun(run.ok);
         const href = (run.ok.steps[0]?.output as { href?: string } | null)?.href;
-        if (autoGo && href && run.ok.status === "succeeded") setTimeout(() => router.push(href), 650);
+        if (autoGo && href && run.ok.status === "succeeded") setTimeout(() => router.push(withReceipt(href, run.ok.id)), 650);
       }
     });
   };

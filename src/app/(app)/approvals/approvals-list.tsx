@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Clock, ExternalLink, X, TimerOff } from "lucide-react";
 import type { ApprovalView } from "@/engine/pipeline";
 import { ApprovalPanel } from "@/components/intent/approval-panel";
+import { OutcomeHero, type OutcomeNumbers } from "@/components/app/outcome-hero";
 import { formatDateTime, formatINR, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { APPROVAL_FILTERS, type ApprovalFilter } from "./filters";
@@ -34,7 +35,7 @@ export function ApprovalsInbox({
   selectedId,
 }: {
   approvals: ApprovalView[];
-  outcomes: Record<string, { status: string; lines: string[] }>;
+  outcomes: Record<string, Outcome>;
   filter: ApprovalFilter;
   selectedId: string | null;
 }) {
@@ -114,7 +115,9 @@ export function ApprovalsInbox({
   );
 }
 
-function Detail({ a, outcome, onDecided }: { a: ApprovalView; outcome?: { status: string; lines: string[] }; onDecided: () => void }) {
+type Outcome = { status: string; lines: string[]; hero: { n: OutcomeNumbers; objective: string | null } | null };
+
+function Detail({ a, outcome, onDecided }: { a: ApprovalView; outcome?: Outcome; onDecided: () => void }) {
   return (
     <div className="space-y-4">
       <header>
@@ -123,7 +126,8 @@ function Detail({ a, outcome, onDecided }: { a: ApprovalView; outcome?: { status
           <code className="font-mono text-[11px] text-muted-foreground">{a.id}</code>
         </div>
         <h2 className="mt-2 text-base font-semibold">{a.reason}</h2>
-        <dl className="mt-2 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+        {/* While pending, the approval summary below states who asked and what it needs; avoid saying it twice. */}
+        <dl className={cn("mt-2 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2", a.decision === "pending" && a.preview && "hidden")}>
           <div className="flex gap-2">
             <dt className="text-muted-foreground">Requested by</dt>
             <dd>
@@ -171,7 +175,8 @@ function Detail({ a, outcome, onDecided }: { a: ApprovalView; outcome?: { status
           approvalId={a.id}
           kind={a.kind as "retry_gate" | "retry_handoff"}
           preview={a.preview}
-          requestedBy={`${a.requestedBy.name} (${a.requestedBy.title}) · ${formatRelative(a.createdAt)}`}
+          requestedBy={`${a.requestedBy.name} (${a.requestedBy.title})`}
+          requires={a.requiredPermission}
           canDecide={a.canDecide}
           cannotReason={a.cannotReason}
           onDecided={onDecided}
@@ -183,7 +188,8 @@ function Detail({ a, outcome, onDecided }: { a: ApprovalView; outcome?: { status
               A previewed payment changed after this request was made, so nothing was charged. Plan the objective again to get a fresh preview and approval.
             </p>
           )}
-          {a.decision === "approved" && outcome && outcome.lines.length > 0 && (
+          {a.decision === "approved" && outcome?.hero && <OutcomeHero n={outcome.hero.n} runStatus={outcome.status} objective={outcome.hero.objective} />}
+          {a.decision === "approved" && outcome && !outcome.hero && outcome.lines.length > 0 && (
             <div className="rounded-lg border px-3 py-2 text-xs">
               <p className="mb-1 font-medium">Result · {outcome.status}</p>
               <ul className="space-y-0.5 text-muted-foreground">

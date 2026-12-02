@@ -5,30 +5,12 @@ import { ArrowRight, Check, Loader2, Lock } from "lucide-react";
 import { signInAs } from "@/app/actions/session";
 import { Avatar } from "@/components/app/avatar";
 import { cn } from "@/lib/utils";
+import { ROLE_LABEL, roleSummary, type Role } from "@/server/auth/permissions";
 
-const ACCOUNTS = [
-  {
-    id: "usr_analyst",
-    name: "Aarav Mehta",
-    role: "Operations Analyst",
-    can: "Investigate, report, open review tasks",
-    cannot: "No writes to payments, orders or stock",
-    hint: "Start here",
-  },
-  {
-    id: "usr_ops",
-    name: "Priya Nair",
-    role: "Operations Manager",
-    can: "Draft restocks, approve operations actions",
-    cannot: "Cannot retry or refund payments",
-  },
-  {
-    id: "usr_finance",
-    name: "Rohan Iyer",
-    role: "Finance Manager",
-    can: "Retry and refund payments, approve financial actions",
-    cannot: "Cannot draft restocks",
-  },
+const ACCOUNTS: { id: string; name: string; role: Role; hint?: string }[] = [
+  { id: "usr_analyst", name: "Aarav Mehta", role: "analyst", hint: "Recommended first" },
+  { id: "usr_ops", name: "Priya Nair", role: "ops_manager" },
+  { id: "usr_finance", name: "Rohan Iyer", role: "finance_manager" },
 ];
 
 export function AccountPicker() {
@@ -40,6 +22,8 @@ export function AccountPicker() {
     <div className="space-y-2.5">
       {ACCOUNTS.map((a, i) => {
         const loading = pending && active === a.id;
+        // Generated from the same permission matrix the executor enforces.
+        const s = roleSummary(a.role);
         return (
           <button
             key={a.id}
@@ -66,14 +50,22 @@ export function AccountPicker() {
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-[15px] font-semibold">{a.name}</span>
-                <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{a.role}</span>
+                <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{ROLE_LABEL[a.role]}</span>
                 {a.hint && <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand-ink">{a.hint}</span>}
               </span>
               <span className="mt-1.5 flex items-start gap-1.5 text-[12px]">
-                <Check className="mt-0.5 size-3.5 shrink-0 text-success" /> {a.can}
+                <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />
+                <span>
+                  <span className="sr-only">Can: </span>
+                  {s.can.join(" · ")}
+                </span>
               </span>
               <span className="mt-0.5 flex items-start gap-1.5 text-[12px] text-muted-foreground">
-                <Lock className="mt-0.5 size-3.5 shrink-0" /> {a.cannot}
+                <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>
+                  <span className="sr-only">Cannot: </span>
+                  {s.cannot.length ? `Can't ${s.cannot.map((c) => c.charAt(0).toLowerCase() + c.slice(1)).join(" · ")}` : "No restrictions among the demo actions"}
+                </span>
               </span>
             </span>
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-transform group-hover:translate-x-0.5">
