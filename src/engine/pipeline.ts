@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import type { CurrentUser } from "@/server/auth/current-user";
+import { suggestionsFor } from "./suggestions";
 import { can, ROLE_LABEL, type Permission } from "@/server/auth/permissions";
 import type { RetryPreview } from "./runtime/retry";
 import { compileObjective } from "./providers";
@@ -12,6 +13,7 @@ import { getCapability, isRegistered } from "./registry";
 import { IMPLEMENTATIONS } from "./runtime";
 import { getEngineControl } from "@/server/services/control";
 import { getPolicies } from "@/server/services/policy-settings";
+import { getLifecycle, type ObjectiveStatus } from "@/server/services/lifecycle";
 import { ContextSchema, CompiledIntentSchema, type AppContext, type CompileResult, type CompiledIntent } from "./intent";
 import type { Actor, PlanResult, PlanStep } from "./types";
 
@@ -49,7 +51,11 @@ export async function submitObjective(user: CurrentUser, text: string, rawContex
     provider,
     createdAt: new Date(),
   });
-  if (result.status !== "compiled") return { intentId, text, compile: result, provider, fallbackReason, context, latencyMs: Math.round(performance.now() - t0) };
+  if (result.status !== "compiled") {
+    // Suggestions come from the registry, filtered to what this role can actually run.
+    const compile = result.status === "unsupported" ? { ...result, suggestions: suggestionsFor(user.role) } : result;
+    return { intentId, text, compile, provider, fallbackReason, context, latencyMs: Math.round(performance.now() - t0) };
+  }
 
   const goal = goalFor(result.intent);
   const p = plan(goal, actorOf(user), initialFacts(result.intent, context));
@@ -90,7 +96,16 @@ export type StepView = {
   authorization: string | null;
   durationMs: number | null;
 };
-export type RunView = { id: string; status: string; planId: string; steps: StepView[]; summary: unknown; createdAt: string };
+export type RunView = {
+  id: string;
+  status: string;
+  planId: string;
+  steps: StepView[];
+  summary: unknown;
+  createdAt: string;
+  /** The objective's status across linked runs, when it differs in scope from this run (approval or handoff involved). */
+  objective?: { status: ObjectiveStatus; summary: string; rootRunId: string; runIds: string[] } | null;
+};
 
 async function audit(e: Omit<typeof auditEvents.$inferInsert, "id" | "createdAt">) {
   await db.insert(auditEvents).values({ ...e, id: newId("evt"), createdAt: new Date() });
@@ -267,8 +282,11 @@ export async function getRun(user: CurrentUser, runId: string, opts: ExecOpts = 
   const [run] = await db.select().from(workflowRuns).where(eq(workflowRuns.id, runId));
   if (!run || run.userId !== user.id) throw new Error("Run not found");
   const steps = await db.select().from(workflowSteps).where(eq(workflowSteps.runId, runId)).orderBy(asc(workflowSteps.idx));
+  const life = await getLifecycle(runId);
+  const objective = life && (life.approval || life.runs.length > 1) ? { status: life.status, summary: life.summary, rootRunId: life.rootRunId, runIds: life.runs.map((r) => r.id) } : null;
   return {
     id: run.id,
+    objective,
     status: run.status,
     planId: run.planId,
     summary: run.summary,

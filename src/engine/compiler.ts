@@ -328,8 +328,13 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     const city = collect(text, CITY_LEX, "city", trace)[0];
     if (city) scope.city = city;
 
+    // Explicit payment ids ("retry payment pay_000036") pin the scope to exactly those records.
+    const payIds = [...new Set(text.match(/\bpay_\d{6}\b/gi)?.map((x) => x.toLowerCase()) ?? [])];
     const orderNum = text.match(/(?:\border\s*#?|#)(\d{5})\b/i);
-    if (orderNum) {
+    if (payIds.length) {
+      scope.paymentIds = payIds;
+      trace.push({ slot: "payments", value: payIds.join(", "), matched: payIds.join(", ") });
+    } else if (orderNum) {
       scope.orderNumber = Number(orderNum[1]);
       trace.push({ slot: "order", value: `#${orderNum[1]}`, matched: orderNum[0] });
     } else if (pronoun && selPayments.length) {
@@ -345,6 +350,21 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     const pinned = scope.orderNumber || scope.paymentIds?.length;
     // "this payment" / "these payments" with nothing selected: ask instead of guessing a time window.
     const refersToRecord = /\b(this|these|those|that) (failed )?(payments?|transactions?|orders?)\b|\b(retry|fix|escalate) (it|them)\b/i.test(text);
+    // Singular ("this payment", "retry it") means one record: never widen it to a bulk retry by default.
+    const singular = /\b(this|that) (failed )?(payment|transaction|order)\b|\b(retry|fix|escalate) it\b/i.test(text);
+    if (refersToRecord && !pinned && !range && singular) {
+      return {
+        status: "clarification",
+        confidence,
+        partial: { goal, outcomes: [...outcomes], scope, trace },
+        clarification: {
+          slot: "selection",
+          picker: "payment",
+          question: "Which payment do you mean? No payment is selected, so AXIOM won't guess.",
+          options: [{ label: "Change scope to all failed payments in the last 24 hours", append: " (all the failed ones from the last 24 hours)", scopeChange: true }],
+        },
+      };
+    }
     if (refersToRecord && !pinned && !range) {
       return {
         status: "clarification",
@@ -352,10 +372,11 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
         partial: { goal, outcomes: [...outcomes], scope, trace },
         clarification: {
           slot: "selection",
-          question: "Which payments do you mean? Select them on the Payments page (or open the order), or pick a window:",
+          picker: "payment",
+          question: "Which payments do you mean? Select them on the Payments page, pick one below, or choose a window:",
           options: [
-            { label: "Failed in the last 24 hours", append: " (the failed ones from the last 24 hours)" },
-            { label: "Failed today", append: " (the failed ones from today)" },
+            { label: "Failed in the last 24 hours", append: " (the failed ones from the last 24 hours)", scopeChange: true },
+            { label: "Failed today", append: " (the failed ones from today)", scopeChange: true },
           ],
         },
       };

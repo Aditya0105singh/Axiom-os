@@ -65,7 +65,9 @@ export const ClarificationSchema = z.object({
   question: z.string(),
   slot: z.string(),
   /** Each option appends a phrase to the original objective, which is then recompiled. Transparent and replayable. */
-  options: z.array(z.object({ label: z.string(), append: z.string() })).min(1),
+  options: z.array(z.object({ label: z.string(), append: z.string(), scopeChange: z.boolean().optional() })).min(1),
+  /** The UI offers a record picker (search by ID, or pick from recent failures) before any option. */
+  picker: z.enum(["payment"]).optional(),
 });
 export type Clarification = z.infer<typeof ClarificationSchema>;
 

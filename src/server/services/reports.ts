@@ -4,8 +4,10 @@ import { db, dbReady, schema } from "@/server/db";
 
 export type ReportData = {
   title: string;
-  period: { label: string; from: string; to: string };
+  period: { label: string; display?: string; timezone?: string; from: string; to: string };
+  filters?: { revenueStatuses: string[]; soldStatuses: string[]; category: string | null };
   revenue: number;
+  revenuePaise?: number;
   orders: number;
   aov: number;
   refunds: number;
@@ -13,7 +15,7 @@ export type ReportData = {
   cancelled: number;
   failedPayments: number;
   failedAmount: number;
-  categories: { category: string; revenue: number; units: number; returned: number; returnRate: number }[];
+  categories: { category: string; revenue: number; revenuePaise?: number; units: number; returned: number; returnRate: number }[];
 };
 
 export async function getReport(id: string) {
@@ -32,7 +34,7 @@ const cell = (v: string | number) => {
 export function reportToCsv(d: ReportData) {
   const rows: (string | number)[][] = [
     ["Report", d.title],
-    ["Period", d.period.label, d.period.from, d.period.to],
+    ["Period", d.period.display ?? d.period.label, d.period.from, d.period.to],
     [],
     ["Metric", "Value"],
     ["Revenue (INR)", d.revenue.toFixed(2)],

@@ -15,16 +15,27 @@ const DOMAIN_ICON = { payments: CreditCard, products: Package, reports: FileText
 
 const PHASE: Record<WorkspaceSpec["phase"], [string, string]> = {
   planned: ["Planned", "bg-accent text-accent-foreground"],
-  running: ["Running", "bg-hero text-hero-foreground"],
-  awaiting_approval: ["Awaiting approval", "bg-info-soft text-info"],
-  completed: ["Verified", "bg-success-soft text-success"],
+  running: ["Running", "bg-info-soft text-info"],
+  awaiting_approval: ["Awaiting approval", "bg-warning-soft text-warning"],
+  completed: ["Run verified", "bg-success-soft text-success"],
   stopped: ["Stopped", "bg-warning-soft text-warning"],
+};
+
+/** The objective's status, shown next to the run's when an approval or a second run is involved. */
+const OBJECTIVE: Record<string, [string, string]> = {
+  achieved: ["Objective achieved", "bg-success-soft text-success"],
+  partially_achieved: ["Objective partially achieved", "bg-warning-soft text-warning"],
+  awaiting_approval: ["Objective awaiting Finance approval", "bg-warning-soft text-warning"],
+  in_progress: ["Objective in progress", "bg-info-soft text-info"],
+  blocked: ["Objective blocked", "bg-danger-soft text-destructive"],
+  failed: ["Objective not achieved", "bg-danger-soft text-destructive"],
+  stopped: ["Objective stopped", "bg-warning-soft text-warning"],
 };
 
 const TONE: Record<string, string> = {
   danger: "text-destructive",
   success: "text-success",
-  warning: "text-[color-mix(in_oklch,var(--warning),var(--foreground)_30%)]",
+  warning: "text-warning",
   info: "text-info",
 };
 
@@ -76,6 +87,15 @@ export function ComposedWorkspace({
               </AnimatePresence>
             </div>
             <p className="text-sm text-muted-foreground">{spec.subtitle}</p>
+            {run?.objective && spec.phase === "completed" && (
+              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px]">
+                <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", OBJECTIVE[run.objective.status][1])}>{OBJECTIVE[run.objective.status][0]}</span>
+                <span className="text-muted-foreground">{run.objective.summary}</span>
+                <a href={`/executions/${run.id}`} className="text-xs font-medium text-brand-ink hover:underline">
+                  Lifecycle
+                </a>
+              </p>
+            )}
           </div>
           <button type="button" onClick={() => setInspect((v) => !v)} className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground">
             <Braces className="size-3.5" /> {inspect ? "Hide" : "Inspect"} workspace spec

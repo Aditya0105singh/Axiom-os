@@ -56,7 +56,7 @@ test("out-of-scope objectives are refused, not guessed", async ({ page }) => {
   await page.goto("/workspace");
   await page.getByRole("textbox", { name: "Objective" }).fill("book me a flight to Goa");
   await page.getByRole("button", { name: "Plan objective" }).click();
-  await expect(page.getByText(/Not supported|Rejected/).first()).toBeVisible();
+  await expect(page.getByText(/isn't supported here|Rejected/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Run plan/ })).toHaveCount(0);
 });
 

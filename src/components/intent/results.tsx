@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Download, FileText, Hand, ListChecks, RefreshCw, Scale, ShieldAlert, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Download, FileText, Hand, Info, ListChecks, RefreshCw, Scale, ShieldAlert, TriangleAlert } from "lucide-react";
 import type { DecisionResult, RunView } from "@/engine/pipeline";
 import type { RetryPreview, RetryResult } from "@/engine/runtime/retry";
 import { FAILURE_LABEL, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
+import { REPORT_METRIC_DEF } from "@/lib/report-metrics";
 import { cn } from "@/lib/utils";
 import { ApprovalPanel } from "./approval-panel";
 import type { ComponentId } from "@/engine/ui-composer";
@@ -163,7 +164,7 @@ function Comparison({ data }: { data: ComparisonData }) {
 }
 
 /* ── Report ──────────────────────────────────────────────────── */
-type ReportData = { title: string; revenue: number; orders: number; aov: number; refunds: number; refundAmount: number; failedPayments: number; categories: { category: string; revenue: number; units: number; returnRate: number }[] };
+type ReportData = { title: string; period?: { label: string; display?: string }; revenue: number; orders: number; aov: number; refunds: number; refundAmount: number; failedPayments: number; categories: { category: string; revenue: number; units: number; returnRate: number }[] };
 type ExportData = { reportId: string; csvUrl: string; viewUrl: string; format: string };
 
 function ReportPreview({ data, exported }: { data: ReportData; exported?: ExportData }) {
@@ -185,15 +186,21 @@ function ReportPreview({ data, exported }: { data: ReportData; exported?: Export
         )
       }
     >
+      {data.period?.display && <p className="border-b px-4 py-2 text-xs text-muted-foreground">Period: {data.period.display}</p>}
       <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
         {[
-          ["Revenue", formatINR(data.revenue)],
+          ["Revenue", formatINR(data.revenue, true)],
           ["Orders", formatNumber(data.orders)],
-          ["Avg. order", formatINR(data.aov)],
+          ["Avg. order value", formatINR(data.aov, true)],
           ["Refunds", `${data.refunds} · ${formatINR(data.refundAmount)}`],
         ].map(([k, v]) => (
           <div key={k} className="bg-card px-4 py-3">
-            <p className="text-xs text-muted-foreground">{k}</p>
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              {k}
+              <span title={REPORT_METRIC_DEF[k]} aria-label={`${k}: ${REPORT_METRIC_DEF[k]}`} className="cursor-help">
+                <Info className="size-3" aria-hidden />
+              </span>
+            </p>
             <p className="mt-0.5 font-semibold tabular">{v}</p>
           </div>
         ))}
@@ -205,7 +212,7 @@ function ReportPreview({ data, exported }: { data: ReportData; exported?: Export
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
               <span className="block h-full rounded-full bg-primary" style={{ width: `${(c.revenue / max) * 100}%` }} />
             </span>
-            <span className="w-28 text-right tabular">{formatINR(c.revenue)}</span>
+            <span className="w-32 text-right tabular">{formatINR(c.revenue, true)}</span>
             <span className="hidden w-20 text-right text-xs text-muted-foreground tabular sm:block">{formatPercent(c.returnRate)} ret.</span>
           </li>
         ))}

@@ -175,6 +175,11 @@ export const retryImpl: Record<string, Implementation> = {
       // Defence in depth: the fact "approval granted" must be true in the database, not just in the plan.
       const [apr] = await ctx.db.select().from(approvals).where(eq(approvals.id, approvalId));
       if (!apr || apr.decision !== "approved") throw new Error(`Approval ${approvalId} is ${apr?.decision ?? "missing"}; refusing to charge`);
+      // The batch to charge must be exactly what the approver saw: same payments, versions and amounts.
+      const sig = (xs: RetryItem[]) => xs.map((i) => `${i.paymentId}@${i.version}:${i.amount}`).sort().join("|");
+      if (sig(items) !== sig((apr.payload as RetryPreview).items)) {
+        throw new Error(`Retry scope does not match the preview approved in ${approvalId}; refusing to charge`);
+      }
 
       const results: RetryResult[] = [];
       for (const item of items) {

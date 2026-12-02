@@ -7,6 +7,7 @@ import { PassportStatusPill, RunStatus } from "@/components/app/run-status";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/app/page-header";
+import { LifecyclePanel } from "@/components/app/lifecycle-panel";
 import { PassportActions, RunGraph } from "./client";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -49,6 +50,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             <RunStatus status={d.run.status} />
+            <PassportStatusPill status={passport.status} />
             <span className="font-mono text-[11.5px]">
               {d.run.id} · {d.user.name} ({d.user.title}) · started {formatDateTime(d.run.createdAt)} · {((d.run.updatedAt.getTime() - d.run.createdAt.getTime()) / 1000).toFixed(1)} s
             </span>
@@ -58,6 +60,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
+          {d.lifecycle && (d.lifecycle.runs.length > 1 || d.lifecycle.approval || d.lifecycle.numbers) && <LifecyclePanel life={d.lifecycle} currentRunId={d.run.id} />}
           <section data-req="⑥ State verification · Intent Passport" className="rounded-[20px] bg-card">
             <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <ScrollText className="size-4 text-primary" />
@@ -70,7 +73,13 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
                 <ul className="space-y-1.5">
                   {passport.requirements.map((r) => (
                     <li key={r.label} className="flex gap-2">
-                      {r.satisfied ? <BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-success" /> : <X className="mt-0.5 size-3.5 shrink-0 text-destructive" />}
+                      {r.satisfied ? (
+                        <BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-success" />
+                      ) : r.handedOff ? (
+                        <Hand className="mt-0.5 size-3.5 shrink-0 text-warning" />
+                      ) : (
+                        <X className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+                      )}
                       <span>
                         {r.label}
                         {r.by.length > 0 && <span className="block font-mono text-[11px] text-muted-foreground">{r.by.join(", ")}</span>}

@@ -47,3 +47,22 @@ export function resolveRange(key: RangeKey, now = new Date()): DateRange {
 export function isRangeKey(v: unknown): v is RangeKey {
   return typeof v === "string" && (RANGE_KEYS as readonly string[]).includes(v);
 }
+
+const dayFmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...opts });
+
+/**
+ * Human period label in IST, e.g. "1–30 Nov 2026 · IST" for a whole-day range (end exclusive),
+ * or "1 Dec, 10:00 – 2 Dec, 10:00 · IST" for a rolling window.
+ */
+export function periodDisplay(from: Date, to: Date) {
+  const wholeDays = startOfDayIST(from).getTime() === from.getTime() && startOfDayIST(to).getTime() === to.getTime();
+  if (wholeDays) {
+    const last = new Date(to.getTime() - 1);
+    const [d1, m1, y1] = [dayFmt({ day: "numeric" }).format(from), dayFmt({ month: "short" }).format(from), dayFmt({ year: "numeric" }).format(from)];
+    const [d2, m2, y2] = [dayFmt({ day: "numeric" }).format(last), dayFmt({ month: "short" }).format(last), dayFmt({ year: "numeric" }).format(last)];
+    const body = y1 !== y2 ? `${d1} ${m1} ${y1} – ${d2} ${m2} ${y2}` : m1 !== m2 ? `${d1} ${m1} – ${d2} ${m2} ${y2}` : d1 === d2 ? `${d1} ${m1} ${y1}` : `${d1}–${d2} ${m1} ${y1}`;
+    return `${body} · IST`;
+  }
+  const f = dayFmt({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return `${f.format(from)} – ${f.format(to)} · IST`;
+}

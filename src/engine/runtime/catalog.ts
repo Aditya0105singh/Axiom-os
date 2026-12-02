@@ -2,6 +2,8 @@ import "server-only";
 import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { schema } from "@/server/db";
 import { listProducts } from "@/server/services/products";
+import { reportToCsv, type ReportData } from "@/server/services/reports";
+import { periodDisplay } from "@/server/services/time";
 import { rangeToDates } from "../compiler";
 import type { Implementation, RunCtx } from "./types";
 
@@ -10,6 +12,9 @@ const SOLD = ["paid", "shipped", "delivered", "refunded"] as const;
 const REVENUE = ["paid", "shipped", "delivered"] as const;
 
 type ProductRow = Awaited<ReturnType<typeof listProducts>>["rows"][number];
+
+const stable = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}` : JSON.stringify(v);
 
 const rangeOf = (ctx: RunCtx) => (ctx.intent.scope.range ? rangeToDates(ctx.intent.scope.range, ctx.now) : undefined);
 
@@ -88,10 +93,10 @@ export const catalogImpl: Record<string, Implementation> = {
       const catCond = cat ? eq(products.category, cat) : undefined;
       const [totals] = await ctx.db
         .select({
-          revenue: sql<number>`coalesce(sum(${orders.total}) filter (where ${inArray(orders.status, [...REVENUE])}),0)::float`,
+          revenuePaise: sql<string>`coalesce(sum(round(${orders.total} * 100)) filter (where ${inArray(orders.status, [...REVENUE])}),0)::bigint`,
           orders: sql<number>`count(*) filter (where ${inArray(orders.status, [...REVENUE])})::int`,
           refunds: sql<number>`count(*) filter (where ${eq(orders.status, "refunded")})::int`,
-          refundAmount: sql<number>`coalesce(sum(${orders.total}) filter (where ${eq(orders.status, "refunded")}),0)::float`,
+          refundPaise: sql<string>`coalesce(sum(round(${orders.total} * 100)) filter (where ${eq(orders.status, "refunded")}),0)::bigint`,
           cancelled: sql<number>`count(*) filter (where ${eq(orders.status, "cancelled")})::int`,
         })
         .from(orders)
@@ -99,7 +104,7 @@ export const catalogImpl: Record<string, Implementation> = {
       const byCategory = await ctx.db
         .select({
           category: products.category,
-          revenue: sql<number>`coalesce(sum(${orderItems.qty} * ${orderItems.unitPrice}) filter (where ${inArray(orders.status, [...REVENUE])}),0)::float`,
+          revenuePaise: sql<string>`coalesce(sum(${orderItems.qty} * round(${orderItems.unitPrice} * 100)) filter (where ${inArray(orders.status, [...REVENUE])}),0)::bigint`,
           units: sql<number>`coalesce(sum(${orderItems.qty}) filter (where ${inArray(orders.status, [...SOLD])}),0)::int`,
           returned: sql<number>`coalesce(sum(${orderItems.returnedQty}),0)::int`,
         })
@@ -110,32 +115,43 @@ export const catalogImpl: Record<string, Implementation> = {
         .groupBy(products.category)
         .orderBy(sql`2 desc`);
       const [fail] = await ctx.db
-        .select({ n: count(), amount: sql<number>`coalesce(sum(${payments.amount}),0)::float` })
+        .select({ n: count(), paise: sql<string>`coalesce(sum(round(${payments.amount} * 100)),0)::bigint` })
         .from(payments)
         .where(and(eq(payments.status, "failed"), gte(payments.createdAt, r.from), lt(payments.createdAt, r.to)));
-      const categories = byCategory.map((c) => ({ ...c, revenue: Number(c.revenue), returnRate: c.units ? c.returned / c.units : 0 }));
-      const revenue = Number(totals.revenue);
+      // Money is summed in integer paise and converted once, so category lines add up to the headline exactly.
+      const categories = byCategory.map(({ revenuePaise, ...c }) => ({ ...c, revenuePaise: Number(revenuePaise), revenue: Number(revenuePaise) / 100, returnRate: c.units ? c.returned / c.units : 0 }));
+      const revenuePaise = Number(totals.revenuePaise);
+      const revenue = revenuePaise / 100;
       const report = {
         title: `Sales report${cat ? ` · ${cat}` : ""} · ${r.label}`,
-        period: { label: r.label, from: r.from.toISOString(), to: r.to.toISOString() },
+        period: { label: r.label, display: periodDisplay(r.from, r.to), timezone: "Asia/Kolkata", from: r.from.toISOString(), to: r.to.toISOString() },
+        filters: { revenueStatuses: [...REVENUE], soldStatuses: [...SOLD], category: cat ?? null },
         revenue,
+        revenuePaise,
         orders: totals.orders,
-        aov: totals.orders ? revenue / totals.orders : 0,
+        aov: totals.orders ? Math.round(revenuePaise / totals.orders) / 100 : 0,
         refunds: totals.refunds,
-        refundAmount: Number(totals.refundAmount),
+        refundAmount: Number(totals.refundPaise) / 100,
         cancelled: totals.cancelled,
         failedPayments: Number(fail.n),
-        failedAmount: Number(fail.amount),
+        failedAmount: Number(fail.paise) / 100,
         categories,
       };
       return { output: report, summary: `${report.title}: ₹${Math.round(revenue).toLocaleString("en-IN")} from ${report.orders} orders` };
     },
     async verify(ctx, r) {
-      const o = r.output as { revenue: number; categories: { revenue: number }[] };
-      if (ctx.intent.scope.category) return { passed: true, detail: "Category-filtered report; line totals not compared with order totals" };
-      const lines = o.categories.reduce((a, c) => a + c.revenue, 0);
-      const ok = Math.abs(lines - o.revenue) <= Math.max(1, o.revenue * 0.0001);
-      return { passed: ok, detail: `Category lines sum to ₹${Math.round(lines).toLocaleString("en-IN")}; order totals ₹${Math.round(o.revenue).toLocaleString("en-IN")}` };
+      const o = r.output as { revenuePaise: number; period: { from: string; to: string; timezone: string }; filters: { revenueStatuses: string[] }; categories: { revenuePaise: number }[] };
+      const range = rangeOf(ctx)!;
+      const checks = [
+        { ok: o.period.from === range.from.toISOString() && o.period.to === range.to.toISOString() && o.period.timezone === "Asia/Kolkata", what: "period and timezone (IST)" },
+        { ok: o.filters.revenueStatuses.join() === REVENUE.join(), what: "status filter (paid, shipped, delivered)" },
+      ];
+      if (!ctx.intent.scope.category) {
+        const lines = o.categories.reduce((a, c) => a + c.revenuePaise, 0);
+        checks.push({ ok: lines === o.revenuePaise, what: `categories sum to the total (₹${(lines / 100).toLocaleString("en-IN")} = ₹${(o.revenuePaise / 100).toLocaleString("en-IN")})` });
+      }
+      const failed = checks.filter((c) => !c.ok);
+      return { passed: failed.length === 0, detail: failed.length ? `Failed: ${failed.map((c) => c.what).join("; ")}` : `Checked ${checks.map((c) => c.what).join("; ")}` };
     },
   },
 
@@ -160,9 +176,12 @@ export const catalogImpl: Record<string, Implementation> = {
     async verify(ctx, r) {
       const o = r.output as { reportId: string };
       const [row] = await ctx.db.select({ data: reports.data }).from(reports).where(eq(reports.id, o.reportId));
-      const agg = ctx.outputs["reports.aggregate"] as { revenue: number };
-      const stored = row?.data as { revenue?: number } | undefined;
-      return { passed: !!stored && stored.revenue === agg.revenue, detail: stored ? "Stored report matches the computed figures" : "Report not found after export" };
+      const agg = ctx.outputs["reports.aggregate"] as ReportData;
+      const stored = row?.data as ReportData | undefined;
+      if (!stored) return { passed: false, detail: "Report not found after export" };
+      // jsonb does not keep key order, so compare a key-sorted form plus the CSV itself.
+      const same = stable(stored) === stable(agg) && reportToCsv(stored) === reportToCsv(agg);
+      return { passed: same, detail: same ? "Stored report and its CSV match the figures on screen" : "Stored report differs from the computed figures" };
     },
   },
 

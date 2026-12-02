@@ -2,9 +2,9 @@ import { Pill, type Tone } from "./status-badge";
 
 const RUN: Record<string, [string, Tone]> = {
   planned: ["Planned", "neutral"],
-  running: ["Running", "accent"],
-  awaiting_approval: ["Awaiting approval", "info"],
-  succeeded: ["Succeeded", "success"],
+  running: ["Running", "info"],
+  awaiting_approval: ["Awaiting approval", "warning"],
+  succeeded: ["Run verified", "success"],
   partially_succeeded: ["Partially succeeded", "warning"],
   failed: ["Failed", "danger"],
   rejected: ["Rejected", "warning"],
@@ -13,8 +13,9 @@ const RUN: Record<string, [string, Tone]> = {
 
 const PASSPORT: Record<string, [string, Tone]> = {
   achieved: ["Objective achieved", "success"],
-  partially_achieved: ["Partially achieved", "warning"],
-  awaiting_approval: ["Awaiting approval", "info"],
+  partially_achieved: ["Objective partially achieved", "warning"],
+  awaiting_approval: ["Objective awaiting approval", "warning"],
+  in_progress: ["Objective in progress", "info"],
   blocked: ["Blocked by policy", "danger"],
   failed: ["Not achieved", "danger"],
   stopped: ["Stopped", "warning"],

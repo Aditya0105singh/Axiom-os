@@ -144,3 +144,25 @@ describe("compiler: selection context", () => {
     expect(compiled("Why did this order's payment fail?", sel("order", "10001")).scope.orderNumber).toBe(10001);
   });
 });
+
+describe("compiler: singular references never widen to bulk (A7)", () => {
+  it("'retry this payment' with nothing selected asks for one payment, offering bulk only as an explicit scope change", () => {
+    const r = c("retry this payment");
+    expect(r.status).toBe("clarification");
+    if (r.status !== "clarification") return;
+    expect(r.clarification.picker).toBe("payment");
+    expect(r.clarification.options.every((o) => o.scopeChange)).toBe(true);
+    expect(r.clarification.options).toHaveLength(1);
+  });
+
+  it("an explicit payment id pins the scope to that record", () => {
+    const i = compiled("retry this payment (payment pay_000036)");
+    expect(i.scope.paymentIds).toEqual(["pay_000036"]);
+    expect(i.scope.range).toBeUndefined();
+  });
+
+  it("a selected payment resolves 'this payment' without a question", () => {
+    const i = compiled("retry this payment", { route: "/payments", selection: [{ type: "payment", id: "pay_000012" }], filters: {} } as AppContext);
+    expect(i.scope.paymentIds).toEqual(["pay_000012"]);
+  });
+});

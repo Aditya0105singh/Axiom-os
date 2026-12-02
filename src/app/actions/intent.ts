@@ -84,3 +84,36 @@ export async function previewObjectiveAction(text: string) {
   if (r.status === "clarification") return { status: r.status, summary: r.clarification.question, goal: null, confidence: r.confidence } as const;
   return { status: r.status, summary: r.reason, goal: null, confidence: r.confidence } as const;
 }
+
+/**
+ * Payments for the "which payment do you mean?" picker: the most recent failed ones, or one looked up by id or
+ * order number. Read-only, and gated by payments.read like the Payments page.
+ */
+export async function findPaymentsForPickerAction(query?: string) {
+  const { requirePermission } = await import("@/server/auth/current-user");
+  await requirePermission("payments.read");
+  const { listPayments } = await import("@/server/services/payments");
+  const q = (query ?? "").trim().toLowerCase();
+  const id = q.match(/^pay_\d{6}$/)?.[0];
+  const orderNo = q.match(/^#?(\d{5})$/)?.[1];
+  const { rows } = id
+    ? await listPayments({ ids: [id] }, { pageSize: 1 })
+    : orderNo
+      ? await (async () => {
+          const { db, schema } = await import("@/server/db");
+          const { eq } = await import("drizzle-orm");
+          const [o] = await db.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.number, Number(orderNo)));
+          return o ? listPayments({ orderId: o.id }, { pageSize: 5 }) : { rows: [] };
+        })()
+      : await listPayments({ status: "failed" }, { pageSize: 5, sort: "newest" });
+  return rows.slice(0, 5).map((p) => ({
+    id: p.id,
+    orderNumber: p.orderNumber,
+    amount: p.amount,
+    status: p.status,
+    failureCode: p.failureCode,
+    eligible: p.eligibility.eligible,
+    eligibilityReason: p.eligibility.reason,
+    createdAt: p.createdAt.toISOString(),
+  }));
+}

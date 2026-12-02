@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import { getCapability, isRegistered } from "@/engine/registry";
 import type { Fact, Goal, PlanStep } from "@/engine/types";
+import { getLifecycle, type Lifecycle, type ObjectiveStatus } from "./lifecycle";
 
 const { workflowRuns, workflowSteps, workflowPlans, intentRequests, users, approvals, auditEvents, gatewayAttempts, payments } = schema;
 
@@ -82,14 +83,16 @@ export async function getRunDetail(runId: string) {
   const paymentState = coveredIds.length ? await db.select({ id: payments.id, status: payments.status }).from(payments).where(inArray(payments.id, coveredIds)) : [];
   const people = [...new Set([...apr.map((a) => a.approverId), ...parentApproval.map((a) => a.approverId), ...parentApproval.map((a) => a.requestedBy)].filter(Boolean) as string[])];
   const names = people.length ? new Map((await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, people))).map((u) => [u.id, u.name])) : new Map<string, string>();
-  return { ...r, steps, approvals: lineage, events, names, evidence: { attempts, paymentState }, checkedAt: new Date() };
+  const lifecycle = await getLifecycle(runId);
+  return { ...r, steps, approvals: lineage, events, names, evidence: { attempts, paymentState }, lifecycle, checkedAt: new Date() };
 }
 
 export type RunDetail = NonNullable<Awaited<ReturnType<typeof getRunDetail>>>;
 
 /* ───────────────────────── Intent Passport ───────────────────────── */
 
-export type PassportStatus = "achieved" | "partially_achieved" | "awaiting_approval" | "blocked" | "failed" | "stopped";
+/** The objective's status (see lifecycle.ts): what was asked for, not just whether this one run finished. */
+export type PassportStatus = ObjectiveStatus;
 
 export type Passport = {
   format: "axiom.intent-passport/v1";
@@ -99,8 +102,11 @@ export type Passport = {
   actor: { id: string; name: string; role: string };
   issuedAt: string;
   run: { status: string; startedAt: string; finishedAt: string };
+  /** Status of the whole objective across linked runs (Analyst investigation → Finance approval → retries). */
   status: PassportStatus;
-  requirements: { label: string; satisfied: boolean; by: string[] }[];
+  /** The linked runs, approval and stage-by-stage outcome this status was computed from. */
+  objectiveLifecycle: Pick<Lifecycle, "rootRunId" | "summary" | "stages" | "runs" | "numbers" | "approval"> | null;
+  requirements: { label: string; satisfied: boolean; by: string[]; handedOff?: boolean }[];
   workflow: { capability: string; title: string; status: string; verification: "passed" | "failed" | "not applicable"; detail: string | null; durationMs: number | null }[];
   approvals: { id: string; kind: string; decision: string; by: string | null; note: string | null; decidedAt: string | null }[];
   stateChanges: { action: string; resource: string | null; before: unknown; after: unknown }[];
@@ -167,9 +173,18 @@ export function buildPassport(d: RunDetail): Passport {
   const succeeded = d.steps.filter((s) => s.status === "succeeded");
   const facts = new Set<Fact>((d.plan.alternatives as { initialFacts?: Fact[] } | null)?.initialFacts ?? []);
   for (const s of succeeded) if (isRegistered(s.capability)) getCapability(s.capability).produces.forEach((f) => facts.add(f));
+  // A requirement met only by handing it to Finance ("retry delegated") is not met until the Finance run has
+  // actually retried and reconciled; the lifecycle says whether that has happened.
+  const retryStage = d.lifecycle?.stages.find((x) => x.key === "retry");
   const requirements = goal.requirements.map((r) => {
     const by = succeeded.filter((s) => isRegistered(s.capability) && getCapability(s.capability).produces.some((f) => r.anyOf.includes(f))).map((s) => s.capability);
-    return { label: r.label, satisfied: r.anyOf.some((f) => facts.has(f)), by };
+    const direct = r.anyOf.some((f) => f !== "payments.retry_delegated" && facts.has(f));
+    const handedOff = !direct && r.anyOf.includes("payments.retry_delegated") && facts.has("payments.retry_delegated");
+    if (handedOff) {
+      const done = retryStage?.status === "done";
+      return { label: r.label, satisfied: done, by: done ? [...by, "payments.retry (Finance run)"] : by, handedOff: true };
+    }
+    return { label: r.label, satisfied: direct || r.anyOf.some((f) => facts.has(f)), by };
   });
   const verificationOf = (o: unknown) => {
     const v = (o as { verification?: { passed: boolean } } | null)?.verification;
@@ -182,13 +197,15 @@ export function buildPassport(d: RunDetail): Passport {
   const unmet = ((d.plan.alternatives as { unmet?: { label: string; reason: string }[] } | null)?.unmet ?? []).map((u) => `${u.label}: ${u.reason}`);
   const unresolved = [
     ...unmet,
-    ...requirements.filter((r) => !r.satisfied && !unmet.some((u) => u.startsWith(r.label))).map((r) => `${r.label}: not reached`),
+    ...requirements
+      .filter((r) => !r.satisfied && !unmet.some((u) => u.startsWith(r.label)))
+      .map((r) => ("handedOff" in r ? `${r.label}: handed to Finance, ${d.lifecycle?.approval?.decision === "pending" ? "awaiting approval" : "not completed"}` : `${r.label}: not reached`)),
     ...d.steps.filter((s) => s.status === "failed" || s.status === "blocked").map((s) => `${s.capability} ${s.status}: ${s.error ?? ""}`.trim()),
     ...workflow.filter((w) => w.verification === "failed").map((w) => `${w.capability}: verification failed`),
   ];
   const all = requirements.every((r) => r.satisfied);
   const some = requirements.some((r) => r.satisfied);
-  const status: PassportStatus =
+  const runStatus: PassportStatus =
     d.run.status === "awaiting_approval"
       ? "awaiting_approval"
       : d.steps.some((s) => s.status === "blocked")
@@ -202,6 +219,13 @@ export function buildPassport(d: RunDetail): Passport {
               : some
                 ? "partially_achieved"
                 : "failed";
+  // The objective can be further along (or less finished) than this run: an Analyst run that hands retries to
+  // Finance is complete, but the objective waits on the approval and the Finance run. A failed contract check
+  // never lets either read "achieved".
+  const life = d.lifecycle;
+  let status: PassportStatus = life && (life.runs.length > 1 || life.approval) ? life.status : runStatus;
+  if (runStatus === "failed" || runStatus === "blocked") status = runStatus;
+  if (status === "achieved" && (checksFailed(d) || unresolved.length > 0)) status = "partially_achieved";
   const planSteps = (d.plan.steps as PlanStep[] | null) ?? [];
   const capsInPlan = planSteps.map((s) => s.capability).filter(isRegistered);
   const contract: Passport["contract"] = {
@@ -246,6 +270,7 @@ export function buildPassport(d: RunDetail): Passport {
     issuedAt: d.run.updatedAt.toISOString(),
     run: { status: d.run.status, startedAt: d.run.createdAt.toISOString(), finishedAt: d.run.updatedAt.toISOString() },
     status,
+    objectiveLifecycle: life ? { rootRunId: life.rootRunId, summary: life.summary, stages: life.stages, runs: life.runs, numbers: life.numbers, approval: life.approval } : null,
     requirements,
     workflow,
     approvals: d.approvals.map((a) => ({ id: a.id, kind: a.kind, decision: a.decision, by: a.approverId ? (d.names.get(a.approverId) ?? a.approverId) : null, note: a.decisionNote, decidedAt: a.decidedAt?.toISOString() ?? null })),

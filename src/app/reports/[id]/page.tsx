@@ -4,6 +4,7 @@ import { requirePermission } from "@/server/auth/current-user";
 import { getReport } from "@/server/services/reports";
 import { AxiomWordmark } from "@/components/brand";
 import { formatDate, formatDateTime, formatINR, formatNumber, formatPercent } from "@/lib/format";
+import { REPORT_METRIC_DEF } from "@/lib/report-metrics";
 import { PrintButton } from "./print-button";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -34,19 +35,20 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <AxiomWordmark className="mb-6" />
         <h1 className="text-2xl font-semibold tracking-tight">{d.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {formatDate(d.period.from)} – {formatDate(d.period.to)} · generated {formatDateTime(r.createdAt)} · report {r.id}
+          {d.period.display ?? `${formatDate(d.period.from)} – ${formatDate(new Date(new Date(d.period.to).getTime() - 1))}`} · generated {formatDateTime(r.createdAt)} · report {r.id}
         </p>
       </header>
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
-          ["Revenue", formatINR(d.revenue)],
+          ["Revenue", formatINR(d.revenue, true)],
           ["Orders", formatNumber(d.orders)],
-          ["Avg. order value", formatINR(d.aov)],
+          ["Avg. order value", formatINR(d.aov, true)],
           ["Refunds", `${d.refunds} · ${formatINR(d.refundAmount)}`],
         ].map(([k, v]) => (
           <div key={k} className="rounded-lg border p-3">
             <p className="text-xs text-muted-foreground">{k}</p>
             <p className="mt-1 font-semibold tabular">{v}</p>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{REPORT_METRIC_DEF[k]}</p>
           </div>
         ))}
       </section>
@@ -58,7 +60,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
               <th className="py-2 font-medium">Category</th>
               <th className="py-2 font-medium">Revenue</th>
               <th className="py-2 text-right font-medium">Units</th>
-              <th className="py-2 text-right font-medium">Return rate</th>
+              <th className="py-2 text-right font-medium" title={REPORT_METRIC_DEF["Return rate"]}>Return rate</th>
             </tr>
           </thead>
           <tbody>
@@ -68,7 +70,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 <td className="py-2">
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 rounded-full bg-primary print:bg-black" style={{ width: `${(c.revenue / max) * 120}px` }} />
-                    <span className="tabular">{formatINR(c.revenue)}</span>
+                    <span className="tabular">{formatINR(c.revenue, true)}</span>
                   </div>
                 </td>
                 <td className="py-2 text-right tabular">{formatNumber(c.units)}</td>

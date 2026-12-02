@@ -5,7 +5,8 @@ import { requirePermission } from "@/server/auth/current-user";
 import { listRuns } from "@/server/services/runs";
 import { schema } from "@/server/db";
 import { PageHeader } from "@/components/app/page-header";
-import { RunStatus } from "@/components/app/run-status";
+import { PassportStatusPill, RunStatus } from "@/components/app/run-status";
+import { getLifecycle } from "@/server/services/lifecycle";
 import { EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
@@ -23,6 +24,8 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
   const q = p.q?.slice(0, 80) || undefined;
   const { rows, total, page, pageSize } = await listRuns({ status, q, userId: mine ? user.id : undefined }, { page: pageParam(p.page) });
   const clean = { status, mine: mine ? "1" : undefined, q };
+  // Run status and objective status differ when a run hands work on (Analyst → Finance) or waits for approval.
+  const lives = new Map(await Promise.all(rows.map(async (r) => [r.id, await getLifecycle(r.id)] as const)));
 
   return (
     <div className="w-full">
@@ -45,7 +48,8 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-4">Objective</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>Run</TableHead>
+                <TableHead>Objective status</TableHead>
                 <TableHead>Requested by</TableHead>
                 <TableHead className="text-right">Steps</TableHead>
                 <TableHead className="text-right">Verified</TableHead>
@@ -60,11 +64,22 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
                     <Link href={`/executions/${r.id}`} className="block truncate font-medium hover:underline">
                       {r.text}
                     </Link>
-                    <span className="font-mono text-[11px] text-muted-foreground">{r.id}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {r.id}
+                      {lives.get(r.id)?.rootRunId && lives.get(r.id)!.rootRunId !== r.id && (
+                        <>
+                          {" · continues "}
+                          <Link href={`/executions/${lives.get(r.id)!.rootRunId}`} className="hover:underline">
+                            {lives.get(r.id)!.rootRunId}
+                          </Link>
+                        </>
+                      )}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <RunStatus status={r.status} />
                   </TableCell>
+                  <TableCell>{lives.get(r.id) ? <PassportStatusPill status={lives.get(r.id)!.status} /> : "—"}</TableCell>
                   <TableCell className="text-sm">
                     {r.userName}
                     <span className="block text-[11px] text-muted-foreground">{r.userTitle}</span>
