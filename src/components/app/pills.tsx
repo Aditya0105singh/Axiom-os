@@ -1,16 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/** Five-step autonomy meter: Observe → Recommend → Draft → Approve first → Autonomous. */
-export function AutonomyBar({ level, className }: { level: number; className?: string }) {
-  return (
-    <div className={cn("grid grid-cols-5 gap-1", className)} role="img" aria-label={`Autonomy level ${level} of 5`}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={cn("h-[3px] rounded-full", i <= level ? "bg-brand" : "bg-foreground/10")} />
-      ))}
-    </div>
-  );
-}
-
 const TONE = {
   waiting: "bg-warning-soft text-warning",
   auto: "bg-brand-soft text-brand",
@@ -45,6 +34,6 @@ export function StatusDot({ kind, count }: { kind: "needs" | "active" | "idle"; 
   );
 }
 
-/** Outline pill link/button used in page headers (video: "Activity log", "Permissions"). */
+/** Outline and solid pill styles for page-header actions. */
 export const pillOutline = "inline-flex h-9 items-center gap-1.5 rounded-full border bg-background px-3.5 text-[13px] font-medium transition-[background-color,transform] hover:bg-muted active:scale-[0.97] disabled:opacity-50";
 export const pillSolid = "inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-[background-color,transform] hover:bg-primary/85 active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100";

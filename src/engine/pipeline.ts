@@ -11,8 +11,7 @@ import { authorize } from "./policy";
 import { getCapability, isRegistered } from "./registry";
 import { IMPLEMENTATIONS } from "./runtime";
 import { getEngineControl } from "@/server/services/control";
-import { getAutonomyPolicy, getPolicies } from "@/server/services/policy-settings";
-import { autonomyBlock } from "./autonomy-policy";
+import { getPolicies } from "@/server/services/policy-settings";
 import { ContextSchema, CompiledIntentSchema, type AppContext, type CompileResult, type CompiledIntent } from "./intent";
 import type { Actor, PlanResult, PlanStep } from "./types";
 
@@ -161,14 +160,6 @@ async function execute(runId: string, actor: Actor, intent: CompiledIntent, appC
     if (!decision.allowed) {
       await db.update(workflowSteps).set({ status: "blocked", error: decision.reason, finishedAt: new Date() }).where(eq(workflowSteps.id, step.id));
       await audit({ runId, stepId: step.id, actorId: actor.id, action: cap.id, authorization: "denied", verification: "n/a", detail: decision.reason });
-      status = "failed";
-      break;
-    }
-    // Autonomy policy: a write or gate limited below its built-in level in Settings stops here.
-    const limited = autonomyBlock(cap, await getAutonomyPolicy());
-    if (limited) {
-      await db.update(workflowSteps).set({ status: "blocked", error: limited, finishedAt: new Date() }).where(eq(workflowSteps.id, step.id));
-      await audit({ runId, stepId: step.id, actorId: actor.id, action: cap.id, authorization: "denied", verification: "n/a", detail: limited });
       status = "failed";
       break;
     }

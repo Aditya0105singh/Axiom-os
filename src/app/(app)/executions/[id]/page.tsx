@@ -58,7 +58,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
-          <section className="rounded-[20px] bg-card">
+          <section data-req="⑥ State verification · Intent Passport" className="rounded-[20px] bg-card">
             <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <ScrollText className="size-4 text-primary" />
               <h2 className="flex-1 text-sm font-medium">Intent Passport</h2>
@@ -114,7 +114,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             </footer>
           </section>
 
-          <section className="rounded-[20px] bg-card">
+          <section data-req="⑨ Audit trail" className="rounded-[20px] bg-card">
             <h2 className="border-b px-4 py-3 text-sm font-medium">Timeline</h2>
             <ol className="divide-y">
               {passport.workflow.map((w, i) => (

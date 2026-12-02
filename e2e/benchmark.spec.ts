@@ -12,7 +12,7 @@ test.setTimeout(330_000);
 test("full benchmark completes and the landing page shows its numbers", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: /Aarav Mehta/ }).click();
-  await page.waitForURL("**/automation");
+  await page.waitForURL("**/home");
   await page.goto("/evaluation");
   await page.getByRole("button", { name: "Run full benchmark" }).click();
   await expect(page.getByRole("button", { name: /Running/ })).toBeVisible();

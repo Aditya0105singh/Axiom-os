@@ -61,7 +61,7 @@ export function ApprovalPanel({
   const rows = showAll ? preview.items : preview.items.slice(0, 6);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-info/40 bg-card">
+    <section data-req="④ Permission validation" className="overflow-hidden rounded-xl border border-info/40 bg-card">
       <header className="flex flex-wrap items-center gap-3 border-b bg-info-soft/50 px-4 py-3">
         <Hand className="size-4 text-info" />
         <div className="min-w-0 flex-1">

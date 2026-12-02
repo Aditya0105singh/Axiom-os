@@ -60,9 +60,9 @@ function outputOf<T>(run: RunView, cap?: string): T | undefined {
   return (cap ? run.steps.find((s) => s.capability === cap)?.output : undefined) as T | undefined;
 }
 
-function Card({ title, icon, children, aside, tone }: { title: string; icon?: React.ReactNode; children: React.ReactNode; aside?: React.ReactNode; tone?: "info" | "warning" }) {
+function Card({ title, icon, children, aside, tone, req }: { title: string; icon?: React.ReactNode; children: React.ReactNode; aside?: React.ReactNode; tone?: "info" | "warning"; req?: string }) {
   return (
-    <section className={cn("rounded-[20px] bg-card", tone === "info" && "border-info/30", tone === "warning" && "border-warning/40")}>
+    <section data-req={req} className={cn("rounded-[20px] bg-card", tone === "info" && "border-info/30", tone === "warning" && "border-warning/40")}>
       <header className="flex items-center gap-2 border-b px-4 py-3">
         {icon}
         <h3 className="flex-1 text-sm font-medium">{title}</h3>
@@ -384,7 +384,7 @@ function NavigationCard({ data }: { data: NavigationOutput }) {
 
 function Banner({ tone, title, children }: { tone: "warning"; title: string; children: React.ReactNode }) {
   return (
-    <section className={cn("flex gap-3 rounded-xl border p-4", tone === "warning" && "border-warning/50 bg-warning-soft/60")}>
+    <section data-req="⑦ Failure detected" className={cn("flex gap-3 rounded-xl border p-4", tone === "warning" && "border-warning/50 bg-warning-soft/60")}>
       <TriangleAlert className="mt-0.5 size-4 shrink-0" />
       <div>
         <p className="text-sm font-medium">{title}</p>
@@ -457,7 +457,7 @@ function Reconcile({ data }: { data: ReconcileData }) {
 
 function Handoff({ data }: { data: HandoffData }) {
   return (
-    <Card title="Retries handed to Finance" icon={<Hand className="size-4 text-info" />} tone="info">
+    <Card req="④ Permission validation: handed to the right role" title="Retries handed to Finance" icon={<Hand className="size-4 text-info" />} tone="info">
       <p className="px-4 py-3 text-sm">
         Your role can&apos;t retry payments, so AXIOM created approval request <code className="font-mono text-xs">{data.approvalId}</code> and a Finance task for{" "}
         {data.count} eligible payments ({formatINR(data.amount)}). A Finance Manager approves it from{" "}

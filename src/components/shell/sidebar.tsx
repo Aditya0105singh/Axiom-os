@@ -7,7 +7,7 @@ import { AxiomMark } from "@/components/brand";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { NAV, type BadgeKey } from "./nav";
-import { EngineRing } from "@/components/automation/engine-ring";
+import { EngineRing } from "@/components/app/engine-ring";
 
 export type EngineStatus = { compiler: string; gateway: { mode: string; remaining: number }; database: "embedded" | "postgres"; paused?: boolean };
 
@@ -24,7 +24,7 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
       aria-label="Sidebar"
       className="sticky top-3 hidden h-[calc(100vh-24px)] w-[76px] shrink-0 flex-col items-center rounded-l-[28px] bg-sidebar py-4 text-sidebar-foreground md:flex"
     >
-      <Link href="/automation" aria-label="AXIOM OS home" className="mb-5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <Link href="/home" aria-label="AXIOM OS home" className="mb-5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <AxiomMark className="size-10" />
       </Link>
       <nav aria-label="Main" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden pt-1">

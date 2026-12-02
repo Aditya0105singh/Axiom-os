@@ -1,5 +1,5 @@
 /**
- * Automation hub: the kill switch really blocks writes, and autonomy levels are derived honestly.
+ * Kill switch: pausing writes really blocks every mutating step, and pauses end or reset correctly.
  */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, count, eq } from "drizzle-orm";
@@ -8,8 +8,6 @@ import { resetAndSeed } from "@/server/seed/load";
 import { getEngineControl, setEngineControl } from "@/server/services/control";
 import type { CurrentUser } from "@/server/auth/current-user";
 import { decideApproval, listApprovals, startRun, submitObjective } from "./pipeline";
-import { CAPABILITIES, getCapability } from "./registry";
-import { DOMAINS, capabilityAutonomy, domainAutonomy, domainOf } from "./domains";
 
 const FLAGSHIP = "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest";
 let finance: CurrentUser, ops: CurrentUser;
@@ -52,23 +50,5 @@ describe("kill switch", () => {
     await pause();
     await resetAndSeed(db);
     expect((await getEngineControl()).paused).toBe(false);
-  });
-});
-
-describe("autonomy levels", () => {
-  it("every registered capability belongs to exactly one domain", () => {
-    for (const c of CAPABILITIES) expect(domainOf(c.id), c.id).not.toBeNull();
-    const all = DOMAINS.flatMap((d) => d.capabilities);
-    expect(new Set(all).size).toBe(all.length);
-  });
-
-  it("money never moves above 'approve first', and reads never claim to write", () => {
-    expect(capabilityAutonomy(getCapability("payments.retry"))).toBe("approve_first");
-    for (const c of CAPABILITIES) {
-      const a = capabilityAutonomy(c);
-      if (!c.mutates && !c.approval) expect(["observe", "recommend"]).toContain(a);
-      expect(a).not.toBe("autonomous");
-    }
-    expect(domainAutonomy(DOMAINS.find((d) => d.id === "payments")!)).toBe("approve_first");
   });
 });

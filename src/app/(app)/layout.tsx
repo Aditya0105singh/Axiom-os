@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     paused: control.paused,
   };
   const paused = control.paused && (
-    <Link href="/automation" title={control.reason ?? undefined} className="inline-flex h-6 items-center gap-1.5 rounded-full bg-warning-soft px-2.5 text-[11px] font-medium text-warning">
+    <Link href="/settings?tab=sandbox" title={control.reason ?? undefined} className="inline-flex h-6 items-center gap-1.5 rounded-full bg-warning-soft px-2.5 text-[11px] font-medium text-warning">
       <span className="size-1.5 rounded-full bg-warning" aria-hidden /> Writes paused{control.byName ? ` by ${control.byName}` : ""}
     </Link>
   );
@@ -45,7 +45,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <Sidebar badges={{ approvals: pending, tasks }} engine={engine} footer={<UserMenu user={user} compact />} />
         <div className="relative flex min-w-0 flex-1 flex-col">
           <header className="z-20 flex h-14 items-center gap-2 px-4 md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:h-auto md:px-7 md:pt-[18px]">
-            <Link href="/automation" aria-label="AXIOM OS home" className="md:hidden">
+            <Link href="/home" aria-label="AXIOM OS home" className="md:hidden">
               <AxiomMark className="size-9" />
             </Link>
             <div className="hidden min-h-6 items-center gap-3 md:pointer-events-auto md:flex">

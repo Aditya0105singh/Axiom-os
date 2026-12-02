@@ -1,21 +1,17 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BadgeCheck, Check, CreditCard, FlaskConical, GitBranch, ListChecks, Lock, Boxes, ShieldCheck, Workflow } from "lucide-react";
-import { getCurrentUser, type CurrentUser } from "@/server/auth/current-user";
+import { ArrowRight, BadgeCheck, Check, FlaskConical, GitBranch, ListChecks, Lock, ShieldCheck, Workflow } from "lucide-react";
+import { getCurrentUser } from "@/server/auth/current-user";
 import { dbReady } from "@/server/db";
 import { getOverview } from "@/server/services/overview";
 import { paymentStats } from "@/server/services/payments";
 import { resolveRange } from "@/server/services/time";
-import { getAutomationOverview } from "@/server/services/automation";
 import { benchmarkState } from "@/engine/benchmark/runner";
 import { interactionStudy } from "@/engine/benchmark/interactions";
 import { INTENT_CASES } from "@/engine/benchmark/intent-cases";
 import { CHALLENGE_IDS } from "@/engine/benchmark/challenges";
-import { CAPABILITIES } from "@/engine/registry";
-import { AUTONOMY_SUMMARY, type Autonomy } from "@/engine/domains";
+import { CAPABILITIES, getCapability } from "@/engine/registry";
 import { AxiomWordmark } from "@/components/brand";
-import { AutonomyBar, StatusDot } from "@/components/automation/autonomy-bar";
-import { EngineRing } from "@/components/automation/engine-ring";
 import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -32,21 +28,24 @@ const PIPELINE = [
   { icon: BadgeCheck, title: "Verify", body: "Each step is checked against independent queries and recorded in the activity log and an Intent Passport." },
 ];
 
-/** The public preview is computed exactly like the signed-in hub, viewed as a read-only analyst. */
-const VISITOR: CurrentUser = { id: "visitor", name: "Visitor", email: "", role: "analyst", title: "Visitor" };
+const FLAGSHIP = "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest";
+/** The flagship workflow as the planner builds it for a Finance Manager (titles from the capability registry). */
+const WORKFLOW = ["payments.find_failed", "payments.diagnose", "payments.check_eligibility", "approvals.request_retry", "payments.retry", "payments.reconcile"].map((id) => {
+  const c = getCapability(id);
+  return { id, title: c.title, gate: c.approval };
+});
 
 const pill = "inline-flex h-10 items-center gap-2 rounded-full px-5 text-[14px] font-medium";
 
 export default async function Landing() {
   await dbReady();
-  const [user, bench, overview, stats, hub] = await Promise.all([getCurrentUser(), benchmarkState(), getOverview(), paymentStats(resolveRange("24h")), getAutomationOverview(VISITOR)]);
+  const [user, bench, overview, stats] = await Promise.all([getCurrentUser(), benchmarkState(), getOverview(), paymentStats(resolveRange("24h"))]);
   const study = interactionStudy({ eligible: stats.eligible, ineligible: stats.failed - stats.eligible, shortages: overview.kpis.shortages });
   const resolve = study.find((t) => t.id === "resolve")!;
   const latest = bench.latest;
   const holdout2 = latest?.intents.find((s) => s.set === "holdout2");
   const challengesPassed = latest?.challenges.filter((c) => c.passed).length;
-  const cta = user ? { href: "/automation", label: "Open your workspace" } : { href: "/login", label: "Launch the demo" };
-  const previewCards = hub.cards.filter((c) => c.id === "payments" || c.id === "stock");
+  const cta = user ? { href: "/home", label: "Open your workspace" } : { href: "/login", label: "Launch the demo" };
 
   return (
     <div className="min-h-screen bg-backdrop p-2 text-foreground sm:p-3">
@@ -92,23 +91,19 @@ export default async function Landing() {
               <p className="mt-4 text-[12px] text-muted-foreground">Three demo roles, no sign-up. Synthetic data; payments use a labelled sandbox gateway.</p>
             </div>
 
-            <div className="animate-in fade-in slide-in-from-bottom-4 duration-700" aria-label="Live preview of the automation hub">
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-700" aria-label="Live example: one objective becomes a verified workflow">
               <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                 <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live from the sandbox, right now
               </p>
               <div className="rounded-[24px] bg-card p-2.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.04]">
                 <div className="rounded-[18px] bg-hero p-5 text-hero-foreground">
-                  <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">
-                    <EngineRing paused={hub.control.paused} className="size-4" /> {hub.hero.domainsActive} of {hub.cards.length} domains active
-                  </p>
-                  <p className="mt-3 text-[16px] leading-snug">
-                    {stats.failed} payments failed in the last 24 hours. {stats.eligible} are safe to retry; the rest go to a person, with evidence.
-                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">You type one sentence</p>
+                  <p className="mt-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] text-[#111113]">&ldquo;{FLAGSHIP}&rdquo;</p>
                   <dl className="mt-4 grid grid-cols-3 gap-3">
                     {[
                       { l: "Failed · 24h", v: formatNumber(stats.failed) },
-                      { l: "Eligible", v: formatNumber(stats.eligible) },
-                      { l: "Awaiting a person", v: String(hub.hero.awaiting), accent: true },
+                      { l: "Safe to retry", v: formatNumber(stats.eligible) },
+                      { l: "To a person", v: formatNumber(stats.failed - stats.eligible), accent: true },
                     ].map((m) => (
                       <div key={m.l}>
                         <dt className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-hero-muted">{m.l}</dt>
@@ -117,29 +112,17 @@ export default async function Landing() {
                     ))}
                   </dl>
                 </div>
-                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-                  {previewCards.map((c) => (
-                    <div key={c.id} className="rounded-[18px] bg-background p-4">
-                      <div className="flex items-start justify-between">
-                        <span className="grid size-7 place-items-center rounded-lg bg-hero text-hero-foreground">{c.id === "payments" ? <CreditCard className="size-3.5" /> : <Boxes className="size-3.5" />}</span>
-                        <StatusDot kind={c.status.kind} count={c.status.count} />
-                      </div>
-                      <p className="mt-2.5 text-[13px] font-semibold">{c.title}</p>
-                      <dl className="mt-2 grid grid-cols-2 gap-2">
-                        {c.stats.map((s) => (
-                          <div key={s.label}>
-                            <dd className="text-[18px] font-medium leading-none tabular">{formatNumber(s.value)}</dd>
-                            <dt className="mt-1 text-[10.5px] text-muted-foreground">{s.label}</dt>
-                          </div>
-                        ))}
-                      </dl>
-                      <div className="mt-3 flex items-center justify-between text-[10.5px]">
-                        <span className="text-muted-foreground">Autonomy</span>
-                        <span className="font-medium">{AUTONOMY_SUMMARY[c.autonomy as Autonomy]}</span>
-                      </div>
-                      <AutonomyBar level={c.autonomyLevel} className="mt-1.5" />
-                    </div>
-                  ))}
+                <div className="mt-2.5 rounded-[18px] bg-background p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">AXIOM builds the shortest valid workflow</p>
+                  <ol className="mt-2.5 space-y-1.5">
+                    {WORKFLOW.map((w, i) => (
+                      <li key={w.id} className="flex items-center gap-2.5 text-[12.5px]">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-md bg-hero font-mono text-[10px] text-hero-foreground">{i + 1}</span>
+                        <span className="min-w-0 flex-1 truncate">{w.title}</span>
+                        <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium", w.gate ? "bg-brand-soft text-brand" : "bg-success-soft text-success")}>{w.gate ? "needs approval" : "verified"}</span>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               </div>
             </div>
@@ -211,7 +194,7 @@ export default async function Landing() {
               {[
                 ["Not a chatbot", "Intent enters through a command bar. The result is a changed workspace and real state, not a text reply."],
                 ["Never blind-retries money", "An ambiguous gateway timeout is reconciled first, so a payment is never charged twice."],
-                ["You set the limits", "Managers can lower how far each step may go; a sandbox replay shows the effect on real runs before publishing."],
+                ["Asks instead of guessing", "Unclear requests get a clarifying question; anything outside its capabilities gets a clear \u201cnot supported\u201d."],
               ].map(([t, d]) => (
                 <div key={t} className="rounded-[20px] border p-5">
                   <p className="flex items-center gap-2 text-[14px] font-semibold">

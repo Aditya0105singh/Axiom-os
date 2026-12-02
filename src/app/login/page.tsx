@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { BadgeCheck, GitBranch, ListChecks, Lock, ShieldCheck } from "lucide-react";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { AxiomWordmark } from "@/components/brand";
-import { EngineRing } from "@/components/automation/engine-ring";
+import { EngineRing } from "@/components/app/engine-ring";
 import { AccountPicker } from "./account-picker";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -17,7 +17,7 @@ const STEPS = [
 ];
 
 export default async function LoginPage() {
-  if (await getCurrentUser()) redirect("/automation");
+  if (await getCurrentUser()) redirect("/home");
   return (
     <main className="min-h-screen bg-backdrop p-2 sm:p-3">
       <div className="grid min-h-[calc(100vh-16px)] overflow-hidden rounded-[28px] bg-background shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04] sm:min-h-[calc(100vh-24px)] lg:grid-cols-[1.05fr_1fr]">

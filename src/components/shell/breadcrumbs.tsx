@@ -9,14 +9,6 @@ LABEL.set("/studio", { label: "Intent Studio", section: "AXIOM" });
 LABEL.set("/intentlens", { label: "IntentLens", section: "AXIOM" });
 LABEL.set("/settings", { label: "Settings", section: "System" });
 
-const SUB: Record<string, string> = {
-  payments: "Payment recovery",
-  escalations: "Escalations",
-  catalog: "Catalog insights",
-  stock: "Stock & replenishment",
-  reports: "Reports",
-  navigation: "Navigation",
-};
 
 /** Section › Page › record, derived from the route. Record ids render in mono. */
 export function Breadcrumbs() {
@@ -40,7 +32,7 @@ export function Breadcrumbs() {
       {rest.map((r, i) => (
         <span key={r} className="flex min-w-0 items-center gap-1">
           <span aria-hidden>/</span>
-          <span className={i === rest.length - 1 ? "truncate normal-case text-foreground/70" : "truncate"}>{(base === "/automation" && SUB[r]) || decodeURIComponent(r)}</span>
+          <span className={i === rest.length - 1 ? "truncate normal-case text-foreground/70" : "truncate"}>{decodeURIComponent(r)}</span>
         </span>
       ))}
     </nav>

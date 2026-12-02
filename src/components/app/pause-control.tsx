@@ -7,7 +7,7 @@ import { CircleCheck, Lock, PauseCircle, Play, ShieldCheck, TriangleAlert } from
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { pauseEngineAction, resumeEngineAction } from "@/app/actions/control";
 import { cn } from "@/lib/utils";
-import { pillSolid } from "./autonomy-bar";
+import { pillSolid } from "./pills";
 
 type Impact = { domains: number; queued: number; writers: string[] };
 

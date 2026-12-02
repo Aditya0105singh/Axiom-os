@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function signIn(page: Page, who: "Aarav Mehta" | "Priya Nair" | "Rohan Iyer" = "Aarav Mehta") {
   await page.goto("/login");
   await page.getByRole("button", { name: new RegExp(who) }).click();
-  await page.waitForURL("**/automation");
+  await page.waitForURL("**/home");
 }
 
 test("landing page is public and links to the demo", async ({ page }) => {
@@ -19,11 +19,20 @@ test("app pages require a session", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("sign-in lands on the automation hub with live domains", async ({ page }) => {
+test("sign-in lands on the intent-first Home with problem-statement examples", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Payment recovery" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Pause all writes|Resume writes/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you want to accomplish?" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "What do you want to accomplish?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Compare our top 3 best-selling headphones/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The shortest path" })).toBeVisible();
+});
+
+test("an objective typed on Home opens a planned workflow", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("textbox", { name: "What do you want to accomplish?" }).fill("show delivered orders from Pune");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/workspace/);
+  await expect(page.getByText(/Open Orders filtered to delivered, in Pune/).first()).toBeVisible();
 });
 
 test("overview shows live metrics and the action queue", async ({ page }) => {
@@ -71,7 +80,7 @@ test("analyst sees permission limits in settings", async ({ page }) => {
 
 test.describe("phone width", () => {
   test.use({ viewport: { width: 375, height: 812 } });
-  test("automation hub and overview have no horizontal scroll", async ({ page }) => {
+  test("home and overview have no horizontal scroll", async ({ page }) => {
     await signIn(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await page.goto("/overview");
@@ -92,17 +101,6 @@ test("activity log filters by domain and exports CSV", async ({ page }) => {
   for (const l of lines.slice(1)) expect(l).toMatch(/,(payments|approvals)\.[a-z_]+,/);
 });
 
-test("a manager can replay a draft automation policy in the sandbox", async ({ page }) => {
-  await signIn(page, "Priya Nair");
-  await page.goto("/settings?tab=ai");
-  await expect(page.getByRole("heading", { name: "Permissions by capability" })).toBeVisible();
-  await page.getByRole("radiogroup", { name: /Autonomy for Export report/ }).getByRole("radio", { name: "Recommend" }).click();
-  await page.getByRole("button", { name: "Test in sandbox" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Sandbox results" })).toBeVisible();
-  await expect(dialog.getByText("Export report:")).toBeVisible();
-  await dialog.getByRole("button", { name: "Keep editing" }).click();
-});
 
 test("command palette opens with Ctrl+K and previews an objective without running it", async ({ page }) => {
   await signIn(page);

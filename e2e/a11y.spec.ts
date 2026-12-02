@@ -2,12 +2,12 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 /** Automated accessibility checks (axe-core, WCAG 2.1 A/AA rules). Fails on serious or critical violations. */
-const PAGES = ["/automation", "/automation/payments", "/workspace", "/approvals", "/payments", "/orders", "/audit", "/settings", "/overview", "/executions"];
+const PAGES = ["/home", "/workspace", "/approvals", "/payments", "/orders", "/audit", "/settings", "/overview", "/executions"];
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: /Aarav Mehta/ }).click();
-  await page.waitForURL("**/automation");
+  await page.waitForURL("**/home");
 });
 
 for (const path of PAGES) {
@@ -34,9 +34,9 @@ test("landing and login have no serious accessibility violations", async ({ page
   }
 });
 
-test("dark theme has no serious contrast violations on the hub, a domain page and settings", async ({ page }) => {
+test("dark theme has no serious contrast violations on Home, Activity log and settings", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("theme", "dark"));
-  for (const path of ["/automation", "/automation/payments", "/settings"]) {
+  for (const path of ["/home", "/audit", "/settings"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(600);
@@ -47,7 +47,7 @@ test("dark theme has no serious contrast violations on the hub, a domain page an
 });
 
 test("keyboard users reach navigation with a visible focus ring", async ({ page }) => {
-  await page.goto("/automation");
+  await page.goto("/home");
   await page.waitForLoadState("networkidle");
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
   const focus = await page.evaluate(() => {

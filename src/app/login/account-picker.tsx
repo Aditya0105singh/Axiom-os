@@ -19,7 +19,7 @@ const ACCOUNTS = [
     id: "usr_ops",
     name: "Priya Nair",
     role: "Operations Manager",
-    can: "Draft restocks, approve ops actions, set automation limits",
+    can: "Draft restocks, approve operations actions",
     cannot: "Cannot retry or refund payments",
   },
   {

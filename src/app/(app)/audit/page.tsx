@@ -8,7 +8,7 @@ import { DOMAINS, SHORT_LABEL, domainOf, getDomain } from "@/engine/domains";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, Pagination } from "@/components/app/url-controls";
 import { FilterMenu, Totals } from "@/components/app/filter-menu";
-import { pillOutline } from "@/components/automation/autonomy-bar";
+import { pillOutline } from "@/components/app/pills";
 import { formatDateTime } from "@/lib/format";
 import { oneOf, pageParam, readParams, type RawSearchParams } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
@@ -99,7 +99,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
       {rows.length === 0 ? (
         <EmptyState icon={ScrollTextIcon} title="No activity" description={runId ? "This run has no recorded events." : "Run an objective from the Intent workspace to create some."} />
       ) : (
-        <div className="overflow-hidden rounded-[20px] border bg-background">
+        <div data-req="⑨ Audit trail" className="overflow-hidden rounded-[20px] border bg-background">
           <div className="hidden grid-cols-[170px_190px_minmax(0,1fr)_170px_160px] gap-4 border-b bg-card px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground lg:grid">
             <span>Domain</span>
             <span>Action</span>

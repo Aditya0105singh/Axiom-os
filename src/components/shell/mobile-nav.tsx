@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Command, CreditCard, Gauge, Hand, Menu } from "lucide-react";
+import { Command, CreditCard, Hand, House, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { AxiomWordmark } from "@/components/brand";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,7 @@ export function MobileNav({ trigger }: { trigger?: React.ReactNode }) {
 }
 
 const TABS = [
-  { href: "/automation", label: "Home", icon: Gauge },
+  { href: "/home", label: "Home", icon: House },
   { href: "/workspace", label: "Plan", icon: Command },
   { href: "/approvals", label: "Approvals", icon: Hand, badge: true },
   { href: "/payments", label: "Payments", icon: CreditCard },

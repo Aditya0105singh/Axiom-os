@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bot, Cpu, FlaskConical, Palette, ScrollText, UserRound, Users } from "lucide-react";
+import { Cpu, FlaskConical, Palette, ScrollText, UserRound, Users } from "lucide-react";
 import { db, schema } from "@/server/db";
 import { getEngineControl } from "@/server/services/control";
-import { getAutonomyPolicy, getPolicies } from "@/server/services/policy-settings";
+import { getPolicies } from "@/server/services/policy-settings";
 import { readParams, type RawSearchParams } from "@/lib/search-params";
-import { allowedLevels, effectiveLevel, EDITABLE } from "@/engine/autonomy-policy";
-import { DOMAINS, capabilityAutonomy, domainOf, getDomain } from "@/engine/domains";
-import { AiSettings } from "./ai-settings";
 import { Check, Minus } from "lucide-react";
 import { requireUser } from "@/server/auth/current-user";
 import { PERMISSIONS, ROLES, ROLE_LABEL, can } from "@/server/auth/permissions";
@@ -17,7 +14,8 @@ import { MAX_RETRIES, RETRYABLE_CODES } from "@/server/rules/payments";
 import { PageHeader } from "@/components/app/page-header";
 import { cn } from "@/lib/utils";
 import { eq } from "drizzle-orm";
-import { ResetDemo, ThemeChoice } from "./settings-controls";
+import { ApprovalPolicy, ResetDemo, ThemeChoice } from "./settings-controls";
+import { PauseControl } from "@/components/app/pause-control";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -45,7 +43,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 const TABS = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "team", label: "Team & roles", icon: Users },
-  { id: "ai", label: "AI & automation", icon: Bot },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "sandbox", label: "Sandbox", icon: FlaskConical },
   { id: "engine", label: "Engine", icon: Cpu },
@@ -83,44 +80,23 @@ function SettingsNav({ tab }: { tab: Tab }) {
 export default async function SettingsPage({ searchParams }: { searchParams: RawSearchParams }) {
   const user = await requireUser();
   const p = await readParams(searchParams);
-  const tab: Tab = (TABS.find((t) => t.id === p.tab)?.id ?? "ai") as Tab;
+  const tab: Tab = (TABS.find((t) => t.id === p.tab)?.id ?? "profile") as Tab;
   const llm = Boolean(process.env.GEMINI_API_KEY);
   const nav = <SettingsNav tab={tab} />;
 
-  if (tab === "ai") {
-    const [policy, policies, control, people, pending] = await Promise.all([
-      getAutonomyPolicy(),
-      getPolicies(),
-      getEngineControl(),
-      db.select({ name: schema.users.name, title: schema.users.title, role: schema.users.role }).from(schema.users),
-      db.select({ id: schema.approvals.id }).from(schema.approvals).where(eq(schema.approvals.decision, "pending")),
-    ]);
-    const caps = EDITABLE.map((c) => {
-      const d = domainOf(c.id);
-      return { id: c.id, title: c.title, domain: d ? getDomain(d)!.title : "", levels: allowedLevels(c), max: capabilityAutonomy(c), live: effectiveLevel(c, policy) };
-    });
-    // Approvers come from the permission each approval gate requires: whoever holds it can decide.
-    const holders = (perm: Parameters<typeof can>[1]) => people.filter((u) => can(u.role, perm) && can(u.role, "approvals.decide")).map((u) => ({ name: u.name, title: u.title }));
-    const approvers = [
-      ...CAPABILITIES.filter((c) => c.approval && c.permission).map((c) => ({ action: c.title, permission: c.permission!, who: holders(c.permission!) })),
-      // Handoffs created by "Hand retries to Finance" carry the retry permission as their requirement.
-      { action: "Retry handoffs from analysts", permission: "payments.retry", who: holders("payments.retry") },
-    ];
-    const writers = DOMAINS.filter((d) => d.capabilities.some((id) => EDITABLE.some((c) => c.id === id && c.mutates)));
-    return (
-      <div className="w-full">
-        <AiSettings
-          nav={nav}
-          caps={caps}
-          canEdit={can(user.role, "approvals.decide")}
-          paused={control.paused}
-          impact={{ domains: writers.length, queued: pending.length, writers: writers.map((d) => d.title) }}
-          approvers={approvers}
-          policies={policies}
-        />
-      </div>
-    );
-  }
+  const [policies, control, people, pending] = await Promise.all([
+    getPolicies(),
+    getEngineControl(),
+    db.select({ name: schema.users.name, title: schema.users.title, role: schema.users.role }).from(schema.users),
+    db.select({ id: schema.approvals.id }).from(schema.approvals).where(eq(schema.approvals.decision, "pending")),
+  ]);
+  // Approvers come from the permission each approval requires: whoever holds it (and can decide) may approve.
+  const holders = (perm: Parameters<typeof can>[1]) => people.filter((u) => can(u.role, perm) && can(u.role, "approvals.decide")).map((u) => `${u.name} (${u.title})`);
+  const approvers = [
+    ...CAPABILITIES.filter((c) => c.approval && c.permission).map((c) => ({ action: c.title, permission: c.permission!, who: holders(c.permission!) })),
+    { action: "Retry handoffs from analysts", permission: "payments.retry", who: holders("payments.retry") },
+  ];
+  const writers = CAPABILITIES.filter((c) => c.mutates).map((c) => c.title);
 
   return (
     <div className="w-full">
@@ -175,6 +151,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
           </table>
         </div>
       </Section>
+      <Section title="Approvals" description="Who can approve what, routed by the permission each approval requires, and the rules every decision follows.">
+        <dl className="divide-y rounded-[20px] bg-card px-4">
+          {approvers.map((a) => (
+            <Row key={a.action} label={a.action}>
+              {a.who.join(", ") || "Nobody"} <span className="font-mono text-[11px] text-muted-foreground">{a.permission}</span>
+            </Row>
+          ))}
+        </dl>
+        <div className="mt-3">
+          <ApprovalPolicy initial={policies.requireRejectReason} canEdit={can(user.role, "approvals.decide")} />
+        </div>
+      </Section>
             </>
           )}
           {tab === "appearance" && (
@@ -195,6 +183,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
         </dl>
         <div className="mt-3">
           <ResetDemo />
+        </div>
+      </Section>
+      <Section title="Pause all writes" description="A safety switch for the demo: while paused, every step that would change data is blocked and logged; reads, plans and previews keep working.">
+        <div className="flex items-center gap-3 rounded-[20px] bg-card px-4 py-3">
+          <p className="min-w-0 flex-1 text-sm">{control.paused ? `Writes paused${control.byName ? ` by ${control.byName}` : ""}${control.reason ? `: “${control.reason}”` : ""}` : "Writes are running"}</p>
+          <PauseControl variant="button" paused={control.paused} impact={{ domains: writers.length, queued: pending.length, writers }} />
         </div>
       </Section>
             </>
