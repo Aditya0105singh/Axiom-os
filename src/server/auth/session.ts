@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { SANDBOX_COOKIE, newSandboxId, signSandboxId, verifySandboxCookie } from "@/server/db/sandbox-id";
 
 export const SESSION_COOKIE = "axiom_session";
 const MAX_AGE_S = 60 * 60 * 12;
@@ -39,4 +40,23 @@ export async function readSessionUserId(): Promise<string | null> {
 
 export async function destroySession() {
   (await cookies()).delete(SESSION_COOKIE);
+}
+
+/**
+ * Gives this browser its own sandbox the first time it signs in, and keeps it across role switches and sign-outs,
+ * so a visitor can hand off as the Analyst and approve as Finance in the same data. Returns the sandbox id.
+ */
+export async function ensureSandboxCookie(): Promise<string> {
+  const jar = await cookies();
+  const existing = verifySandboxCookie(jar.get(SANDBOX_COOKIE)?.value);
+  if (existing) return existing;
+  const id = newSandboxId();
+  jar.set(SANDBOX_COOKIE, signSandboxId(id), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+  return id;
 }

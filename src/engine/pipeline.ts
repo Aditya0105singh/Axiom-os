@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import type { CurrentUser } from "@/server/auth/current-user";
 import { suggestionsFor } from "./suggestions";
+import { bindSandbox } from "@/server/db/sandbox-id";
 import { can, ROLE_LABEL, type Permission } from "@/server/auth/permissions";
 import type { RetryPreview } from "./runtime/retry";
 import { compileObjective } from "./providers";
@@ -120,13 +121,14 @@ export type ExecOpts = { schedule?: (job: () => Promise<void>) => void; paceMs?:
 
 async function launch(job: () => Promise<void>, opts: ExecOpts) {
   if (!opts.schedule) return job();
-  opts.schedule(async () => {
+  // The background job must keep using this visitor's sandbox, whatever context the scheduler runs it in.
+  opts.schedule(bindSandbox(async () => {
     try {
       await job();
     } catch (e) {
       console.error("[axiom] background run failed", e);
     }
-  });
+  }));
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

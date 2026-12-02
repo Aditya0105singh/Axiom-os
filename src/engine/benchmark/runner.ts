@@ -1,6 +1,6 @@
 import "server-only";
 import { count, desc, eq, and, sql } from "drizzle-orm";
-import { db, dbReady, schema, withIsolatedDb } from "@/server/db";
+import { db, dbReady, schema, sharedDb, withIsolatedDb } from "@/server/db";
 import { BENCH_SIZE, resetAndSeed } from "@/server/seed/load";
 import { ROLE_PERMISSIONS, ROLES, PERMISSIONS, can } from "@/server/auth/permissions";
 import { CAPABILITIES } from "../registry";
@@ -123,8 +123,8 @@ export async function runBenchmark(): Promise<BenchmarkSummary> {
     ...results.map((r) => ({ runId, caseId: r.id, category: `intent:${r.set}`, passed: r.passed, detail: { text: r.text, got: r.got, problems: r.problems }, durationMs: 0, createdAt: now })),
     ...challenges.map((c) => ({ runId, caseId: c.id, category: "challenge", passed: c.passed, detail: { actual: c.actual, evidence: c.evidence }, durationMs: c.durationMs, createdAt: now })),
   ];
-  for (let i = 0; i < rows.length; i += 200) await db.insert(schema.benchmarkResults).values(rows.slice(i, i + 200)).onConflictDoNothing();
-  await db.insert(schema.demoSettings).values({ key: "benchmark_latest", value: summary }).onConflictDoUpdate({ target: schema.demoSettings.key, set: { value: summary } });
+  for (let i = 0; i < rows.length; i += 200) await sharedDb.insert(schema.benchmarkResults).values(rows.slice(i, i + 200)).onConflictDoNothing();
+  await sharedDb.insert(schema.demoSettings).values({ key: "benchmark_latest", value: summary }).onConflictDoUpdate({ target: schema.demoSettings.key, set: { value: summary } });
   await setStatus({ state: "done", runId, startedAt, finishedAt: summary.finishedAt });
   return summary;
 }
@@ -132,12 +132,12 @@ export async function runBenchmark(): Promise<BenchmarkSummary> {
 type Status = { state: "idle" | "running" | "done" | "failed"; runId?: string; startedAt?: string; finishedAt?: string; step?: string; error?: string };
 
 async function setStatus(s: Status) {
-  await db.insert(schema.demoSettings).values({ key: "benchmark_status", value: s }).onConflictDoUpdate({ target: schema.demoSettings.key, set: { value: s } });
+  await sharedDb.insert(schema.demoSettings).values({ key: "benchmark_status", value: s }).onConflictDoUpdate({ target: schema.demoSettings.key, set: { value: s } });
 }
 
 export async function benchmarkState(): Promise<{ status: Status; latest: BenchmarkSummary | null }> {
   await dbReady();
-  const rows = await db.select().from(schema.demoSettings).where(sql`${schema.demoSettings.key} in ('benchmark_status', 'benchmark_latest')`);
+  const rows = await sharedDb.select().from(schema.demoSettings).where(sql`${schema.demoSettings.key} in ('benchmark_status', 'benchmark_latest')`);
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
   const status = (get("benchmark_status") as Status | undefined) ?? { state: "idle" };
   // A run that stopped reporting for 3 minutes is treated as failed (process died mid-benchmark).
@@ -154,7 +154,7 @@ export async function markBenchmarkFailed(error: string) {
 
 export async function recentBenchmarkRuns(limit = 5) {
   await dbReady();
-  return db
+  return sharedDb
     .select({ runId: schema.benchmarkResults.runId, n: count(), passed: sql<number>`count(*) filter (where ${schema.benchmarkResults.passed})::int`, at: sql<string>`max(${schema.benchmarkResults.createdAt})` })
     .from(schema.benchmarkResults)
     .groupBy(schema.benchmarkResults.runId)

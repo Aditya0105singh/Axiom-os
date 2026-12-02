@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { sql } from "drizzle-orm";
-import { db, dbReady, schema } from "@/server/db";
+import { sharedDb as db, dbReady, schema } from "@/server/db";
 
 /** Requests allowed per window for each guarded action. Keys are per client IP unless `global`. */
 export const LIMITS = {

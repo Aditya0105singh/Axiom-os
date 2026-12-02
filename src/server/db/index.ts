@@ -1,38 +1,139 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
-import { bootstrapDb, createDb, createIsolatedDb, migrateIsolated } from "./client";
+import { bootstrapDb, closeDb, createDb, createIsolatedDb, createSandboxDb, dropSandboxSchema, migrateIsolated, usingPglite } from "./client";
+import { currentSandboxId } from "./sandbox-id";
 
 export type DB = PostgresJsDatabase<typeof schema>;
 
-const g = globalThis as unknown as { __axiomDb?: DB; __axiomReady?: Promise<void> };
+type SandboxHandle = { db?: DB; ready: Promise<void>; lastUsed: number; seenWritten: number };
+const g = globalThis as unknown as { __axiomDb?: DB; __axiomReady?: Promise<void>; __axiomSandboxes?: Map<string, SandboxHandle> };
 const isolated = new AsyncLocalStorage<DB>();
+const sandboxes = (g.__axiomSandboxes ??= new Map());
 
-function real(): DB {
-  return isolated.getStore() ?? (g.__axiomDb ??= createDb());
+const shared = (): DB => (g.__axiomDb ??= createDb());
+
+export class SandboxNotReadyError extends Error {
+  constructor(id: string) {
+    super(`Sandbox ${id} is not ready yet; await dbReady() before querying.`);
+  }
 }
 
-/**
- * Lazily connected, process-wide database handle. Nothing connects at import time,
- * so build workers that only import modules never open the database. Inside `withIsolatedDb`
- * the same handle transparently points at a throwaway sandbox database.
- */
-export const db: DB = new Proxy({} as DB, {
-  get(_t, prop) {
-    const target = real() as unknown as Record<PropertyKey, unknown>;
-    const v = target[prop];
-    return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(target) : v;
-  },
-});
+function real(): DB {
+  const iso = isolated.getStore();
+  if (iso) return iso;
+  const id = currentSandboxId();
+  if (!id) return shared();
+  const h = sandboxes.get(id);
+  // Never fall back to the shared database for a sandboxed request: that would leak one visitor's writes to all.
+  if (!h?.db) throw new SandboxNotReadyError(id);
+  h.lastUsed = Date.now();
+  return h.db;
+}
 
-/** Resolves once the shared database is migrated and (for embedded PGlite) seeded. Idempotent. */
-export function dbReady(): Promise<void> {
-  if (isolated.getStore()) return Promise.resolve();
-  return (g.__axiomReady ??= bootstrapDb(real()).catch((e) => {
+const proxyOf = (pick: () => DB): DB =>
+  new Proxy({} as DB, {
+    get(_t, prop) {
+      const target = pick() as unknown as Record<PropertyKey, unknown>;
+      const v = target[prop];
+      return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  });
+
+/**
+ * Lazily connected database handle. Nothing connects at import time, so build workers that only import modules
+ * never open the database. It resolves, per call, to: a throwaway database inside `withIsolatedDb`; else the
+ * visitor's own sandbox (from the signed sandbox cookie); else the shared database.
+ */
+export const db: DB = proxyOf(real);
+/** Always the shared database: users, sandboxes, benchmark evidence, rate limits. */
+export const sharedDb: DB = proxyOf(shared);
+
+/**
+ * Resolves once the database for this code path is usable: the shared one migrated (and, for embedded PGlite,
+ * seeded), and the visitor's sandbox created and seeded on first use. Idempotent; cheap after the first call.
+ */
+export async function dbReady(): Promise<void> {
+  if (isolated.getStore()) return;
+  await (g.__axiomReady ??= bootstrapDb(shared()).catch((e) => {
     g.__axiomReady = undefined;
     throw e;
   }));
+  const id = currentSandboxId();
+  if (id) await ensureSandbox(id);
+}
+
+const SANDBOX_MAX = Number(process.env.SANDBOX_MAX) || (usingPglite() ? 8 : 200);
+
+async function evictIfNeeded() {
+  if (sandboxes.size <= SANDBOX_MAX) return;
+  const idle = [...sandboxes.entries()].filter(([, h]) => h.db).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+  for (const [id, h] of idle.slice(0, sandboxes.size - SANDBOX_MAX)) {
+    sandboxes.delete(id);
+    await closeDb(h.db!);
+  }
+}
+
+/** Creates (or reconnects to) a visitor sandbox. Concurrent callers share one creation. */
+export function ensureSandbox(id: string): Promise<void> {
+  const existing = sandboxes.get(id);
+  if (existing) {
+    existing.lastUsed = Date.now();
+    if (existing.db && Date.now() - existing.seenWritten > 60_000) {
+      existing.seenWritten = Date.now();
+      void sharedDb.update(schema.sandboxes).set({ lastSeenAt: new Date() }).where(eq(schema.sandboxes.id, id)).catch(() => {});
+    }
+    return existing.ready;
+  }
+  const h: SandboxHandle = { ready: Promise.resolve(), lastUsed: Date.now(), seenWritten: Date.now() };
+  h.ready = (async () => {
+    const now = new Date();
+    const [row] = await sharedDb.select().from(schema.sandboxes).where(eq(schema.sandboxes.id, id));
+    const { db: sdb, seeded } = await createSandboxDb(shared(), id);
+    // On Postgres a known sandbox keeps its data across server instances; PGlite sandboxes live in memory only
+    // (cloned from an already-seeded template).
+    const needsSeed = usingPglite() || !row;
+    if (needsSeed && !seeded) {
+      const { resetAndSeed } = await import("../seed/load");
+      await resetAndSeed(sdb, now);
+    }
+    await sharedDb
+      .insert(schema.sandboxes)
+      .values({ id, createdAt: now, lastResetAt: now, lastSeenAt: now })
+      .onConflictDoUpdate({ target: schema.sandboxes.id, set: needsSeed ? { lastResetAt: now, lastSeenAt: now } : { lastSeenAt: now } });
+    h.db = sdb;
+    await evictIfNeeded();
+  })().catch((e) => {
+    sandboxes.delete(id);
+    throw e;
+  });
+  sandboxes.set(id, h);
+  return h.ready;
+}
+
+/** Restores one sandbox's data, timestamps re-anchored to now. Other visitors are untouched. */
+export async function resetSandbox(id: string) {
+  await ensureSandbox(id);
+  const { resetAndSeed } = await import("../seed/load");
+  const r = await resetAndSeed(sandboxes.get(id)!.db!);
+  await sharedDb.update(schema.sandboxes).set({ lastResetAt: new Date(), lastSeenAt: new Date() }).where(eq(schema.sandboxes.id, id));
+  return r;
+}
+
+/** Deletes sandboxes nobody has used for `idleMs` (default 24 h). Returns the ids removed. */
+export async function dropIdleSandboxes(idleMs = 24 * 3_600_000) {
+  const { lt } = await import("drizzle-orm");
+  const old = await sharedDb.select({ id: schema.sandboxes.id }).from(schema.sandboxes).where(lt(schema.sandboxes.lastSeenAt, new Date(Date.now() - idleMs)));
+  for (const { id } of old) {
+    const h = sandboxes.get(id);
+    sandboxes.delete(id);
+    if (h?.db) await closeDb(h.db);
+    await dropSandboxSchema(shared(), id);
+    await sharedDb.delete(schema.sandboxes).where(eq(schema.sandboxes.id, id));
+  }
+  return old.map((o) => o.id);
 }
 
 /**

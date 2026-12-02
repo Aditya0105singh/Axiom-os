@@ -132,7 +132,7 @@ export function PauseControl({ paused, impact, variant = "button" }: { paused: b
               placeholder="e.g. Gateway is returning timeouts; checking with the bank before more retries."
               className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring focus:ring-3 focus:ring-ring/20"
             />
-            <p className="mt-1.5 text-xs text-muted-foreground">Everyone signed in sees a “Writes paused” banner with this reason until writes resume.</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">Every role in your sandbox sees a “Writes paused” banner with this reason until writes resume. Other visitors are not affected.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t pt-4 sm:flex-nowrap">
             <span className="mr-auto inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">

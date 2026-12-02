@@ -343,3 +343,11 @@ export const rateLimits = pgTable("rate_limits", {
   windowStart: ts("window_start").notNull(),
   count: integer("count").notNull(),
 });
+
+/** Visitor sandboxes (shared database only): each one is a private copy of the scenario data. */
+export const sandboxes = pgTable("sandboxes", {
+  id: text("id").primaryKey(),
+  createdAt: ts("created_at").notNull(),
+  lastResetAt: ts("last_reset_at").notNull(),
+  lastSeenAt: ts("last_seen_at").notNull(),
+});

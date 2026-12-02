@@ -4,6 +4,8 @@ import { Cpu, FlaskConical, Palette, ScrollText, UserRound, Users } from "lucide
 import { db, schema } from "@/server/db";
 import { getEngineControl } from "@/server/services/control";
 import { getPolicies } from "@/server/services/policy-settings";
+import { getSandboxInfo } from "@/server/services/sandbox";
+import { formatDateTime } from "@/lib/format";
 import { readParams, type RawSearchParams } from "@/lib/search-params";
 import { Check, Minus } from "lucide-react";
 import { requireUser } from "@/server/auth/current-user";
@@ -84,11 +86,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
   const llm = Boolean(process.env.GEMINI_API_KEY);
   const nav = <SettingsNav tab={tab} />;
 
-  const [policies, control, people, pending] = await Promise.all([
+  const [policies, control, people, pending, sandbox] = await Promise.all([
     getPolicies(),
     getEngineControl(),
     db.select({ name: schema.users.name, title: schema.users.title, role: schema.users.role }).from(schema.users),
     db.select({ id: schema.approvals.id }).from(schema.approvals).where(eq(schema.approvals.decision, "pending")),
+    getSandboxInfo(),
   ]);
   // Approvers come from the permission each approval requires: whoever holds it (and can decide) may approve.
   const holders = (perm: Parameters<typeof can>[1]) => people.filter((u) => can(u.role, perm) && can(u.role, "approvals.decide")).map((u) => `${u.name} (${u.title})`);
@@ -174,8 +177,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Raw
           )}
           {tab === "sandbox" && (
             <>
-      <Section title="Sandbox" description="Everything here is synthetic. Resetting restores payments, tasks, approvals and workflow history for everyone using this demo.">
+      <Section
+        title="Your sandbox"
+        description={
+          sandbox.id
+            ? "This browser has its own copy of the data. Your runs, approvals, resets and paused writes never affect other visitors, and theirs never affect you. Switching roles keeps the same sandbox."
+            : "This session uses the shared demo data. Sign out and in again to get a private sandbox."
+        }
+      >
         <dl className="divide-y rounded-[20px] bg-card px-4">
+          <Row label="Sandbox">{sandbox.id ? <span className="font-mono text-xs">{sandbox.id}</span> : "Shared demo data"}</Row>
+          {sandbox.createdAt && <Row label="Created">{formatDateTime(sandbox.createdAt)}</Row>}
+          {sandbox.lastResetAt && <Row label="Last reset">{formatDateTime(sandbox.lastResetAt)}</Row>}
+          {sandbox.seededAt && <Row label="Data generated">{formatDateTime(sandbox.seededAt)} (timestamps relative to this moment)</Row>}
+          <Row label="Writes">{control.paused ? "Paused in this sandbox" : "Running"}</Row>
+          <Row label="Idle cleanup">Removed after 24 hours without use</Row>
           <Row label="Data">Seeded, fictional brands, INR, timestamps re-anchored to now</Row>
           <Row label="Payment gateway">Simulated sandbox with deterministic outcomes and fault injection</Row>
           <Row label="Retryable failure codes">{[...RETRYABLE_CODES].map((c) => c.replace(/_/g, " ")).join(", ")}</Row>
