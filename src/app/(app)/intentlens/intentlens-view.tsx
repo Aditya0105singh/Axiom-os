@@ -1,6 +1,7 @@
 "use client";
 
 import "@xyflow/react/dist/base.css";
+import { SearchTrigger } from "@/components/shell/search-trigger";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Background, Controls, ReactFlow } from "@xyflow/react";
@@ -67,7 +68,7 @@ export function IntentLensView({ data, baseline, role }: { data: StudioData; bas
 
   return (
     <div className="-mx-4 -mb-8 -mt-2 flex h-[calc(100vh-56px)] flex-col md:-mx-7 md:mt-0 md:h-[calc(100vh-24px-46px)]">
-      <header className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 pb-2.5 md:pl-7 md:pr-[380px] md:pt-0">
+      <header className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 pb-2.5 md:pl-7 md:pr-[110px] md:pt-0">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[15px] font-semibold">{data.objective}</h1>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -80,6 +81,7 @@ export function IntentLensView({ data, baseline, role }: { data: StudioData; bas
         <Link href={`/workspace?q=${encodeURIComponent(data.objective)}`} className="inline-flex h-8 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/85">
           Review & run
         </Link>
+        <SearchTrigger className="ml-auto hidden md:flex" />
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">

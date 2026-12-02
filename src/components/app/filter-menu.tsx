@@ -27,10 +27,9 @@ export function FilterMenu({ base, params, name, label, options }: { base: strin
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-full border bg-background pl-3 pr-2 text-[12px] transition-colors hover:bg-muted data-[state=open]:bg-muted",
-          active && "border-foreground/25",
+          "inline-flex h-8 items-center gap-1.5 rounded-full bg-muted pl-3 pr-2 text-[12px] transition-colors hover:bg-accent data-[state=open]:bg-accent",
+          active && "bg-background ring-1 ring-foreground/20",
         )}
-        aria-label={`${label}: ${current.label}`}
       >
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium">

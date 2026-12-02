@@ -71,7 +71,7 @@ export function Pagination({ base, params, page, pageSize, total }: { base: stri
             <ChevronLeft className="size-3.5" /> Previous
           </Link>
         ) : (
-          <span className={cn(btn, "pointer-events-none opacity-40")}>
+          <span aria-disabled="true" className={cn(btn, "pointer-events-none border-dashed text-muted-foreground")}>
             <ChevronLeft className="size-3.5" /> Previous
           </span>
         )}
@@ -83,7 +83,7 @@ export function Pagination({ base, params, page, pageSize, total }: { base: stri
             Next <ChevronRight className="size-3.5" />
           </Link>
         ) : (
-          <span className={cn(btn, "pointer-events-none opacity-40")}>
+          <span aria-disabled="true" className={cn(btn, "pointer-events-none border-dashed text-muted-foreground")}>
             Next <ChevronRight className="size-3.5" />
           </span>
         )}

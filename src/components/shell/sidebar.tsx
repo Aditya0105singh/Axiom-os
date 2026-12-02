@@ -45,11 +45,11 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
                           aria-label={badge ? `${item.label}, ${badge} pending` : item.label}
                           className={cn(
                             "relative grid size-10 place-items-center rounded-[13px] transition-colors",
-                            "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                            "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                             active && "bg-sidebar-accent text-sidebar-accent-foreground",
                           )}
                         >
-                          <item.icon className="size-5" strokeWidth={active ? 2.1 : 1.8} />
+                          <item.icon className="size-5" strokeWidth={active ? 2.3 : 2} />
                           {!!badge && (
                             <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-sidebar tabular" aria-hidden>
                               {badge > 99 ? "99+" : badge}
@@ -90,6 +90,7 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
           <TooltipTrigger asChild>
             <span
               tabIndex={0}
+              role="img"
               aria-label={`Engine ${engine.paused ? "paused" : "running"} · ${engine.compiler} · ${gatewayLabel} · ${engine.database === "embedded" ? "embedded Postgres" : "Postgres"}`}
               className="grid size-10 place-items-center rounded-full bg-hero shadow-sm"
             >

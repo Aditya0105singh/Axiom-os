@@ -25,11 +25,15 @@ export function CountUp({ value, decimals = 0, suffix = "", duration = 700 }: { 
   }, [value, duration]);
   const text = shown.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return (
-    <span aria-label={`${value.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`}>
+    <>
       <span aria-hidden>
         {text}
         {suffix}
       </span>
-    </span>
+      <span className="sr-only">
+        {value.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}
+        {suffix}
+      </span>
+    </>
   );
 }

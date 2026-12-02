@@ -88,7 +88,7 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
                 { l: "Steps today", v: t.total, hint: `${d.capabilities.length} capabilities` },
                 { l: "Succeeded", v: t.succeeded, hint: t.total ? `${Math.round((t.succeeded / t.total) * 100)}% of today` : "none yet", cls: "text-success" },
                 { l: "Failed or blocked", v: t.failed, hint: "reasons in the audit trail" },
-                { l: "Waiting", v: t.waiting, hint: t.waiting === 1 ? "approval on a person" : "approvals on a person", cls: "text-warning" },
+                { l: "Waiting", v: t.waiting, hint: t.oldestMin != null ? `oldest ${t.oldestMin < 60 ? `${t.oldestMin} min` : `${Math.round(t.oldestMin / 60)} h`}` : "nothing waiting", cls: "text-warning" },
               ].map((m) => (
                 <div key={m.l}>
                   <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{m.l}</dt>
@@ -136,7 +136,7 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
                           key={a}
                           className={cn(
                             "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1",
-                            a === c.autonomy ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground/70",
+                            a === c.autonomy ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground",
                           )}
                         >
                           {a === "approve_first" && <Lock className="size-2.5" />}

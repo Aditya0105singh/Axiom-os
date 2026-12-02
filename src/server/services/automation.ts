@@ -183,7 +183,7 @@ export async function getDomainDetail(id: string, user: CurrentUser) {
       .from(workflowSteps)
       .where(and(inArray(workflowSteps.capability, ids), gte(workflowSteps.startedAt, since)))
       .orderBy(desc(workflowSteps.startedAt)),
-    db.select({ runId: approvals.runId, decision: approvals.decision }).from(approvals),
+    db.select({ runId: approvals.runId, decision: approvals.decision, createdAt: approvals.createdAt }).from(approvals),
   ]);
   const policy = await getAutonomyPolicy();
   const gated = new Set(approvalRows.map((a) => a.runId));
@@ -192,7 +192,10 @@ export async function getDomainDetail(id: string, user: CurrentUser) {
   const succeeded = todays.filter((s) => s.status === "succeeded").length;
   const failed = todays.filter((s) => s.status === "failed" || s.status === "blocked").length;
   // Waiting = approvals still pending for runs that touched this domain today (one per run, not per step).
-  const waiting = new Set(todays.filter((s) => pendingRuns.has(s.runId)).map((s) => s.runId)).size;
+  const waitingRuns = new Set(todays.filter((s) => pendingRuns.has(s.runId)).map((s) => s.runId));
+  const waiting = waitingRuns.size;
+  const oldest = approvalRows.filter((a) => a.decision === "pending" && waitingRuns.has(a.runId)).reduce<Date | null>((m, a) => (!m || a.createdAt < m ? a.createdAt : m), null);
+  const oldestMin = oldest ? Math.max(1, Math.round((Date.now() - oldest.getTime()) / 60_000)) : null;
 
   // Actions per day, last 30 days: automatic vs part of a run that needed approval.
   const days: { day: string; automatic: number; approval: number }[] = [];
@@ -232,7 +235,7 @@ export async function getDomainDetail(id: string, user: CurrentUser) {
       mutates: c.mutates,
       lastRun: steps.find((s) => s.capability === c.id)?.startedAt?.toISOString() ?? null,
     })),
-    today: { total: todays.length, succeeded, failed, waiting },
+    today: { total: todays.length, succeeded, failed, waiting, oldestMin },
     days,
     decisions: runs.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), gated: gated.has(r.id), pending: pendingRuns.has(r.id) })),
     role: user.role,

@@ -35,7 +35,7 @@ export type SpecAction = { label: string; href: string; external?: boolean };
 export type WorkspaceSpec = {
   version: 1;
   domain: "payments" | "products" | "reports" | "inventory" | "navigation";
-  phase: "planned" | "awaiting_approval" | "completed" | "stopped";
+  phase: "planned" | "running" | "awaiting_approval" | "completed" | "stopped";
   title: string;
   subtitle: string;
   layout: "plan_first" | "results_first";
@@ -101,11 +101,13 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
 
   const phase: WorkspaceSpec["phase"] = !run
     ? "planned"
-    : run.status === "awaiting_approval"
-      ? "awaiting_approval"
-      : run.status === "succeeded"
-        ? "completed"
-        : "stopped";
+    : run.status === "running"
+      ? "running"
+      : run.status === "awaiting_approval"
+        ? "awaiting_approval"
+        : run.status === "succeeded"
+          ? "completed"
+          : "stopped";
 
   // 1. Phase decides the arrangement.
   if (phase === "planned") {
@@ -189,7 +191,9 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
   const subtitle =
     phase === "planned"
       ? `${plan.steps.length} steps planned · review, then run`
-      : phase === "awaiting_approval"
+      : phase === "running"
+        ? `Running · ${run!.steps.filter((s) => s.status === "succeeded").length} of ${run!.steps.length} steps done and verified so far`
+        : phase === "awaiting_approval"
         ? "Paused for approval · nothing has been charged"
         : phase === "completed"
           ? "Completed and verified against the database"

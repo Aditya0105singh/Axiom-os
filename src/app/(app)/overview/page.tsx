@@ -86,9 +86,10 @@ export default async function OverviewPage() {
         suggestions={["Investigate failed payments in the last 24 hours", "Compare our top 3 best-selling headphones by revenue and rating", "Prepare last month's sales report and export it", "Which products can't fulfil paid orders?"]}
       />
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-[20px] bg-card lg:grid-cols-4">
+      <div className="grid grid-cols-2 overflow-hidden rounded-[20px] bg-card lg:grid-cols-4">
         {metrics.map((m, i) => (
           <Link key={m.label} href={m.href} className={cn("group block px-4 py-3 transition-colors hover:bg-background", i % 2 === 1 && "border-l", i >= 2 && "border-t lg:border-t-0", i >= 1 && "lg:border-l")}>
+            <dl>
             <dt className="text-xs text-muted-foreground">{m.label}</dt>
             <dd className="mt-1 flex items-end justify-between gap-2">
               <span className={cn("text-[26px] font-semibold leading-none tracking-tight tabular", m.tone === "danger" && "text-destructive", m.tone === "warning" && "text-warning")}>{m.value}</span>
@@ -103,9 +104,10 @@ export default async function OverviewPage() {
               )}
               <span className="truncate">{m.hint}</span>
             </dd>
+            </dl>
           </Link>
         ))}
-      </dl>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section className="min-w-0 rounded-[20px] bg-card p-4">

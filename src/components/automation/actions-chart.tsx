@@ -14,7 +14,7 @@ export function ActionsChart({ days }: { days: Day[] }) {
   const total = days.reduce((a, d) => a + d.automatic + d.approval, 0);
   return (
     <div>
-      <div className="relative flex h-[120px] items-end gap-[5px]" role="img" aria-label={`${total} actions in the last 30 days`} onMouseLeave={() => setHover(null)}>
+      <div className="relative flex h-[120px] items-end gap-[5px]" role="group" aria-label={`Actions per day, ${total} in the last 30 days`} onMouseLeave={() => setHover(null)}>
         {days.map((d, i) => {
           const n = d.automatic + d.approval;
           return (

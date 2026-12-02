@@ -109,7 +109,7 @@ export default async function AutomationPage() {
               {o.asks.slice(0, 5).map((t) => (
                 <li key={t.label} className="flex items-center gap-2">
                   <Lock className="size-3 text-brand" /> {t.label}
-                  {t.tag && <span className="rounded bg-white/10 px-1 text-[10px] text-hero-muted">{t.tag}</span>}
+                  {t.tag && <span className="rounded bg-white/10 px-1 text-[10px] text-hero-foreground/85">{t.tag}</span>}
                 </li>
               ))}
             </ul>
@@ -126,7 +126,7 @@ export default async function AutomationPage() {
           >
             <Link href={`/automation/${c.id}`} className="group flex h-full flex-col rounded-[20px] bg-card px-4 pb-4 pt-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:bg-background hover:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.3)] hover:ring-1 hover:ring-border active:translate-y-0">
               <div className="flex items-start justify-between">
-                <span className="grid size-7 place-items-center rounded-lg bg-hero text-hero-foreground [&_svg]:size-3.5">{ICON[c.id]}</span>
+                <span className="grid size-8 place-items-center rounded-lg bg-hero text-hero-foreground [&_svg]:size-4">{ICON[c.id]}</span>
                 <StatusDot kind={c.status.kind} count={c.status.count} />
               </div>
               <h2 className="mt-2.5 text-[14px] font-semibold">{c.title}</h2>

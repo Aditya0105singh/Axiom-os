@@ -99,7 +99,15 @@ export function ApprovalsInbox({
         {!selected ? (
           <p className="py-16 text-center text-sm text-muted-foreground">{selectedId ? "This approval no longer exists (demo data may have been reset)." : "Select an approval to see its preview."}</p>
         ) : (
-          <Detail a={selected} outcome={outcomes[selected.childRunId ?? selected.runId]} onDecided={() => router.refresh()} />
+          <Detail
+            a={selected}
+            outcome={outcomes[selected.childRunId ?? selected.runId]}
+            onDecided={() => {
+              // Keep the decided approval on screen (with its result and the approver's run), not the next pending one.
+              router.replace(href({ f: "all", id: selected.id }), { scroll: false });
+              router.refresh();
+            }}
+          />
         )}
       </section>
     </div>

@@ -100,7 +100,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
         <EmptyState icon={ScrollTextIcon} title="No activity" description={runId ? "This run has no recorded events." : "Run an objective from the Intent workspace to create some."} />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
-          <div className="hidden grid-cols-[170px_190px_minmax(0,1fr)_170px_160px] gap-4 border-b px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground lg:grid">
+          <div className="hidden grid-cols-[170px_190px_minmax(0,1fr)_170px_160px] gap-4 border-b bg-card px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground lg:grid">
             <span>Domain</span>
             <span>Action</span>
             <span>Reason</span>
@@ -115,7 +115,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
                 <li key={e.id}>
                   <details className="group">
                     <summary className="grid cursor-pointer list-none grid-cols-1 gap-x-4 gap-y-1 px-4 py-3 text-[13px] hover:bg-muted/35 lg:grid-cols-[170px_190px_minmax(0,1fr)_170px_160px] lg:items-center [&::-webkit-details-marker]:hidden">
-                      <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-medium", d ? "text-brand" : "text-muted-foreground")}>
+                      <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-medium", d ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground")}>
                         <span className={cn("size-1.5 rounded-full", d ? "bg-brand" : "bg-muted-foreground/50")} aria-hidden />
                         {d ? getDomain(d)!.title : "System"}
                       </span>

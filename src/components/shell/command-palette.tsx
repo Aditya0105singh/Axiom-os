@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
-import { CircleHelp, Search, Sparkles, SunMoon, TriangleAlert, Ban } from "lucide-react";
+import { CircleHelp, Sparkles, SunMoon, TriangleAlert, Ban } from "lucide-react";
 import { previewObjectiveAction } from "@/app/actions/intent";
 import { cn } from "@/lib/utils";
 import {
@@ -16,6 +16,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { NAV } from "./nav";
+import { OPEN_PALETTE_EVENT, SearchTrigger } from "./search-trigger";
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -50,8 +51,13 @@ export function CommandPalette() {
         setOpen((o) => !o);
       }
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_PALETTE_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_PALETTE_EVENT, onOpen);
+    };
   }, []);
 
   const run = (fn: () => void) => {
@@ -68,16 +74,8 @@ export function CommandPalette() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Search or describe an objective"
-        className="flex h-9 w-9 items-center gap-2 rounded-full bg-muted px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:w-64 sm:px-3.5"
-      >
-        <Search className="size-4 shrink-0" />
-        <span className="hidden min-w-0 flex-1 truncate text-left sm:inline">Search pages or plan…</span>
-        <kbd className="hidden rounded-md bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">⌘K</kbd>
-      </button>
+      {/* Phones: the shell shows search. Desktop: each title row (PageHeader, canvas toolbars) shows its own. */}
+      <SearchTrigger className="md:hidden" />
       <CommandDialog open={open} onOpenChange={setOpen} title="Command palette" description="Navigate or run a command">
         <CommandInput placeholder="What would you like to accomplish? Or jump to a page…" value={query} onValueChange={setQuery} />
         <CommandList>

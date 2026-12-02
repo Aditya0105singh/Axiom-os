@@ -15,9 +15,10 @@ const DOMAIN_ICON = { payments: CreditCard, products: Package, reports: FileText
 
 const PHASE: Record<WorkspaceSpec["phase"], [string, string]> = {
   planned: ["Planned", "bg-accent text-accent-foreground"],
+  running: ["Running", "bg-hero text-hero-foreground"],
   awaiting_approval: ["Awaiting approval", "bg-info-soft text-info"],
   completed: ["Verified", "bg-success-soft text-success"],
-  stopped: ["Stopped", "bg-warning-soft"],
+  stopped: ["Stopped", "bg-warning-soft text-warning"],
 };
 
 const TONE: Record<string, string> = {
