@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/server/auth/current-user";
 import { db, schema } from "@/server/db";
-import { getStudio, latestPlanFor } from "@/server/services/studio";
+import { getStudio, latestPlanFor, recentPlansFor } from "@/server/services/studio";
 import { simulateScenario } from "@/engine/counterfactual";
 import { EmptyState } from "@/components/app/url-controls";
 import { readParams, type RawSearchParams } from "@/lib/search-params";
 import { IntentLensView } from "./intentlens-view";
+import { TryFlagship } from "./try-flagship";
 
 export const metadata: Metadata = { title: "IntentLens" };
 
@@ -26,13 +27,9 @@ export default async function IntentLensPage({ searchParams }: { searchParams: R
       <div className="mx-auto max-w-xl pt-10">
         <EmptyState
           icon={TelescopeIcon}
-          title="No plan to analyse yet"
-          description="IntentLens compares the workflows AXIOM considered for one of your objectives and re-plans it under hypothetical conditions, without changing any data."
-          action={
-            <Link href="/workspace" className="mt-2 inline-flex h-8 items-center rounded-lg bg-primary px-3 text-sm text-primary-foreground">
-              Plan an objective
-            </Link>
-          }
+          title="Try IntentLens on the flagship objective"
+          description="IntentLens re-plans one of your objectives under hypothetical conditions (gateway down, no approver, an amount cap, another role) and shows exactly what would change and why. It never writes data."
+          action={<TryFlagship />}
         />
       </div>
     );
@@ -65,6 +62,6 @@ export default async function IntentLensPage({ searchParams }: { searchParams: R
       </div>
     );
   }
-  const baseline = await simulateScenario(user, planId, {});
-  return <IntentLensView key={planId} data={data} baseline={baseline} role={user.role} />;
+  const [baseline, recent] = await Promise.all([simulateScenario(user, planId, {}), recentPlansFor(user.id)]);
+  return <IntentLensView key={planId} data={data} baseline={baseline} role={user.role} recent={recent.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }))} />;
 }

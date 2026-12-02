@@ -1,222 +1,215 @@
 "use client";
 
-import "@xyflow/react/dist/base.css";
-import { SearchTrigger } from "@/components/shell/search-trigger";
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Background, Controls, ReactFlow } from "@xyflow/react";
-import { ArrowUpRight, Ban, BadgeCheck, Loader2, RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Ban, CircleCheck, CircleSlash, Database, Loader2, Minus, Plus, RotateCcw, ShieldCheck, TriangleAlert, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { simulateScenarioAction } from "@/app/actions/intent";
-import type { Scenario, ScenarioResult } from "@/engine/counterfactual";
+import type { OutcomeClass, Scenario, ScenarioResult, ScenarioSide } from "@/engine/counterfactual";
 import type { StudioData } from "@/server/services/studio";
-import { getCapability, isRegistered } from "@/engine/registry";
-import { buildGraph } from "@/components/intent/graph-model";
-import { nodeTypes } from "@/components/intent/cap-node";
-import { formatDateTime, formatINR } from "@/lib/format";
+import { SearchTrigger } from "@/components/shell/search-trigger";
+import { formatDateTime, formatINR, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Candidate = { key: string; label: string; steps: string[]; cost: number; valid: boolean; approvals: number; note: string };
-
 const ROLE_LABEL: Record<string, string> = { analyst: "Operations Analyst", ops_manager: "Operations Manager", finance_manager: "Finance Manager" };
-const approvalsIn = (steps: string[]) => steps.filter((s) => isRegistered(s) && getCapability(s).approval).length;
+const CAP_MIN = 10_000;
+const CAP_MAX = 200_000;
+const CAP_STEP = 5_000;
 
-export function IntentLensView({ data, baseline, role }: { data: StudioData; baseline: ScenarioResult; role: string }) {
+type Recent = { planId: string; text: string; createdAt: string };
+
+export function IntentLensView({ data, baseline, role, recent }: { data: StudioData; baseline: ScenarioResult; role: string; recent: Recent[] }) {
+  const router = useRouter();
   const [scenario, setScenario] = useState<Scenario>({});
-  const [cap, setCap] = useState("");
+  const [cap, setCap] = useState(CAP_MAX);
   const [result, setResult] = useState<ScenarioResult>(baseline);
   const [pending, start] = useTransition();
-  const [candidate, setCandidate] = useState("chosen");
   const payment = data.goal === "resolve_payment_failures" || data.goal === "investigate_payment_failures";
   const active = Object.values(scenario).some((v) => v !== undefined);
 
-  const candidates: Candidate[] = useMemo(() => {
-    const chosen = data.plan.steps.map((s) => s.capability);
-    const list: Candidate[] = [
-      { key: "chosen", label: "Selected plan", steps: chosen, cost: data.plan.cost, valid: data.plan.unmet.length === 0, approvals: approvalsIn(chosen), note: data.plan.unmet.length ? "Partial: some requirements can't be met" : "Cheapest valid path" },
-      ...data.plan.alternatives.map((a, i) => ({ key: `alt${i}`, label: `Alternative ${i + 1}`, steps: a.steps, cost: a.cost, valid: true, approvals: approvalsIn(a.steps), note: a.reason })),
-    ];
-    return list;
-  }, [data]);
-  const rejected = data.plan.pruned.filter((p) => p.reason === "Not permitted");
-
   const run = (next: Scenario) => {
     setScenario(next);
+    if (!Object.values(next).some((v) => v !== undefined)) {
+      setResult(baseline);
+      return;
+    }
     start(async () => {
       const r = await simulateScenarioAction(data.planId, next);
       if ("error" in r) toast.error(r.error);
       else setResult(r.ok);
     });
   };
-
-  const graph = useMemo(() => {
-    if (active) {
-      const hypo = result.hypothetical.steps.map((s) => s.capability);
-      const base = result.baseline.steps.map((s) => s.capability);
-      return buildGraph(
-        { steps: hypo.filter((s) => base.includes(s)).map((capability) => ({ capability })), pruned: result.hypothetical.pruned },
-        null,
-        { extra: [...hypo.filter((s) => !base.includes(s)).map((capability) => ({ capability, role: "added" as const })), ...base.filter((s) => !hypo.includes(s)).map((capability) => ({ capability, role: "removed" as const }))] },
-      );
-    }
-    const c = candidates.find((x) => x.key === candidate) ?? candidates[0];
-    return buildGraph({ steps: c.steps.map((capability) => ({ capability })), alternatives: data.plan.alternatives.filter((a) => a.steps.join() !== c.steps.join()), pruned: data.plan.pruned }, null);
-  }, [active, result, candidate, candidates, data.plan]);
+  const reset = () => {
+    setCap(CAP_MAX);
+    run({});
+  };
 
   const b = result.baseline;
   const h = result.hypothetical;
+  const removed = new Set(result.diff.removed);
+  const added = new Set(result.diff.added);
+  const struck = h.pruned.filter((p) => p.reason === "Not permitted" || p.reason === "Unavailable in scenario");
 
   return (
-    <div className="-mx-4 -mb-8 -mt-2 flex h-[calc(100vh-56px)] flex-col md:-mx-7 md:mt-0 md:h-[calc(100vh-24px-46px)]">
-      <header className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 pb-2.5 md:pl-7 md:pr-[110px] md:pt-0">
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[15px] font-semibold">{data.objective}</h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            <span className="font-mono">{data.planId}</span> · state snapshot {formatDateTime(result.snapshotAt)} · planned as {ROLE_LABEL[role]} · {data.plan.steps.length} actions, cost {data.plan.cost}
+          <p className="text-xs font-medium text-muted-foreground">IntentLens · what would AXIOM do if…</p>
+          <h1 className="mt-0.5 text-lg font-semibold leading-snug">{data.objective}</h1>
+          <p className="mt-1 text-[11.5px] text-muted-foreground">
+            <span className="font-mono">{data.planId}</span> · planned as {ROLE_LABEL[role]} · data snapshot {formatDateTime(result.snapshotAt)}
           </p>
         </div>
-        <Link href={`/studio?plan=${data.planId}`} className="inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs hover:bg-muted">
-          Intent Studio <ArrowUpRight className="size-3" />
-        </Link>
-        <Link href={`/workspace?q=${encodeURIComponent(data.objective)}`} className="inline-flex h-8 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/85">
-          Review & run
-        </Link>
-        <SearchTrigger className="ml-auto hidden md:flex" />
+        <div className="flex flex-wrap items-center gap-2">
+          {recent.length > 1 && (
+            <label className="flex items-center gap-2 text-xs">
+              <span className="text-muted-foreground">Objective</span>
+              <select
+                value={data.planId}
+                onChange={(e) => router.push(`/intentlens?plan=${e.target.value}`)}
+                className="h-8 max-w-[260px] rounded-lg border bg-background px-2 text-xs"
+                aria-label="Choose one of your last 10 plans"
+              >
+                {recent.map((r) => (
+                  <option key={r.planId} value={r.planId}>
+                    {r.text.length > 60 ? `${r.text.slice(0, 58)}…` : r.text} · {formatRelative(r.createdAt)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Link href={`/studio?plan=${data.planId}`} className="inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs hover:bg-muted">
+            <Workflow className="size-3.5" aria-hidden /> Open in Studio
+          </Link>
+          <Link href={`/workspace?q=${encodeURIComponent(data.objective)}`} className="inline-flex h-8 items-center rounded-lg bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/85">
+            Review & run the real plan
+          </Link>
+          <SearchTrigger className="hidden md:flex" />
+        </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <section className="border-b">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-xs">
-                <thead>
-                  <tr className="text-left text-muted-foreground">
-                    <th className="px-4 py-2 font-medium">Candidate workflow</th>
-                    <th className="py-2 font-medium">Validity</th>
-                    <th className="py-2 text-right font-medium">Actions</th>
-                    <th className="py-2 text-right font-medium">Cost</th>
-                    <th className="py-2 text-right font-medium">Approvals</th>
-                    <th className="px-4 py-2 font-medium">Why</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {candidates.map((c) => (
-                    <tr
-                      key={c.key}
-                      onClick={() => {
-                        setCandidate(c.key);
-                        if (active) run({});
-                      }}
-                      className={cn("cursor-pointer border-t hover:bg-muted/40", !active && candidate === c.key && "bg-accent")}
-                      aria-selected={!active && candidate === c.key}
-                    >
-                      <td className="px-4 py-2 font-medium">{c.label}</td>
-                      <td className="py-2">
-                        <span className={cn("inline-flex items-center gap-1", c.valid ? "text-success" : "text-[color-mix(in_oklch,var(--warning),var(--foreground)_30%)]")}>
-                          <BadgeCheck className="size-3.5" /> {c.valid ? "valid" : "partial"}
-                        </span>
-                      </td>
-                      <td className="py-2 text-right tabular">{c.steps.length}</td>
-                      <td className="py-2 text-right tabular">{c.cost}</td>
-                      <td className="py-2 text-right tabular">{c.approvals}</td>
-                      <td className="px-4 py-2 text-muted-foreground">{c.note}</td>
-                    </tr>
-                  ))}
-                  {rejected.map((r) => (
-                    <tr key={r.capability} className="border-t opacity-80">
-                      <td className="px-4 py-2">Any path using {r.title}</td>
-                      <td className="py-2">
-                        <span className="inline-flex items-center gap-1 text-destructive">
-                          <Ban className="size-3.5" /> rejected
-                        </span>
-                      </td>
-                      <td className="py-2 text-right text-muted-foreground">—</td>
-                      <td className="py-2 text-right text-muted-foreground">—</td>
-                      <td className="py-2 text-right text-muted-foreground">—</td>
-                      <td className="px-4 py-2 text-muted-foreground">{r.detail ?? r.reason}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <div className="relative min-h-[320px] flex-1">
-            <ReactFlow nodes={graph.nodes} edges={graph.edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2 }} nodesConnectable={false} nodesDraggable={false} elementsSelectable={false} minZoom={0.3} maxZoom={1.5}>
-              <Background gap={20} size={1.2} color="var(--canvas-dot)" />
-              <Controls showInteractive={false} className="!rounded-lg !border !border-border !bg-card !shadow-none [&>button]:!border-border [&>button]:!bg-card [&>button]:!fill-foreground" />
-            </ReactFlow>
-            <p className="pointer-events-none absolute left-3 top-3 rounded-md border bg-card/90 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-              {active ? (
-                <>
-                  Scenario diff · <span className="text-success">+ added</span> · <span className="text-destructive">− removed</span> · unchanged steps keep the selected-path style
-                </>
-              ) : (
-                <>Showing {candidates.find((c) => c.key === candidate)?.label.toLowerCase()} · select a row to compare</>
-              )}
-            </p>
-          </div>
-        </div>
-
-        <aside className="w-full shrink-0 overflow-y-auto border-t bg-card lg:w-[340px] lg:border-l lg:border-t-0" aria-label="Counterfactual inspector">
-          <div className="flex items-center justify-between border-b px-4 py-2.5">
-            <h2 className="text-xs font-medium">Counterfactual inspector</h2>
-            {pending ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : active && (
-              <button type="button" onClick={() => run({})} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
-                <RotateCcw className="size-3" /> Reset
-              </button>
+      <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)_330px]">
+        {/* Left: scenario controls */}
+        <section aria-labelledby="lens-controls" className="h-fit rounded-[20px] bg-card">
+          <div className="flex items-center justify-between border-b px-4 py-3">
+            <h2 id="lens-controls" className="text-sm font-medium">
+              Conditions
+            </h2>
+            {pending ? (
+              <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="Re-planning" />
+            ) : (
+              active && (
+                <button type="button" onClick={reset} className="inline-flex items-center gap-1 text-[11.5px] text-muted-foreground hover:text-foreground">
+                  <RotateCcw className="size-3" aria-hidden /> Back to the plan
+                </button>
+              )
             )}
           </div>
-          <div className="space-y-3 px-4 py-3 text-xs">
+          <div className="space-y-4 px-4 py-3 text-[13px]">
             {payment ? (
               <>
-                <Toggle label="Payment gateway unavailable" on={!!scenario.gatewayDown} onClick={() => run({ ...scenario, gatewayDown: !scenario.gatewayDown || undefined })} />
-                <Toggle label="No approver available" on={!!scenario.noApprover} onClick={() => run({ ...scenario, noApprover: !scenario.noApprover || undefined })} />
-                <form
-                  className="flex items-center gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const n = Number(cap.replace(/[,₹\s]/g, ""));
-                    run({ ...scenario, maxAmount: n > 0 ? n : undefined });
-                  }}
-                >
-                  <label htmlFor="lens-cap" className="flex-1 text-muted-foreground">
-                    Max transaction ₹
-                  </label>
-                  <input id="lens-cap" value={cap} onChange={(e) => setCap(e.target.value)} inputMode="numeric" placeholder="none" className="h-7 w-24 rounded-md border bg-background px-2 outline-none focus-visible:border-ring" />
-                  <button type="submit" className="h-7 rounded-md border px-2 hover:bg-muted">
-                    Apply
-                  </button>
-                </form>
+                <Switch label="Payment gateway available" on={!scenario.gatewayDown} onClick={() => run({ ...scenario, gatewayDown: scenario.gatewayDown ? undefined : true })} />
+                <Switch label="Approver available" on={!scenario.noApprover} onClick={() => run({ ...scenario, noApprover: scenario.noApprover ? undefined : true })} />
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="lens-cap">Max retry per payment</label>
+                    <span className="tabular text-xs font-medium">{scenario.maxAmount ? formatINR(scenario.maxAmount) : "no cap"}</span>
+                  </div>
+                  <input
+                    id="lens-cap"
+                    type="range"
+                    min={CAP_MIN}
+                    max={CAP_MAX}
+                    step={CAP_STEP}
+                    value={cap}
+                    onChange={(e) => setCap(Number(e.target.value))}
+                    onPointerUp={() => run({ ...scenario, maxAmount: cap >= CAP_MAX ? undefined : cap })}
+                    onKeyUp={() => run({ ...scenario, maxAmount: cap >= CAP_MAX ? undefined : cap })}
+                    aria-valuetext={cap >= CAP_MAX ? "No cap" : formatINR(cap)}
+                    className="mt-2 w-full accent-[var(--brand-ink)]"
+                  />
+                  <div className="flex justify-between text-[10.5px] text-muted-foreground">
+                    <span>₹10k</span>
+                    <span>₹2L = no cap</span>
+                  </div>
+                </div>
               </>
             ) : (
-              <p className="text-muted-foreground">Gateway, approver and amount conditions apply to payment objectives. Role-based re-planning works for every objective.</p>
+              <p className="text-xs text-muted-foreground">Gateway, approver and amount conditions apply to payment objectives. Re-planning as another role works for every objective.</p>
             )}
-            <label className="flex items-center gap-2">
-              <span className="flex-1 text-muted-foreground">Plan as role</span>
-              <select value={scenario.role ?? ""} onChange={(e) => run({ ...scenario, role: (e.target.value || undefined) as Scenario["role"] })} className="h-7 rounded-md border bg-background px-1.5">
-                <option value="">My role</option>
+            <label className="block">
+              <span className="block">Run as role</span>
+              <select
+                value={scenario.role ?? ""}
+                onChange={(e) => run({ ...scenario, role: (e.target.value || undefined) as Scenario["role"] })}
+                className="mt-1.5 h-8 w-full rounded-lg border bg-background px-2 text-xs"
+              >
+                <option value="">My role ({ROLE_LABEL[role]})</option>
                 <option value="analyst">Operations Analyst</option>
                 <option value="ops_manager">Operations Manager</option>
                 <option value="finance_manager">Finance Manager</option>
               </select>
+              <span className="mt-1 block text-[11px] text-muted-foreground">Hypothetical: your real role is unchanged and nothing here can be run.</span>
             </label>
           </div>
+        </section>
 
-          <div className="border-t px-4 py-3">
-            <h3 className="mb-2 text-xs font-medium">Outcome comparison</h3>
+        {/* Centre: plan vs scenario */}
+        <section aria-label="Plan compared with the scenario" className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <PlanColumn title="Your plan" side={b} mark={(c) => (active && removed.has(c) ? "removed" : null)} />
+          <PlanColumn
+            title={active ? "Under these conditions" : "Scenario (set a condition)"}
+            side={h}
+            mark={(c) => (active && added.has(c) ? "added" : null)}
+            struck={active ? struck : []}
+            conditions={result.conditions}
+          />
+        </section>
+
+        {/* Right: why it changed */}
+        <aside aria-label="Why it changed" className="h-fit space-y-4">
+          <OutcomeCard outcome={result.outcome} active={active} />
+          <div className="rounded-[20px] bg-card">
+            <h2 className="border-b px-4 py-3 text-sm font-medium">Why it changed</h2>
+            {!active || result.reasons.length === 0 ? (
+              <p className="px-4 py-3 text-xs text-muted-foreground">{active ? "Nothing changed: the plan already works under these conditions." : "Change a condition to see what AXIOM would do differently, and why."}</p>
+            ) : (
+              <ul className="divide-y text-xs">
+                {result.reasons.map((r, i) => (
+                  <li key={i} className="flex gap-2 px-4 py-2.5">
+                    {r.change === "added" ? (
+                      <Plus className="mt-0.5 size-3.5 shrink-0 text-success" aria-label="added" />
+                    ) : r.change === "removed" ? (
+                      <Minus className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-label="removed" />
+                    ) : (
+                      <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-warning" aria-label="can't be met" />
+                    )}
+                    <span className="min-w-0">
+                      {r.capability ? <code className="font-mono text-[11px]">{r.capability}</code> : <span className="font-medium">{r.title}</span>}{" "}
+                      {r.change === "added" ? "added" : r.change === "removed" ? "removed" : "can't be met"}: {r.reason}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="rounded-[20px] bg-card">
+            <h2 className="border-b px-4 py-3 text-sm font-medium">Numbers</h2>
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-muted-foreground">
-                  <th className="pb-1 font-medium" />
-                  <th className="pb-1 text-right font-medium">Plan</th>
-                  <th className="pb-1 text-right font-medium">Scenario</th>
+                  <th className="px-4 pb-1 pt-2 font-medium" />
+                  <th className="pb-1 pt-2 text-right font-medium">Plan</th>
+                  <th className="px-4 pb-1 pt-2 text-right font-medium">Scenario</th>
                 </tr>
               </thead>
               <tbody className="[&>tr>td]:py-1">
-                <Row label="Actions" a={b.steps.length} b={h.steps.length} />
-                <Row label="Cost" a={b.cost} b={h.cost} />
-                <Row label="Approvals" a={b.steps.filter((s) => s.approval).length} b={h.steps.filter((s) => s.approval).length} />
-                <Row label="Unmet requirements" a={b.unmet.length} b={h.unmet.length} />
+                <Row label="Steps" a={b.steps.length} b={h.steps.length} />
+                <Row label="Plan cost" a={b.cost} b={h.cost} />
+                <Row label="States explored" a={b.expanded} b={h.expanded} />
+                <Row label="Requirements met" a={`${b.requirements.filter((r) => r.met).length}/${b.requirements.length}`} b={`${h.requirements.filter((r) => r.met).length}/${h.requirements.length}`} />
                 {b.estimate && h.estimate && (
                   <>
                     <Row label="Failed in scope" a={b.estimate.failed} b={h.estimate.failed} />
@@ -227,15 +220,25 @@ export function IntentLensView({ data, baseline, role }: { data: StudioData; bas
                 )}
               </tbody>
             </table>
-            {h.unmet.map((u) => (
-              <p key={u.label} className="mt-2 rounded-md bg-warning-soft px-2 py-1.5 text-[11px]">
-                <span className="font-medium">{u.label}</span> becomes impossible: {u.reason}
-              </p>
-            ))}
-            <p className="mt-3 text-[11px] text-muted-foreground">
-              Predicted from the current data snapshot. Nothing was written, no permission was granted, and a scenario plan can&apos;t be executed. &ldquo;Optimal&rdquo; means cheapest within the
-              registered capabilities and declared costs.
+            <p className="px-4 pb-3 pt-2 text-[11px] text-muted-foreground">Cheapest means cheapest within the registered capabilities and their declared costs. A cheaper plan that meets fewer requirements is never called better.</p>
+          </div>
+
+          <div className="rounded-[20px] bg-card px-4 py-3" data-req="Read-only proof">
+            <p className="flex items-center gap-1.5 text-sm font-medium">
+              <Database className="size-3.5 text-success" aria-hidden />
+              {result.writes.changed} rows changed across {result.writes.tables.length} tables
             </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Counted before and after this simulation:</p>
+            <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
+              {result.writes.tables.map((t) => (
+                <div key={t.table} className="flex justify-between gap-2">
+                  <dt className="font-mono text-muted-foreground">{t.table}</dt>
+                  <dd className="tabular">
+                    {t.before} → {t.after}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </aside>
       </div>
@@ -243,12 +246,108 @@ export function IntentLensView({ data, baseline, role }: { data: StudioData; bas
   );
 }
 
-function Toggle({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+function PlanColumn({
+  title,
+  side,
+  mark,
+  struck = [],
+  conditions,
+}: {
+  title: string;
+  side: ScenarioSide;
+  mark: (capability: string) => "added" | "removed" | null;
+  struck?: ScenarioSide["pruned"];
+  conditions?: string[];
+}) {
+  return (
+    <div className="min-w-0 rounded-[20px] bg-card">
+      <div className="border-b px-4 py-3">
+        <h2 className="text-sm font-medium">{title}</h2>
+        <p className="mt-0.5 text-[11.5px] text-muted-foreground tabular">
+          {side.steps.length} steps · cost {side.cost} · {side.expanded} states explored
+        </p>
+        {conditions && conditions.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-1">
+            {conditions.map((c) => (
+              <li key={c} className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[10.5px] text-warning">
+                {c}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <ol className="space-y-1.5 p-3">
+        {side.steps.map((s, i) => {
+          const m = mark(s.capability);
+          return (
+            <li
+              key={s.capability}
+              className={cn(
+                "flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs",
+                m === "added" && "border-success/40 bg-success-soft",
+                m === "removed" && "border-destructive/30 bg-danger-soft",
+              )}
+            >
+              <span className="mt-px w-4 shrink-0 text-center">
+                {m === "added" ? <Plus className="size-3.5 text-success" aria-label="added" /> : m === "removed" ? <Minus className="size-3.5 text-destructive" aria-label="removed" /> : <span className="tabular text-muted-foreground">{i + 1}</span>}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{s.title}</span>
+                <span className="block font-mono text-[10.5px] text-muted-foreground">
+                  {s.capability}
+                  {s.permission ? ` · ${s.permission}` : ""}
+                  {s.approval ? " · approval" : ""}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+        {struck.map((p) => (
+          <li key={p.capability} className="flex items-start gap-2 rounded-lg border border-dashed px-2.5 py-2 text-xs text-muted-foreground">
+            <Ban className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              <span className="block line-through">{p.title}</span>
+              <span className="block text-[10.5px]">rejected: {p.detail ?? p.reason}</span>
+            </span>
+          </li>
+        ))}
+        {side.unmet.map((u) => (
+          <li key={u.label} className="rounded-lg bg-warning-soft px-2.5 py-2 text-[11.5px]">
+            <span className="font-medium">{u.label}</span> can&apos;t be met: {u.reason}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function OutcomeCard({ outcome, active }: { outcome: OutcomeClass; active: boolean }) {
+  const tone =
+    outcome.kind === "not_possible" ? "bg-danger-soft text-destructive" : outcome.kind === "partial" ? "bg-warning-soft text-warning" : "bg-success-soft text-success";
+  const Icon = outcome.kind === "not_possible" ? Ban : outcome.kind === "partial" ? TriangleAlert : outcome.kind === "same_goal" ? ShieldCheck : CircleCheck;
+  return (
+    <div className="rounded-[20px] bg-card px-4 py-3" aria-live="polite">
+      <p className="text-xs text-muted-foreground">Outcome</p>
+      <p className={cn("mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium", active ? tone : "bg-surface-row text-muted-foreground")}>
+        <Icon className="size-4" aria-hidden /> {active ? outcome.label : "No condition set"}
+      </p>
+      {active && outcome.kind === "partial" && <p className="mt-2 text-xs">Can&apos;t be met: {outcome.lost.join("; ")}</p>}
+      {active && outcome.kind === "not_possible" && <p className="mt-2 text-xs">{outcome.reason}</p>}
+      {active && outcome.kind === "same_goal" && <p className="mt-2 text-xs">Every requirement is still met, by a different sequence of actions.</p>}
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        Simulation only: nothing was written, no permission granted, and a scenario plan can&apos;t be executed.
+      </p>
+    </div>
+  );
+}
+
+function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={onClick} className="flex w-full items-center gap-2 text-left">
       <span className="flex-1">{label}</span>
-      <span className={cn("relative h-4 w-7 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/30")}>
-        <span className={cn("absolute top-0.5 size-3 rounded-full bg-background transition-transform", on ? "translate-x-3.5" : "translate-x-0.5")} />
+      <span className="text-[11px] text-muted-foreground">{on ? "on" : "off"}</span>
+      <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-brand" : "bg-muted-foreground/30")}>
+        <span className={cn("absolute top-0.5 size-4 rounded-full bg-background shadow-sm transition-transform", on ? "translate-x-4" : "translate-x-0.5")} />
       </span>
     </button>
   );
@@ -258,9 +357,9 @@ function Row({ label, a, b }: { label: string; a: string | number; b: string | n
   const changed = String(a) !== String(b);
   return (
     <tr>
-      <td className="text-muted-foreground">{label}</td>
+      <td className="px-4 text-muted-foreground">{label}</td>
       <td className="text-right tabular">{a}</td>
-      <td className={cn("text-right tabular", changed && "font-semibold text-foreground")}>
+      <td className={cn("px-4 text-right tabular", changed && "font-semibold text-foreground")}>
         {b}
         {changed && <span className="sr-only"> (changed)</span>}
       </td>

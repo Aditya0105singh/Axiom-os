@@ -117,3 +117,14 @@ export async function findPaymentsForPickerAction(query?: string) {
     createdAt: p.createdAt.toISOString(),
   }));
 }
+
+/** IntentLens with nothing to analyse: plans the flagship objective as the signed-in user, then opens the lens. */
+export async function planFlagshipForLensAction() {
+  const user = await requireUser();
+  const rl = await limited("objective");
+  if (rl) return { error: rl } as const;
+  const { redirect } = await import("next/navigation");
+  const s = await submitObjective(user, "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest", { route: "/intentlens" });
+  if (!s.plan) return { error: "Could not plan the flagship objective." } as const;
+  redirect(`/intentlens?plan=${s.plan.id}`);
+}

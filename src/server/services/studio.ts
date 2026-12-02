@@ -122,3 +122,15 @@ export async function latestPlanFor(userId: string) {
     .limit(1);
   return row?.planId ?? null;
 }
+
+/** The user's most recent plans, newest first: the IntentLens objective picker. */
+export async function recentPlansFor(userId: string, limit = 10) {
+  await dbReady();
+  return db
+    .select({ planId: schema.workflowPlans.id, text: schema.intentRequests.text, createdAt: schema.workflowPlans.createdAt })
+    .from(schema.workflowPlans)
+    .innerJoin(schema.intentRequests, eq(schema.intentRequests.id, schema.workflowPlans.intentId))
+    .where(eq(schema.intentRequests.userId, userId))
+    .orderBy(desc(schema.workflowPlans.createdAt))
+    .limit(limit);
+}
