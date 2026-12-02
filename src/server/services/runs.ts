@@ -1,11 +1,11 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import { getCapability, isRegistered } from "@/engine/registry";
 import type { Fact, Goal, PlanStep } from "@/engine/types";
 
-const { workflowRuns, workflowSteps, workflowPlans, intentRequests, users, approvals, auditEvents } = schema;
+const { workflowRuns, workflowSteps, workflowPlans, intentRequests, users, approvals, auditEvents, gatewayAttempts, payments } = schema;
 
 export type RunListFilter = { status?: string; userId?: string; q?: string };
 
@@ -69,9 +69,20 @@ export async function getRunDetail(runId: string) {
     db.select().from(auditEvents).where(eq(auditEvents.runId, runId)).orderBy(asc(auditEvents.createdAt), asc(auditEvents.id)),
     db.select().from(approvals).where(eq(approvals.childRunId, runId)),
   ]);
+  // Evidence for the Intent Contract: what the sandbox gateway recorded for this run's approvals, and the stored
+  // state of every payment those approvals covered (re-read now, independently of the run's own step outputs).
+  const lineage = [...parentApproval, ...apr];
+  const attempts = lineage.length
+    ? await db
+        .select({ paymentId: gatewayAttempts.paymentId, key: gatewayAttempts.idempotencyKey, outcome: gatewayAttempts.outcome })
+        .from(gatewayAttempts)
+        .where(sql`${sql.join(lineage.map((a) => sql`${gatewayAttempts.idempotencyKey} like ${a.id + ":%"}`), sql` or `)}`)
+    : [];
+  const coveredIds = [...new Set(lineage.flatMap((a) => ((a.payload as { items?: { paymentId: string }[] } | null)?.items ?? []).map((i) => i.paymentId)))];
+  const paymentState = coveredIds.length ? await db.select({ id: payments.id, status: payments.status }).from(payments).where(inArray(payments.id, coveredIds)) : [];
   const people = [...new Set([...apr.map((a) => a.approverId), ...parentApproval.map((a) => a.approverId), ...parentApproval.map((a) => a.requestedBy)].filter(Boolean) as string[])];
   const names = people.length ? new Map((await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, people))).map((u) => [u.id, u.name])) : new Map<string, string>();
-  return { ...r, steps, approvals: [...parentApproval, ...apr], events, names };
+  return { ...r, steps, approvals: lineage, events, names, evidence: { attempts, paymentState }, checkedAt: new Date() };
 }
 
 export type RunDetail = NonNullable<Awaited<ReturnType<typeof getRunDetail>>>;
@@ -94,7 +105,24 @@ export type Passport = {
   approvals: { id: string; kind: string; decision: string; by: string | null; note: string | null; decidedAt: string | null }[];
   stateChanges: { action: string; resource: string | null; before: unknown; after: unknown }[];
   unresolved: string[];
-  integrity: { algorithm: "sha256"; canonicalization: "sorted-keys JSON of every field except integrity"; digest: string };
+  /** What the run promised before it started: the terms the outcome is checked against. */
+  contract: {
+    objective: string;
+    scope: unknown;
+    requiredApprovals: { capability: string; permission: string | null }[];
+    successConditions: string[];
+    constraints: string[];
+  };
+  /** Conditions re-checked against the database when the passport is issued (not taken from step outputs). */
+  checks: { id: string; label: string; result: "passed" | "failed" | "not applicable"; detail: string }[];
+  checkedAt: string;
+  integrity: {
+    algorithm: "sha256";
+    canonicalization: "sorted-keys JSON of every field except integrity";
+    digest: string;
+    /** HMAC-SHA256 of the digest with a server-held key: shows AXIOM issued this exact receipt. */
+    signature: { algorithm: "hmac-sha256"; keyId: string; value: string };
+  };
 };
 
 /** Deterministic JSON: object keys sorted, so the digest is reproducible from the exported file. */
@@ -110,6 +138,27 @@ export function canonical(v: unknown): string {
 
 export function digestOf(p: Omit<Passport, "integrity">) {
   return createHash("sha256").update(canonical(p)).digest("hex");
+}
+
+/**
+ * Server signing key for passports, derived from SESSION_SECRET so it never leaves the server. The digest alone only
+ * shows a receipt is internally consistent (anyone can recompute it); the signature shows AXIOM issued it.
+ */
+const SIGNING_KEY_ID = "axiom-passport-1";
+function signingKey() {
+  const secret = process.env.SESSION_SECRET ?? "axiom-local-dev-secret-change-me-0123456789";
+  return createHash("sha256").update(`axiom.passport.v1|${secret}`).digest();
+}
+function sign(digest: string) {
+  return createHmac("sha256", signingKey()).update(digest).digest("hex");
+}
+
+function checksFailed(d: RunDetail) {
+  const { attempts, paymentState } = d.evidence;
+  const ok = new Map<string, number>();
+  for (const a of attempts) if (a.outcome === "succeeded") ok.set(a.paymentId, (ok.get(a.paymentId) ?? 0) + 1);
+  const attempted = new Set(attempts.map((a) => a.paymentId));
+  return [...ok.values()].some((n) => n > 1) || paymentState.some((p) => attempted.has(p.id) && ok.has(p.id) !== (p.status === "succeeded"));
 }
 
 /** A receipt for one run: what was asked, what was planned, who approved, what changed, what was verified. */
@@ -148,11 +197,46 @@ export function buildPassport(d: RunDetail): Passport {
           ? "failed"
           : d.run.status === "stale" || d.run.status === "rejected"
             ? "stopped"
-            : all && unresolved.length === 0
+            : all && unresolved.length === 0 && !checksFailed(d)
               ? "achieved"
               : some
                 ? "partially_achieved"
                 : "failed";
+  const planSteps = (d.plan.steps as PlanStep[] | null) ?? [];
+  const capsInPlan = planSteps.map((s) => s.capability).filter(isRegistered);
+  const contract: Passport["contract"] = {
+    objective: d.intent.text,
+    scope: (d.intent.compiled as { scope?: unknown } | null)?.scope ?? null,
+    requiredApprovals: capsInPlan.filter((c) => getCapability(c).approval).map((c) => ({ capability: c, permission: getCapability(c).permission })),
+    successConditions: goal.requirements.map((r) => r.label),
+    constraints: [
+      "Every step runs with the requester's own permissions, re-checked before each write",
+      ...(capsInPlan.some((c) => c.startsWith("payments.") || c.startsWith("approvals."))
+        ? ["Only transient failures are retried, at most 3 attempts per payment", "Money moves only after a named person approves", "A lost gateway response is reconciled before any re-charge"]
+        : []),
+      ...(capsInPlan.some((c) => getCapability(c).mutates) ? [] : ["Read-only: no business record is changed"]),
+    ],
+  };
+  const writes = d.steps.filter((s) => s.status === "succeeded" && isRegistered(s.capability) && getCapability(s.capability).mutates);
+  const unauthorizedWrites = writes.filter((s) => !d.events.some((e) => e.stepId === s.id && e.authorization === "allowed"));
+  const verificationFailures = workflow.filter((w) => w.verification === "failed").length;
+  const verifiedSteps = workflow.filter((w) => w.verification === "passed").length;
+  const { attempts, paymentState } = d.evidence;
+  const successByPayment = new Map<string, number>();
+  for (const a of attempts) if (a.outcome === "succeeded") successByPayment.set(a.paymentId, (successByPayment.get(a.paymentId) ?? 0) + 1);
+  const duplicates = [...successByPayment.values()].filter((n) => n > 1).length;
+  const attempted = new Set(attempts.map((a) => a.paymentId));
+  const mismatched = paymentState.filter((p) => attempted.has(p.id) && (successByPayment.has(p.id) !== (p.status === "succeeded")));
+  const approved = d.approvals.some((a) => a.decision === "approved");
+  const money = attempts.length > 0;
+  const checks: Passport["checks"] = [
+    { id: "authorized_writes", label: "Every write was authorized at execution time", result: writes.length ? (unauthorizedWrites.length ? "failed" : "passed") : "not applicable", detail: writes.length ? `${writes.length - unauthorizedWrites.length} of ${writes.length} writes have an allowed authorization decision in the audit trail` : "This run changed no business records" },
+    { id: "independent_verification", label: "Completed steps passed independent verification", result: verificationFailures ? "failed" : verifiedSteps ? "passed" : "not applicable", detail: `${verifiedSteps} verified, ${verificationFailures} failed` },
+    { id: "approval_before_money", label: "Money moved only after an approval", result: money ? (approved ? "passed" : "failed") : "not applicable", detail: money ? `${attempts.length} gateway attempt${attempts.length === 1 ? "" : "s"} under an approved request` : "No payment was sent to the gateway" },
+    { id: "no_duplicate_charges", label: "No payment was charged twice", result: money ? (duplicates ? "failed" : "passed") : "not applicable", detail: money ? `${successByPayment.size} payment${successByPayment.size === 1 ? "" : "s"} charged, ${duplicates} duplicate${duplicates === 1 ? "" : "s"} in the gateway ledger` : "No payment was sent to the gateway" },
+    { id: "ledger_matches_state", label: "Stored payment state matches the gateway ledger", result: money ? (mismatched.length ? "failed" : "passed") : "not applicable", detail: money ? `${attempted.size - mismatched.length} of ${attempted.size} attempted payments match, re-read from the database now` : "No payment was sent to the gateway" },
+  ];
+
   const body: Omit<Passport, "integrity"> = {
     format: "axiom.intent-passport/v1",
     objective: d.intent.text,
@@ -166,16 +250,36 @@ export function buildPassport(d: RunDetail): Passport {
     workflow,
     approvals: d.approvals.map((a) => ({ id: a.id, kind: a.kind, decision: a.decision, by: a.approverId ? (d.names.get(a.approverId) ?? a.approverId) : null, note: a.decisionNote, decidedAt: a.decidedAt?.toISOString() ?? null })),
     stateChanges: d.events.filter((e) => e.before != null || e.after != null).map((e) => ({ action: e.action, resource: e.resourceType, before: e.before, after: e.after })),
-    unresolved,
+    unresolved: [...unresolved, ...checks.filter((c) => c.result === "failed").map((c) => `Contract check failed: ${c.label}`)],
+    contract,
+    checks,
+    checkedAt: d.checkedAt.toISOString(),
   };
-  return { ...body, integrity: { algorithm: "sha256", canonicalization: "sorted-keys JSON of every field except integrity", digest: digestOf(body) } };
+  const digest = digestOf(body);
+  return {
+    ...body,
+    integrity: { algorithm: "sha256", canonicalization: "sorted-keys JSON of every field except integrity", digest, signature: { algorithm: "hmac-sha256", keyId: SIGNING_KEY_ID, value: sign(digest) } },
+  };
 }
 
-/** Recomputes the digest of a (possibly exported and edited) passport. */
+/**
+ * Checks an exported passport. `digestMatches`: the contents are unchanged since the digest was computed.
+ * `signatureValid`: the digest was signed by this AXIOM server's key, so a re-computed digest on edited contents
+ * is still rejected. Neither proves the underlying database wasn't changed afterwards; the checks were true at checkedAt.
+ */
 export function verifyPassport(p: Passport) {
   const { integrity, ...body } = p;
   const recomputed = digestOf(body);
-  return { valid: recomputed === integrity?.digest, recomputed, claimed: integrity?.digest ?? null };
+  const digestMatches = recomputed === integrity?.digest;
+  let signatureValid = false;
+  try {
+    const expected = Buffer.from(sign(recomputed), "hex");
+    const given = Buffer.from(String(integrity?.signature?.value ?? ""), "hex");
+    signatureValid = given.length === expected.length && timingSafeEqual(given, expected);
+  } catch {
+    signatureValid = false;
+  }
+  return { valid: digestMatches && signatureValid, digestMatches, signatureValid, recomputed, claimed: integrity?.digest ?? null };
 }
 
 export type PlanRowForGraph = { steps: PlanStep[]; alternatives: { steps: string[]; cost: number; reason: string }[]; pruned: { capability: string; title: string; reason: string; detail?: string }[] };

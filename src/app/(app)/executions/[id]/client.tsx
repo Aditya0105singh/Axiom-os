@@ -27,13 +27,13 @@ export function PassportActions({ runId }: { runId: string }) {
         onClick={async () => {
           setState("checking");
           const p = await (await fetch(`/api/runs/${runId}/passport`)).text();
-          const r = (await (await fetch("/api/passport/verify", { method: "POST", body: p })).json()) as { valid: boolean };
+          const r = (await (await fetch("/api/passport/verify", { method: "POST", body: p })).json()) as { valid: boolean; digestMatches?: boolean; signatureValid?: boolean };
           setState(r.valid ? "valid" : "invalid");
         }}
         className="inline-flex h-7 items-center gap-1 rounded-md border px-2 hover:bg-muted"
       >
         {state === "checking" ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
-        {state === "valid" ? "Digest verified" : state === "invalid" ? "Digest mismatch" : "Verify digest"}
+        {state === "valid" ? "Digest and signature valid" : state === "invalid" ? "Verification failed" : "Verify receipt"}
       </button>
     </span>
   );

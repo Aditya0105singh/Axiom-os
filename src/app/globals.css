@@ -194,12 +194,12 @@
 }
 @layer base {
   /* Presenter mode (demo video): label every element that satisfies a problem-statement requirement. */
-  html[data-present] [data-req] {
+  html[data-present] [data-req].req-active {
     position: relative;
     outline: 2px dashed color-mix(in oklch, var(--brand) 70%, transparent);
     outline-offset: 3px;
   }
-  html[data-present] [data-req]::before {
+  html[data-present] [data-req].req-active::before {
     content: attr(data-req);
     position: absolute;
     top: -11px;

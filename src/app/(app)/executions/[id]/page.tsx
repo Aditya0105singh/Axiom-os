@@ -106,9 +106,41 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
                 )}
               </div>
             </div>
+            <div className="border-t px-4 py-3 text-sm">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-xs font-medium text-muted-foreground">Intent Contract · checked against the database {formatDateTime(passport.checkedAt)}</p>
+                {passport.contract.requiredApprovals.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Requires approval: <code className="font-mono">{passport.contract.requiredApprovals.map((a) => a.permission).join(", ")}</code>
+                  </p>
+                )}
+              </div>
+              <ul className="grid gap-1.5 md:grid-cols-2">
+                {passport.checks.map((c) => (
+                  <li key={c.id} className="flex gap-2 rounded-xl bg-surface-row px-3 py-2">
+                    {c.result === "passed" ? <BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-success" /> : c.result === "failed" ? <X className="mt-0.5 size-3.5 shrink-0 text-destructive" /> : <CircleDashed className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />}
+                    <span className="min-w-0">
+                      <span className="block text-[12.5px] font-medium">{c.label}</span>
+                      <span className="block text-[11px] text-muted-foreground">{c.result === "not applicable" ? `Not applicable · ${c.detail}` : c.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <details className="mt-2 text-[11.5px] text-muted-foreground">
+                <summary className="cursor-pointer">Contract terms</summary>
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+                  {passport.contract.successConditions.map((c) => (
+                    <li key={c}>Success: {c}</li>
+                  ))}
+                  {passport.contract.constraints.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </details>
+            </div>
             <footer className="flex flex-wrap items-center gap-3 border-t px-4 py-2.5 text-xs">
-              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={passport.integrity.digest}>
-                sha256 {passport.integrity.digest}
+              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={`sha256 ${passport.integrity.digest} · signed ${passport.integrity.signature.algorithm} (${passport.integrity.signature.keyId})`}>
+                sha256 {passport.integrity.digest.slice(0, 16)}… · server-signed ({passport.integrity.signature.keyId})
               </span>
               <PassportActions runId={d.run.id} />
             </footer>
