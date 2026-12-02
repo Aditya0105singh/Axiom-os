@@ -13,6 +13,10 @@ import { resetAndSeed } from "../src/server/seed/load";
 async function main() {
   const cmd = process.argv[2] ?? "setup";
   if (cmd === "ensure" && usingPglite() && !process.env.PGLITE_DIR) {
+    if (process.env.VERCEL) {
+      console.error("db:ensure: no DATABASE_URL or POSTGRES_URL on Vercel. Connect Neon to the project, then redeploy.");
+      process.exit(1);
+    }
     console.log("db:ensure: no DATABASE_URL, skipping (the app uses its embedded database).");
     process.exit(0);
   }

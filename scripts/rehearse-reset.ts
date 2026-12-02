@@ -8,7 +8,7 @@ import * as schema from "../src/server/db/schema";
 import { resetAndSeed } from "../src/server/seed/load";
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL");
+  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) throw new Error("Set DATABASE_URL");
   const db = createDb();
   const reader = createDb();
   await db.execute(sql`insert into demo_settings (key, value) values ('benchmark_latest', '{"rehearsal":true}'::jsonb) on conflict (key) do nothing`);

@@ -5,13 +5,31 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 
 /**
+ * Pooled connection string. The Vercel Neon integration names it DATABASE_URL or, depending on the prefix chosen
+ * when connecting, POSTGRES_URL; accept either so a renamed variable can't silently fall back to PGlite.
+ */
+export function databaseUrl(): string | undefined {
+  return process.env.DATABASE_URL || process.env.POSTGRES_URL || undefined;
+}
+
+/** Direct (unpooled) connection string, needed for per-sandbox search_path. Falls back to the pooled one. */
+export function directDatabaseUrl(): string | undefined {
+  const direct = process.env.DATABASE_URL_UNPOOLED || process.env.POSTGRES_URL_NON_POOLING;
+  if (direct) return direct;
+  // Neon names the pooled host "<endpoint>-pooler.<region>…"; the same host without "-pooler" is the direct endpoint.
+  return databaseUrl()?.replace(/(@[^/@]*?)-pooler\./, "$1.");
+}
+
+/**
  * DATABASE_URL set   → Postgres (Neon in production) via postgres-js. Migrate with `npm run db:setup`.
  * DATABASE_URL unset → embedded PGlite. In memory by default (self-bootstrapping, nothing to corrupt);
  *                      set PGLITE_DIR to persist it on disk instead.
  * Both expose the same Drizzle Postgres API; we type them as one.
  */
 export function createDb(): PostgresJsDatabase<typeof schema> {
-  const url = process.env.DATABASE_URL;
+  const url = databaseUrl();
+  // On Vercel an in-memory database would be per-instance and wiped on every cold start: fail loudly instead.
+  if (!url && process.env.VERCEL) throw new Error("No database configured. Connect Neon to this Vercel project (it sets DATABASE_URL or POSTGRES_URL) and redeploy.");
   if (url) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const pg = require("postgres");
@@ -33,7 +51,7 @@ export function createDb(): PostgresJsDatabase<typeof schema> {
 }
 
 export function usingPglite() {
-  return !process.env.DATABASE_URL;
+  return !databaseUrl();
 }
 
 export async function migrateDb(db: PostgresJsDatabase<typeof schema>) {
@@ -141,7 +159,7 @@ export async function createSandboxDb(shared: PostgresJsDatabase<typeof schema>,
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { drizzle } = require("drizzle-orm/postgres-js");
   // search_path is a startup parameter, so use the direct (unpooled) endpoint when one is configured.
-  const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL!;
+  const url = directDatabaseUrl()!;
   const client = postgres(url, { prepare: false, max: 2, idle_timeout: 30, connection: { search_path: id } });
   const db = drizzle(client, { schema }) as PostgresJsDatabase<typeof schema>;
   const [row] = (await db.execute<{ s: string }>(sql`select current_schema() as s`)) as unknown as { s: string }[];
