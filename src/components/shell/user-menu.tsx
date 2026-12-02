@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -14,7 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar } from "@/components/app/avatar";
-import { resetDemoData, signOut, switchRole } from "@/app/actions/session";
+import { signOut, switchRole } from "@/app/actions/session";
+import { ResetDemoDialog } from "@/components/app/reset-demo-dialog";
 
 const ROLES = [
   { id: "usr_analyst", label: "Operations Analyst" },
@@ -26,6 +27,7 @@ export function UserMenu({ user, compact = false }: { user: { id: string; name: 
   const [pending, start] = useTransition();
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
+  const [resetOpen, setResetOpen] = useState(false);
   const initials = user.name
     .split(" ")
     .map((p) => p[0])
@@ -33,6 +35,7 @@ export function UserMenu({ user, compact = false }: { user: { id: string; name: 
     .slice(0, 2);
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${user.name}, ${user.title}. Account menu`}
@@ -73,22 +76,9 @@ export function UserMenu({ user, compact = false }: { user: { id: string; name: 
           {resolvedTheme === "dark" ? <Sun /> : <Moon />}
           {resolvedTheme === "dark" ? "Light theme" : "Dark theme"}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={pending}
-          onSelect={() =>
-            start(async () => {
-              const id = toast.loading("Resetting demo data…");
-              const res = await resetDemoData();
-              if (res?.error) toast.error(res.error, { id });
-              else {
-                toast.success(`Demo data restored (${res.ms} ms)`, { id });
-                router.refresh();
-              }
-            })
-          }
-        >
+        <DropdownMenuItem onSelect={() => setResetOpen(true)}>
           <RotateCcw />
-          Reset demo data
+          Reset demo data…
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => start(() => signOut())}>
@@ -97,5 +87,7 @@ export function UserMenu({ user, compact = false }: { user: { id: string; name: 
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <ResetDemoDialog open={resetOpen} onOpenChange={setResetOpen} />
+    </>
   );
 }

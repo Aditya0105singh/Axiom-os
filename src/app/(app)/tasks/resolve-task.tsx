@@ -33,7 +33,7 @@ export function ResolveTask({ taskId, canResolve, reason }: { taskId: string; ca
           const r = await resolveTaskAction({ taskId, note });
           if ("error" in r) toast.error(r.error);
           else {
-            toast.success("Task resolved");
+            toast.success("Task resolved", { description: note.trim() ? `Note recorded in the activity log: “${note.trim().slice(0, 60)}”` : "Recorded in the activity log." });
             router.refresh();
           }
         });
@@ -45,12 +45,12 @@ export function ResolveTask({ taskId, canResolve, reason }: { taskId: string; ca
         value={note}
         onChange={(e) => setNote(e.target.value)}
         maxLength={280}
-        placeholder="Resolution note"
+        placeholder="What was done (optional)"
         aria-label="Resolution note"
         className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs outline-none focus-visible:border-ring sm:w-56"
       />
       <button type="submit" disabled={pending} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs text-primary-foreground disabled:opacity-50">
-        {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Done
+        {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Mark resolved
       </button>
     </form>
   );

@@ -47,7 +47,7 @@ test("an objective compiles into a plan without executing anything", async ({ pa
   await signIn(page);
   await page.goto("/workspace");
   await page.getByRole("textbox", { name: "Objective" }).fill("Investigate failed payments in the last 24 hours");
-  await page.getByRole("button", { name: "Plan objective" }).click();
+  await page.getByRole("button", { name: /^Build workflow/ }).click();
   await expect(page.getByRole("button", { name: /Run plan|Run \(stops at approvals\)/ })).toBeVisible();
 });
 
@@ -55,7 +55,7 @@ test("out-of-scope objectives are refused, not guessed", async ({ page }) => {
   await signIn(page);
   await page.goto("/workspace");
   await page.getByRole("textbox", { name: "Objective" }).fill("book me a flight to Goa");
-  await page.getByRole("button", { name: "Plan objective" }).click();
+  await page.getByRole("button", { name: /^Build workflow/ }).click();
   await expect(page.getByText(/isn't supported here|Rejected/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Run plan/ })).toHaveCount(0);
 });

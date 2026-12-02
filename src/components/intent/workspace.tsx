@@ -152,7 +152,7 @@ export function IntentWorkspace({
               }
             }}
             placeholder="Describe what you want to accomplish…"
-            className="block w-full resize-none bg-transparent px-4 pt-3.5 pb-12 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground"
+            className="block w-full resize-none bg-transparent px-4 pt-3.5 pb-16 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground"
           />
           <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
@@ -164,16 +164,20 @@ export function IntentWorkspace({
                     : `${selection.type} ${selection.type === "order" ? `#${selection.id}` : selection.id}`}
                 </>
               ) : (
-                <>Enter to plan · Shift+Enter for a new line</>
+                <>
+                  <span className="font-medium text-foreground/80">{role} · Sandbox</span>
+                  <span className="hidden sm:inline">· Enter builds the workflow · Shift+Enter for a new line</span>
+                </>
               )}
             </span>
             <button
               type="submit"
               disabled={compiling || !text.trim()}
-              aria-label="Plan objective"
-              className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:bg-primary/85 disabled:opacity-40"
+              aria-busy={compiling || undefined}
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground transition-colors duration-150 hover:bg-[color-mix(in_oklch,var(--brand),black_8%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {compiling ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
+              {compiling ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" aria-hidden />}
+              {compiling ? "Building workflow…" : "Build workflow"}
             </button>
           </div>
         </form>

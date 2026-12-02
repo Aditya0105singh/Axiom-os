@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/app/page-header";
 import { LifecyclePanel } from "@/components/app/lifecycle-panel";
 import { PassportActions, RunGraph } from "./client";
+import { CopyButton } from "@/components/app/copy-button";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   return { title: `Execution ${(await params).id}` };
@@ -52,7 +53,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             <RunStatus status={d.run.status} />
             <PassportStatusPill status={passport.status} />
             <span className="font-mono text-[11.5px]">
-              {d.run.id} · {d.user.name} ({d.user.title}) · started {formatDateTime(d.run.createdAt)} · {((d.run.updatedAt.getTime() - d.run.createdAt.getTime()) / 1000).toFixed(1)} s
+              {d.run.id} <CopyButton value={d.run.id} label="run id" className="align-middle" /> · {d.user.name} ({d.user.title}) · started {formatDateTime(d.run.createdAt)} · {((d.run.updatedAt.getTime() - d.run.createdAt.getTime()) / 1000).toFixed(1)} s
             </span>
           </span>
         }
@@ -154,6 +155,10 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
                   public key
                 </a>{" "}
                 ({passport.integrity.signature.keyId})
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground">
+                digest <CopyButton value={passport.integrity.digest} label="passport digest" />
+                signature <CopyButton value={passport.integrity.signature.value} label="passport signature" />
               </span>
               <PassportActions runId={d.run.id} />
             </footer>

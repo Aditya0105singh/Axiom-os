@@ -139,7 +139,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
                       </span>
                       <span className="min-w-0 truncate text-[12px] text-muted-foreground">{e.detail}</span>
                       <span className="flex min-w-0 items-center gap-2 text-[12px]">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#f4c7a1] to-[#c96f4a] text-[9px] font-semibold text-white">{initials(e.actorName)}</span>
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[9px] font-semibold text-brand-ink">{initials(e.actorName)}</span>
                         <span className="truncate">{e.actorName}</span>
                       </span>
                       <Result authorization={e.authorization} verification={e.verification} />

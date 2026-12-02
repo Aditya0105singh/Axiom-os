@@ -55,7 +55,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
         />
       </div>
       {rows.length === 0 ? (
-        <EmptyState icon={SearchXIcon} title="No products found" description="Try another category or search term." />
+        <EmptyState
+          icon={SearchXIcon}
+          title={`No ${category ? `${category} ` : ""}products${shortOnly ? " short of stock for paid orders" : ""}${max ? ` under ${formatINR(max)}` : ""}${q ? ` matching “${q}”` : ""}`}
+          description="Try another category, price or search term."
+        />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>

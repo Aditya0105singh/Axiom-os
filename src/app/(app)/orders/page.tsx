@@ -60,7 +60,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
         />
       </div>
       {rows.length === 0 ? (
-        <EmptyState icon={SearchXIcon} title="No orders found" description={q ? `Nothing matches “${q}”.` : "No orders match these filters."} />
+        <EmptyState
+          icon={SearchXIcon}
+          title={`No ${status ? `${(ORDER_STATUS_LABEL[status] ?? status).toLowerCase()} ` : ""}orders${city ? ` from ${city}` : ""}${range ? ` in ${range.label.toLowerCase()}` : ""}${min ? ` above ${formatINR(min)}` : ""}`}
+          description={q ? `Nothing matches “${q}”. Clear the search or a filter to see more.` : "Clear a filter or widen the period to see more."}
+        />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>

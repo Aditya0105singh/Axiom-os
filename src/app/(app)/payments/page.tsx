@@ -14,7 +14,7 @@ import { PaymentInspector } from "./payment-inspector";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SelectAllCell, SelectCell, SelectionScopeGuard } from "@/components/selection/select-cells";
 import { SelectionBar } from "@/components/selection/ask-axiom";
-import { FAILURE_LABEL, METHOD_LABEL, formatCompactINR, formatDateTime, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
+import { FAILURE_LABEL, METHOD_LABEL, PAYMENT_STATUS_LABEL, formatCompactINR, formatDateTime, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
 import { MAX_RETRIES, RETRYABLE_CODES } from "@/server/rules/payments";
 import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
 
@@ -144,7 +144,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState icon={SearchXIcon} title="No payments match these filters" description="Try a wider date range or a different status." />
+        <EmptyState
+          icon={SearchXIcon}
+          title={`No ${status ? `${(PAYMENT_STATUS_LABEL[status] ?? status).toLowerCase()} ` : ""}payments${code ? ` from ${(FAILURE_LABEL[code] ?? code).toLowerCase()}` : ""} in ${range.label.toLowerCase()}`}
+          description="Try a wider period or a different status."
+        />
       ) : (
         <div className="overflow-hidden rounded-[20px] border bg-background">
           <Table>

@@ -14,7 +14,7 @@ async function visitor(browser: Browser, who: string) {
 async function runObjective(page: Page, text: string) {
   await page.goto("/workspace");
   await page.getByRole("textbox", { name: "Objective" }).fill(text);
-  await page.getByRole("button", { name: "Plan objective" }).click();
+  await page.getByRole("button", { name: /^Build workflow/ }).click();
   await page.getByRole("button", { name: /Run plan|Run \(stops at approvals\)/ }).click();
   await expect(page.getByText(/Run verified/).first()).toBeVisible({ timeout: 30_000 });
 }

@@ -4,11 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV } from "./nav";
 
-const LABEL = new Map(NAV.flatMap((g) => g.items.map((i) => [i.href, { label: i.label, section: g.section }])));
-LABEL.set("/studio", { label: "Intent Studio", section: "AXIOM" });
-LABEL.set("/intentlens", { label: "IntentLens", section: "AXIOM" });
-LABEL.set("/settings", { label: "Settings", section: "System" });
-
+// Each page with its section; the section crumb links to that section's first page.
+const LABEL = new Map(NAV.flatMap((g) => g.items.map((i) => [i.href, { label: i.label, section: g.section, sectionHref: g.items[0].href }])));
 
 /** Section › Page › record, derived from the route. Record ids render in mono. */
 export function Breadcrumbs() {
@@ -20,7 +17,9 @@ export function Breadcrumbs() {
   const rest = parts.slice(1);
   return (
     <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground md:flex">
-      <span className="text-muted-foreground">{page.section === "AXIOM" ? "AXIOM" : page.section}</span>
+      <Link href={page.sectionHref} className="text-muted-foreground hover:text-foreground">
+        {page.section}
+      </Link>
       <span aria-hidden>/</span>
       {rest.length ? (
         <Link href={base} className="text-muted-foreground hover:text-foreground">

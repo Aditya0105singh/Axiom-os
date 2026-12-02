@@ -234,7 +234,7 @@ export function ApprovalPanel({
               onClick={() => decide("approved")}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/85 disabled:opacity-50"
             >
-              {acting === "approved" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Approve and run
+              {acting === "approved" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Approve · retry {preview.items.length}
             </button>
           </>
         ) : (

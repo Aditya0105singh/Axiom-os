@@ -1,11 +1,10 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Monitor, Moon, RotateCcw, Sun } from "lucide-react";
-import { resetDemoData } from "@/app/actions/session";
+import { ResetDemoDialog } from "@/components/app/reset-demo-dialog";
 import { setPoliciesAction } from "@/app/actions/policy";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -37,27 +36,14 @@ export function ThemeChoice() {
 }
 
 export function ResetDemo() {
-  const [pending, start] = useTransition();
-  const router = useRouter();
+  const [open, setOpen] = useState(false);
   return (
-    <button
-      type="button"
-      disabled={pending}
-      onClick={() =>
-        start(async () => {
-          const id = toast.loading("Resetting demo data…");
-          const res = await resetDemoData();
-          if (res?.error) toast.error(res.error, { id });
-          else {
-            toast.success(`Demo data restored (${res.ms} ms)`, { id });
-            router.refresh();
-          }
-        })
-      }
-      className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs hover:bg-muted disabled:opacity-50"
-    >
-      <RotateCcw className="size-3.5" /> {pending ? "Resetting…" : "Reset demo data"}
-    </button>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs hover:bg-muted">
+        <RotateCcw className="size-3.5" /> Reset demo data…
+      </button>
+      <ResetDemoDialog open={open} onOpenChange={setOpen} />
+    </>
   );
 }
 

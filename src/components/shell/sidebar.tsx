@@ -52,20 +52,23 @@ function useExpanded() {
 }
 
 /** Navigation: labelled list (default) or icon rail with tooltips; counts sit on the icon as red badges. */
-export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Record<BadgeKey, number>>; engine: EngineStatus; footer?: React.ReactNode }) {
+export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Partial<Record<BadgeKey, number>>; engine: EngineStatus; footer?: React.ReactNode; context?: string }) {
   const pathname = usePathname();
   const gatewayLabel =
     engine.gateway.mode === "off" ? "Gateway healthy" : engine.gateway.mode === "unavailable" ? `Outage injected ×${engine.gateway.remaining}` : `Lost responses ×${engine.gateway.remaining}`;
   // Settings lives at the bottom of the rail.
   const items = NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/settings") }));
-  const [expanded, setExpanded] = useExpanded();
+  const [preferExpanded, setExpanded] = useExpanded();
+  // The Studio canvas needs the width: the rail collapses there without changing the saved preference.
+  const onCanvas = pathname.startsWith("/studio");
+  const expanded = preferExpanded && !onCanvas;
   const icon = "grid size-10 shrink-0 place-items-center rounded-[13px] text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
   const row = (active: boolean) =>
     cn(
-      "relative flex items-center rounded-[13px] transition-colors",
-      expanded ? "h-9 w-full gap-3 px-2.5 text-[13px] font-medium" : "size-10 justify-center",
+      "relative flex items-center rounded-[11px] transition-colors",
+      expanded ? "h-8 w-full gap-3 px-2.5 text-[13px] font-medium" : "size-10 justify-center",
       "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-      active && "bg-sidebar-accent text-sidebar-accent-foreground",
+      active && "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-0.5 before:w-0.5 before:rounded-full before:bg-brand",
     );
 
   return (
@@ -74,12 +77,17 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
       data-expanded={expanded}
       className={cn(
         "sticky top-3 hidden h-[calc(100vh-24px)] shrink-0 flex-col rounded-l-[28px] bg-sidebar py-4 text-sidebar-foreground md:flex",
-        expanded ? "w-[208px] items-stretch px-3" : "w-[76px] items-center",
+        expanded ? "w-[224px] items-stretch px-3" : "w-[60px] items-center",
       )}
     >
-      <Link href="/home" aria-label="AXIOM OS home" className={cn("mb-4 flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50", expanded && "px-1")}>
+      <Link href="/home" aria-label={expanded ? undefined : "AXIOM OS home"} className={cn("mb-4 flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50", expanded && "px-1")}>
         <AxiomMark className="size-10 shrink-0" />
-        {expanded && <span className="text-sm font-semibold tracking-tight">AXIOM OS</span>}
+        {expanded && (
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold tracking-tight">AXIOM OS<span className="sr-only"> home</span></span>
+            {context && <span className="block truncate text-[11px] text-muted-foreground">{context}</span>}
+          </span>
+        )}
       </Link>
       <nav aria-label="Main" className={cn("flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden pt-1", !expanded && "items-center")}>
         {items.map((group, gi) => (
@@ -145,7 +153,7 @@ export function Sidebar({ badges = {}, engine, footer }: { badges?: Partial<Reco
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"} aria-keyshortcuts="[" className={icon}>
+            <button type="button" onClick={() => setExpanded(!expanded)} disabled={onCanvas} aria-expanded={expanded} aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"} aria-keyshortcuts="[" className={icon}>
               {expanded ? <PanelLeftClose className="size-5 shrink-0" aria-hidden /> : <PanelLeftOpen className="size-5 shrink-0" aria-hidden />}
             </button>
           </TooltipTrigger>

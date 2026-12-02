@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-screen bg-backdrop md:p-3">
       <div className="flex min-h-screen bg-background md:min-h-[calc(100vh-24px)] md:rounded-[28px] md:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-12px_rgba(0,0,0,0.12)] md:ring-1 md:ring-black/[0.04]">
-        <Sidebar badges={{ approvals: pending, tasks }} engine={engine} footer={<UserMenu user={user} compact />} />
+        <Sidebar badges={{ approvals: pending, tasks }} engine={engine} context={`${user.title} · Sandbox`} footer={<UserMenu user={user} compact />} />
         <div className="relative flex min-w-0 flex-1 flex-col">
           <header className="z-20 flex h-14 items-center gap-2 px-4 md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:h-auto md:px-7 md:pt-[18px]">
             <Link href="/home" aria-label="AXIOM OS home" className="md:hidden">
