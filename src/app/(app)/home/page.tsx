@@ -36,7 +36,7 @@ export default async function HomePage() {
 
   return (
     <div className="w-full space-y-3">
-      <PageHeader title={`Hi ${first}`} description={`Say the goal, not the clicks. Plans follow what a ${user.title} may do.`} />
+      <PageHeader title={`Hi ${first}`} description={`Say the goal, not the clicks. Plans follow what ${/^[AEIOU]/i.test(user.title) ? "an" : "a"} ${user.title} may do.`} />
 
       <section
         data-req="① Intent interpretation"
