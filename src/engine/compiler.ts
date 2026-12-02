@@ -15,6 +15,9 @@ import {
   METHOD_LEX,
   METRIC_LEX,
   NAV_VERBS,
+  VAGUE_GOAL,
+  FOLLOW_UP_REF,
+  FOLLOW_UP_ACTION,
   NUMBER_WORDS,
   ORDER_STATUS_LEX,
   PAGE_LEX,
@@ -170,6 +173,19 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     };
   }
 
+  // Follow-up: a short reference to "the ones"/"them" with an action and no subject of its own, while there is no
+  // selection, is read against the objective the user just ran. The previous text is combined with this one and
+  // compiled normally, so every rule, scope check and permission still applies; the trace says what happened.
+  const subjectless = !first(text, PAYMENT_WORDS) && !first(text, PRODUCT_WORDS) && !first(text, REPORT_WORDS) && !first(text, INVENTORY_WORDS) && !first(text, SALES_WORDS);
+  if (ctx.previous?.text && ctx.selection.length === 0 && subjectless && FOLLOW_UP_REF.test(text) && FOLLOW_UP_ACTION.test(text)) {
+    const combined = compile(`${text} (${ctx.previous.text})`, { ...ctx, previous: undefined }, now);
+    if (combined.status === "compiled") {
+      combined.intent.trace.unshift({ slot: "context", value: `Follow-up to: “${ctx.previous.text}”`, matched: first(text, FOLLOW_UP_REF) ?? "" });
+      combined.intent.summary = `${combined.intent.summary} (follow-up)`;
+    }
+    return combined;
+  }
+
   const trace: Trace = [];
   const scope: Scope = {};
   const sel = ctx.selection;
@@ -242,6 +258,22 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
             { label: "Top 3 headphones", append: " top 3 best-selling headphones" },
             { label: "Top 3 smartphones", append: " top 3 best-selling smartphones" },
             { label: "Top 3 laptops", append: " top 3 best-selling laptops" },
+          ],
+        },
+      };
+    }
+    if (VAGUE_GOAL.test(text)) {
+      return {
+        status: "clarification",
+        confidence: 0.3,
+        partial: {},
+        clarification: {
+          slot: "goal",
+          question: "What outcome do you want? AXIOM needs a specific objective before it plans anything.",
+          options: [
+            { label: "Resolve today's failed payments", append: " — find why payments failed in the last 24 hours, retry eligible ones and escalate the rest" },
+            { label: "Fix stock shortages", append: " — find products that can't fulfil paid orders and prepare replenishment requests" },
+            { label: "Last month's sales report", append: " — prepare last month's sales report and export it" },
           ],
         },
       };

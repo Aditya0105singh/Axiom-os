@@ -83,5 +83,7 @@ export const ContextSchema = z.object({
     .max(50)
     .default([]),
   filters: z.record(z.string(), z.string().max(80)).default({}),
+  /** The objective the user ran just before this one, for follow-ups like "fix the ones that are eligible". */
+  previous: z.object({ text: z.string().max(400) }).optional(),
 });
 export type AppContext = z.infer<typeof ContextSchema>;

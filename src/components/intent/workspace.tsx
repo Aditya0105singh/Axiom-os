@@ -47,6 +47,7 @@ export function IntentWorkspace({
   const [running, startRun] = useTransition();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const autoRan = useRef(false);
+  const lastObjective = useRef<string | null>(null);
 
   const submit = (value = text) => {
     const v = value.trim();
@@ -54,7 +55,10 @@ export function IntentWorkspace({
     setText(v);
     setRun(null);
     startCompile(async () => {
-      const r = await submitObjectiveAction(v, context);
+      // Follow-ups ("fix the ones that are eligible") are read against the objective planned just before this one.
+      const prev = lastObjective.current && lastObjective.current !== v ? { previous: { text: lastObjective.current } } : {};
+      const r = await submitObjectiveAction(v, { ...context, ...prev });
+      if (!("error" in r) && r.ok.compile.status === "compiled") lastObjective.current = v;
       if ("error" in r) return void toast.error(r.error);
       setSubmitted(r.ok);
       // Navigation objectives are a single read-only step: run immediately, then open the view.

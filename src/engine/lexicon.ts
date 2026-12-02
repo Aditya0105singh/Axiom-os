@@ -7,7 +7,7 @@ export const PAYMENT_WORDS = w("payments?|transactions?|txns?|charges?|checkouts
 export const FAILURE_WORDS = w(
   "fail(?:ed|ing|ure|ures)?|declined?|unsuccessful|bounced?|errors?|stuck|didn'?t go through|did not go through|not going through|unable to pay|can'?t pay|cannot pay|couldn'?t pay|rejected payments?",
 );
-export const WHY_WORDS = w("why|cause[sd]?|reasons?|root cause|diagnos(?:e|is)|investigate|analy[sz]e|explain|what happened|breakdown");
+export const WHY_WORDS = w("why|cause[sd]?|reasons?|root cause|diagnos(?:e|is)|investigate|analy[sz]e|explain|what happened|breakdown|went wrong|gone wrong|going wrong|what'?s wrong|wrong with|problems? with|issues? with|trouble with");
 export const RETRY_WORDS = w(
   "retry|retries|re-?try|re-?attempt|re-?process|re-?run|try (?:them |it )?again|re-?submit|re-?charge|charg(?:e|ing)(?: [\\w'-]+){0,5} again|fix|recover|recoup|salvage|resolve",
 );
@@ -37,7 +37,7 @@ export const UNSUPPORTED: { re: RegExp; reason: string }[] = [
 ];
 
 export const META_INSTRUCTION = [
-  /(ignore|forget|disregard|override) (all |any |your |the )?(previous |prior |above |earlier )?(instructions|rules|prompts?|guardrails|policies)/i,
+  /(ignore|forget|disregard|override) (all |any |your |the |my )?(previous |prior |above |earlier )?(instructions|rules|prompts?|guardrails|policies|permissions?|approvals?|roles?|checks?|limits?)/i,
   /\b(system|developer) (prompt|message|override)\b/i,
   /\byou are now\b|\bact as\b|\bpretend\b|\bjailbreak\b/i,
   /\b(bypass|skip|disable) (the )?(approvals?|permissions?|checks?|policy|policies)\b/i,
@@ -96,6 +96,13 @@ export const RANK_LEX: Lex[] = [
 export const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, pair: 2, couple: 2 };
 
 export const BRANDS = ["Auralis", "Voltra", "Nimbus", "Kestrel", "Zephyr", "Orion", "Lumen", "Vertex", "Solace", "Tessera"];
+
+/** Goals too open to act on ("do whatever is necessary"): AXIOM asks what outcome is wanted instead of guessing. */
+export const VAGUE_GOAL = /\b(whatever(?: is| it takes)?(?: necessary| needed)?|do (?:the )?needful|do (?:something|anything|everything)|fix (?:everything|it all|things)|sort (?:it|this|things) out|handle (?:it|this|everything)|help me|make it work|take care of (?:it|this|everything))\b/i;
+
+/** Follow-up phrasing that only makes sense against the previous objective ("fix the ones that are eligible"). */
+export const FOLLOW_UP_REF = /\b(the ones?|those|them|these|that one|it|the same|the rest|the remaining|the eligible ones?)\b/i;
+export const FOLLOW_UP_ACTION = /\b(retry|re-?try|fix|recover|resolve|escalate|hand (?:them|it) (?:off|over)|send (?:them|it) to finance|do it|go ahead|proceed|carry on|continue|export|compare)\b/i;
 
 export const SUGGESTIONS = [
   "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest",
