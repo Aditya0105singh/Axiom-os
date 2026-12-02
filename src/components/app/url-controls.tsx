@@ -150,3 +150,56 @@ export function ActiveFilters({ base, params, chips }: { base: string; params: P
     </div>
   );
 }
+
+/**
+ * A small GET form for filters that need a value (a city from a list, a minimum amount). Keeps the other
+ * params as hidden fields and resets paging. Plain HTML: works without JavaScript.
+ */
+export function ValueFilters({
+  base,
+  params,
+  fields,
+}: {
+  base: string;
+  params: Params;
+  fields: ({ name: string; label: string } & ({ kind: "select"; options: string[] } | { kind: "number"; placeholder?: string }))[];
+}) {
+  const own = new Set(fields.map((f) => f.name));
+  return (
+    <form action={base} className="flex flex-wrap items-center gap-1.5" aria-label="More filters">
+      {Object.entries(params)
+        .filter(([k, v]) => v && !own.has(k) && k !== "page")
+        .map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
+      {fields.map((f) =>
+        f.kind === "select" ? (
+          <select key={f.name} name={f.name} defaultValue={params[f.name] ?? ""} aria-label={f.label} className="h-8 rounded-lg border border-input bg-background px-2 text-sm">
+            <option value="">{f.label}: any</option>
+            {f.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            key={f.name}
+            name={f.name}
+            type="number"
+            min={0}
+            step={1000}
+            inputMode="numeric"
+            defaultValue={params[f.name] ?? ""}
+            placeholder={f.placeholder}
+            aria-label={f.label}
+            className="h-8 w-36 rounded-lg border border-input bg-background px-2.5 text-sm placeholder:text-muted-foreground"
+          />
+        ),
+      )}
+      <button type="submit" className="h-8 rounded-lg border border-input px-3 text-sm hover:bg-muted">
+        Apply
+      </button>
+    </form>
+  );
+}

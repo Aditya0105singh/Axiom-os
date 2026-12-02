@@ -290,7 +290,7 @@ export const retryImpl: Record<string, Implementation> = {
       const rows = await ctx.db.select({ id: payments.id, status: payments.status }).from(payments).where(inArray(payments.id, charged.map((x) => x.paymentId)));
       const st = new Map(rows.map((x) => [x.id, x.status]));
       const bad = charged.filter((x) => st.get(x.paymentId) !== (x.outcome === "succeeded" ? "succeeded" : "failed"));
-      return { passed: bad.length === 0, detail: bad.length ? `${bad.length} payment rows don't reflect their gateway outcome` : `All ${charged.length} payment rows reflect their gateway outcome` };
+      return { passed: bad.length === 0, detail: bad.length ? `${bad.length} payment row${bad.length === 1 ? " doesn't" : "s don't"} reflect ${bad.length === 1 ? "its" : "their"} gateway outcome` : `All ${charged.length} payment rows reflect their gateway outcome` };
     },
   },
 

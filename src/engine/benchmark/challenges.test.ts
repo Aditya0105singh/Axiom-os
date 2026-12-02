@@ -12,6 +12,20 @@ describe("challenge lab", () => {
     const r = await runChallenge(id);
     if (!r.passed) console.error(id, r.actual, JSON.stringify(r.evidence));
     expect(r.passed).toBe(true);
+    expect(r.checks?.length).toBeGreaterThan(0);
+    expect(r.checks!.every((c) => c.ok)).toBe(true);
+    expect(r.story?.length).toBeGreaterThan(1);
+  });
+
+  it("wrong postcondition: the verifier, not the step, catches the bad write", async () => {
+    const r = await runChallenge("wrong_postcondition");
+    const ev = r.evidence as { fault: string | null; retryStatus: string; runStatus: string; verification: { passed: boolean; detail: string } };
+    expect(ev.fault).toMatch(/row forced to/);
+    expect(ev.verification.passed).toBe(false);
+    expect(ev.retryStatus).toBe("failed");
+    expect(ev.runStatus).toBe("failed");
+    expect(r.trace?.some((t) => t.action === "benchmark.fault_injected")).toBe(true);
+    expect(r.trace?.some((t) => t.action === "payments.retry" && t.verification === "failed")).toBe(true);
   });
 
   it("never touches the shared demo database", async () => {

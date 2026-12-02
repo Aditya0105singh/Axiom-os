@@ -8,7 +8,10 @@ import { db, dbReady, schema } from "@/server/db";
 import { resetAndSeed } from "@/server/seed/load";
 import type { CurrentUser } from "@/server/auth/current-user";
 import { decideApproval, startRun, submitObjective } from "@/engine/pipeline";
-import { buildPassport, digestOf, getRunDetail, verifyPassport } from "./runs";
+import { createPublicKey, generateKeyPairSync, sign as edSign, verify as edVerify } from "node:crypto";
+import { buildPassport, digestOf, getRunDetail, legacySignatureFor, verifyPassport } from "./runs";
+import { passportPublicKeyPem } from "./passport-key";
+import { passportDigest } from "@/lib/passport-canonical";
 
 const FLAGSHIP = "Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest";
 let finance: CurrentUser;
@@ -67,6 +70,41 @@ describe("Passport signature", () => {
     body.actor.name = "Someone else";
     const forged = { ...body, integrity: { ...integrity, digest: digestOf(body) } };
     expect(verifyPassport(forged)).toMatchObject({ valid: false, digestMatches: true, signatureValid: false });
+  });
+});
+
+describe("Ed25519 passport", () => {
+  it("is signed with Ed25519 and verifies offline with only the public key", async () => {
+    const done = await flagshipDone();
+    const p = JSON.parse(JSON.stringify(buildPassport((await getRunDetail(done.id))!)));
+    expect(p.integrity.signature).toMatchObject({ algorithm: "ed25519", publicKey: "/.well-known/axiom-passport.pub" });
+    // What scripts/verify-passport.ts does: recompute the digest, check the signature with the PEM alone.
+    const { integrity, ...body } = p;
+    const digest = passportDigest(body);
+    expect(digest).toBe(integrity.digest);
+    expect(edVerify(null, Buffer.from(digest), createPublicKey(passportPublicKeyPem()), Buffer.from(integrity.signature.value, "base64"))).toBe(true);
+    expect(verifyPassport(p)).toMatchObject({ valid: true, algorithm: "ed25519", legacy: false });
+  });
+
+  it("a tampered amount fails, and so does a signature from another key", async () => {
+    const done = await flagshipDone();
+    const p = JSON.parse(JSON.stringify(buildPassport((await getRunDetail(done.id))!)));
+    const tampered = JSON.parse(JSON.stringify(p));
+    tampered.objectiveLifecycle.numbers.charged += 1;
+    expect(verifyPassport(tampered)).toMatchObject({ valid: false, digestMatches: false, signatureValid: false });
+    // Re-digest and re-sign with an attacker's own Ed25519 key: the digest matches, the signature does not.
+    const { integrity, ...body } = tampered;
+    const digest = digestOf(body);
+    const other = generateKeyPairSync("ed25519").privateKey;
+    const forged = { ...body, integrity: { ...integrity, digest, signature: { ...integrity.signature, value: edSign(null, Buffer.from(digest), other).toString("base64") } } };
+    expect(verifyPassport(forged)).toMatchObject({ valid: false, digestMatches: true, signatureValid: false });
+  });
+
+  it("legacy HMAC receipts still verify", async () => {
+    const done = await flagshipDone();
+    const { integrity, ...body } = JSON.parse(JSON.stringify(buildPassport((await getRunDetail(done.id))!)));
+    const old = { ...body, integrity: { ...integrity, signature: legacySignatureFor(integrity.digest) } };
+    expect(verifyPassport(old)).toMatchObject({ valid: true, algorithm: "hmac-sha256", legacy: true });
   });
 });
 

@@ -81,3 +81,9 @@ export async function getOrder(idOrNumber: string) {
     payments: pays.map((p) => ({ ...p, eligibility: retryEligibility(p, o.order.status) })),
   };
 }
+
+/** Distinct customer cities, for the Orders city filter. */
+export async function listOrderCities(): Promise<string[]> {
+  const rows = await db.selectDistinct({ city: customers.city }).from(customers).orderBy(customers.city);
+  return rows.map((r) => r.city).filter(Boolean) as string[];
+}

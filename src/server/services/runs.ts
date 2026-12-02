@@ -1,5 +1,7 @@
 import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { canonical, passportDigest } from "@/lib/passport-canonical";
+import { passportKeyId, signDigest, verifyDigest } from "./passport-key";
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import { getCapability, isRegistered } from "@/engine/registry";
@@ -126,38 +128,33 @@ export type Passport = {
     algorithm: "sha256";
     canonicalization: "sorted-keys JSON of every field except integrity";
     digest: string;
-    /** HMAC-SHA256 of the digest with a server-held key: shows AXIOM issued this exact receipt. */
-    signature: { algorithm: "hmac-sha256"; keyId: string; value: string };
+    /**
+     * Ed25519 signature (base64) of the digest with AXIOM's private key. Anyone can verify it with the public key
+     * at /.well-known/axiom-passport.pub. Receipts issued before v2 carry a legacy HMAC-SHA256 signature instead.
+     */
+    signature: { algorithm: "ed25519"; keyId: string; value: string; publicKey: string } | { algorithm: "hmac-sha256"; keyId: string; value: string };
   };
 };
 
-/** Deterministic JSON: object keys sorted, so the digest is reproducible from the exported file. */
-export function canonical(v: unknown): string {
-  if (v === null || typeof v !== "object") return JSON.stringify(v);
-  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  return `{${Object.keys(v as object)
-    .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
-    .join(",")}}`;
-}
+export { canonical };
 
 export function digestOf(p: Omit<Passport, "integrity">) {
-  return createHash("sha256").update(canonical(p)).digest("hex");
+  return passportDigest(p);
 }
 
+export const PASSPORT_PUBLIC_KEY_PATH = "/.well-known/axiom-passport.pub";
+
 /**
- * Server signing key for passports, derived from SESSION_SECRET so it never leaves the server. The digest alone only
- * shows a receipt is internally consistent (anyone can recompute it); the signature shows AXIOM issued it.
+ * Legacy (v1) signature: HMAC-SHA256 with a key derived from SESSION_SECRET. Only this server could check it.
+ * Kept so receipts downloaded before the switch to Ed25519 still verify; new receipts are never signed this way.
  */
-const SIGNING_KEY_ID = "axiom-passport-1";
-function signingKey() {
+const LEGACY_KEY_ID = "axiom-passport-1";
+function legacyHmac(digest: string) {
   const secret = process.env.SESSION_SECRET ?? "axiom-local-dev-secret-change-me-0123456789";
-  return createHash("sha256").update(`axiom.passport.v1|${secret}`).digest();
+  return createHmac("sha256", createHash("sha256").update(`axiom.passport.v1|${secret}`).digest()).update(digest).digest("hex");
 }
-function sign(digest: string) {
-  return createHmac("sha256", signingKey()).update(digest).digest("hex");
-}
+/** Test helper: signs a digest the old way, to prove legacy receipts still verify. */
+export const legacySignatureFor = (digest: string) => ({ algorithm: "hmac-sha256" as const, keyId: LEGACY_KEY_ID, value: legacyHmac(digest) });
 
 function checksFailed(d: RunDetail) {
   const { attempts, paymentState } = d.evidence;
@@ -283,28 +280,48 @@ export function buildPassport(d: RunDetail): Passport {
   const digest = digestOf(body);
   return {
     ...body,
-    integrity: { algorithm: "sha256", canonicalization: "sorted-keys JSON of every field except integrity", digest, signature: { algorithm: "hmac-sha256", keyId: SIGNING_KEY_ID, value: sign(digest) } },
+    integrity: {
+      algorithm: "sha256",
+      canonicalization: "sorted-keys JSON of every field except integrity",
+      digest,
+      signature: { algorithm: "ed25519", keyId: passportKeyId(), value: signDigest(digest), publicKey: PASSPORT_PUBLIC_KEY_PATH },
+    },
   };
 }
 
 /**
  * Checks an exported passport. `digestMatches`: the contents are unchanged since the digest was computed.
- * `signatureValid`: the digest was signed by this AXIOM server's key, so a re-computed digest on edited contents
- * is still rejected. Neither proves the underlying database wasn't changed afterwards; the checks were true at checkedAt.
+ * `signatureValid`: the recomputed digest carries AXIOM's signature, so editing the contents and recomputing the
+ * digest is still rejected. Ed25519 receipts can be checked by anyone with the public key; legacy HMAC receipts only
+ * here. Neither proves the underlying database wasn't changed afterwards; the checks were true at checkedAt.
  */
 export function verifyPassport(p: Passport) {
   const { integrity, ...body } = p;
   const recomputed = digestOf(body);
   const digestMatches = recomputed === integrity?.digest;
+  const sig = integrity?.signature;
   let signatureValid = false;
-  try {
-    const expected = Buffer.from(sign(recomputed), "hex");
-    const given = Buffer.from(String(integrity?.signature?.value ?? ""), "hex");
-    signatureValid = given.length === expected.length && timingSafeEqual(given, expected);
-  } catch {
-    signatureValid = false;
+  if (sig?.algorithm === "ed25519") {
+    signatureValid = verifyDigest(recomputed, String(sig.value ?? ""));
+  } else if (sig?.algorithm === "hmac-sha256") {
+    try {
+      const expected = Buffer.from(legacyHmac(recomputed), "hex");
+      const given = Buffer.from(String(sig.value ?? ""), "hex");
+      signatureValid = given.length === expected.length && timingSafeEqual(given, expected);
+    } catch {
+      signatureValid = false;
+    }
   }
-  return { valid: digestMatches && signatureValid, digestMatches, signatureValid, recomputed, claimed: integrity?.digest ?? null };
+  return {
+    valid: digestMatches && signatureValid,
+    digestMatches,
+    signatureValid,
+    algorithm: sig?.algorithm ?? null,
+    legacy: sig?.algorithm === "hmac-sha256",
+    keyId: sig?.keyId ?? null,
+    recomputed,
+    claimed: integrity?.digest ?? null,
+  };
 }
 
 export type PlanRowForGraph = { steps: PlanStep[]; alternatives: { steps: string[]; cost: number; reason: string }[]; pruned: { capability: string; title: string; reason: string; detail?: string }[] };

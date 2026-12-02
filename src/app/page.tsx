@@ -135,7 +135,7 @@ export default async function Landing() {
                   One objective instead of a page-by-page procedure
                 </h2>
                 <p className="mt-3 text-[14px] text-muted-foreground">
-                  Today&apos;s scenario, from live sandbox data: {stats.failed} payments failed in the last 24 hours and {stats.eligible} are safe to retry. Counted from explicit click paths, not timed with users.
+                  Today&apos;s scenario, from live sandbox data: {stats.failed} payments failed in the last 24 hours and {stats.eligible} are safe to retry. Modelled path count: the conventional UI has no bulk retry, so this path is counted, not clicked. Simpler tasks are measured by driving the real UI; see the Evaluation Lab.
                 </p>
                 <p className="mt-3 text-[12px] text-muted-foreground">{resolve.note}</p>
               </div>

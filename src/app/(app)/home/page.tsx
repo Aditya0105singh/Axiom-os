@@ -10,6 +10,7 @@ import { pillOutline } from "@/components/app/pills";
 import { FAILURE_LABEL, formatCompactINR, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { HomeLauncher } from "./home-launcher";
+import { MEASURED } from "@/engine/benchmark/measured";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -70,7 +71,7 @@ export default async function HomePage() {
           <h2 id="shortest" className="text-[15px] font-semibold">
             The shortest path
           </h2>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">Today&apos;s real scenario, counted from explicit click paths.</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">Modelled path count, payment resolution: {resolve.task.toLowerCase()}. The conventional UI has no bulk retry, so this one is counted, not clicked.</p>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-background p-3">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Usual website</p>
@@ -85,12 +86,13 @@ export default async function HomePage() {
               <p className="mt-1 text-[11px] text-hero-muted">actions · 1 sentence</p>
             </div>
           </div>
-          <ul className="mt-3 space-y-1.5 text-[12px]">
-            {h.study.map((s) => (
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Measured in the real UI</p>
+          <ul className="mt-1.5 space-y-1.5 text-[12px]">
+            {MEASURED.tasks.map((s) => (
               <li key={s.id} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.task}</span>
                 <span className="shrink-0 tabular">
-                  <span className="text-muted-foreground line-through">{s.manual}</span> → <span className="font-semibold">{s.intent}</span>
+                  {s.manual ? <span className="text-muted-foreground">{s.manual.actions}</span> : <span className="text-muted-foreground">no manual path</span>} → <span className="font-semibold">{s.axiom.actions}</span>
                 </span>
               </li>
             ))}

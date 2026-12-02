@@ -1,0 +1,106 @@
+{
+  "measuredAt": "2026-12-02T20:49:38.449Z",
+  "baseURL": "http://localhost:3000",
+  "browser": "chromium (msedge)",
+  "method": "Playwright drives the real UI; every click, select, fill, key press, or typed line + Enter counts as one action. Time runs from Home to the verified outcome.",
+  "tasks": [
+    {
+      "id": "orders",
+      "task": "Delivered orders from Pune over ₹50,000",
+      "manual": {
+        "actions": 6,
+        "log": [
+          "click Orders in the sidebar",
+          "click Status filter",
+          "click Delivered",
+          "select city Pune",
+          "fill minimum total 50000",
+          "click Apply"
+        ],
+        "ms": 2718,
+        "outcome": "Orders page: 1–25 of 185"
+      },
+      "axiom": {
+        "actions": 2,
+        "log": [
+          "key open command bar",
+          "type + Enter \"delivered orders from Pune over 50000\""
+        ],
+        "ms": 3430,
+        "outcome": "Orders page: 1–25 of 185"
+      },
+      "note": "Same filtered page, same row count both ways."
+    },
+    {
+      "id": "compare",
+      "task": "Compare the top 3 headphones by revenue and rating",
+      "manual": {
+        "actions": 3,
+        "log": [
+          "click Products in the sidebar",
+          "click Category filter",
+          "click Headphones"
+        ],
+        "ms": 2121,
+        "outcome": "Products table, Headphones, sorted by revenue; rating in its column"
+      },
+      "axiom": {
+        "actions": 3,
+        "log": [
+          "key open command bar",
+          "type + Enter \"compare the top 3 headphones by revenue and rating\"",
+          "click Run plan"
+        ],
+        "ms": 4246,
+        "outcome": "Comparison result naming the leader on each metric"
+      },
+      "note": "The conventional page is shorter here; AXIOM adds a verified comparison, not fewer clicks."
+    },
+    {
+      "id": "payments",
+      "task": "Failed payments in the last 24 hours from gateway timeouts",
+      "manual": {
+        "actions": 7,
+        "log": [
+          "click Payments in the sidebar",
+          "click Status filter",
+          "click Failed",
+          "click Period filter",
+          "click 24h",
+          "click Reason filter",
+          "click Gateway timeout"
+        ],
+        "ms": 3379,
+        "outcome": "Payments table filtered to failed · 24h · gateway timeout"
+      },
+      "axiom": {
+        "actions": 3,
+        "log": [
+          "key open command bar",
+          "type + Enter \"show failed payments from the last 24 hours due to gateway timeout\"",
+          "click Run plan"
+        ],
+        "ms": 3392,
+        "outcome": "Diagnosis grouped by cause"
+      },
+      "note": "Three dropdown filters by hand versus one sentence."
+    },
+    {
+      "id": "report",
+      "task": "Last month's sales report, exported as CSV",
+      "manual": null,
+      "axiom": {
+        "actions": 4,
+        "log": [
+          "key open command bar",
+          "type + Enter \"prepare last month's sales report with category performance and export it as CSV\"",
+          "click Run plan",
+          "click Download CSV"
+        ],
+        "ms": 5178,
+        "outcome": "Report generated and sales-report-november-2026.csv downloaded"
+      },
+      "note": "No manual report builder exists in this UI, so there is no conventional path to count."
+    }
+  ]
+}

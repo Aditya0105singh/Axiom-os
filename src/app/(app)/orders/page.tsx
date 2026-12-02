@@ -2,12 +2,12 @@ import Link from "next/link";
 import { SearchX as SearchXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { requirePermission } from "@/server/auth/current-user";
-import { listOrders } from "@/server/services/orders";
+import { listOrderCities, listOrders } from "@/server/services/orders";
 import { resolveRange, RANGE_KEYS } from "@/server/services/time";
 import { schema } from "@/server/db";
 import { PageHeader } from "@/components/app/page-header";
 import { OrderStatus } from "@/components/app/status-badge";
-import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox } from "@/components/app/url-controls";
+import { ActiveFilters, EmptyState, FilterTabs, Pagination, SearchBox, ValueFilters } from "@/components/app/url-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ORDER_STATUS_LABEL, formatDateTime, formatINR } from "@/lib/format";
 import { customRange, numParam, oneOf, pageParam, readParams, textParam, type RawSearchParams } from "@/lib/search-params";
@@ -24,6 +24,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
   const min = numParam(params.min);
   const custom = rangeKey ? undefined : customRange(params.from, params.to);
   const range = rangeKey ? resolveRange(rangeKey) : custom;
+  const cities = await listOrderCities();
   const { rows, total, page, pageSize } = await listOrders({ status, q, range, city, minTotal: min }, { page: pageParam(params.page) });
   const clean = { status, range: rangeKey, q, city, min: min ? String(min) : undefined, from: custom ? params.from : undefined, to: custom ? params.to : undefined };
   const chips = [
@@ -43,6 +44,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
           params={clean}
           name="status"
           options={[{ label: "All" }, ...schema.ORDER_STATUSES.filter((s) => s !== "pending").map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] }))]}
+        />
+        <ValueFilters
+          base="/orders"
+          params={clean}
+          fields={[
+            { name: "city", label: "City", kind: "select", options: cities },
+            { name: "min", label: "Minimum total (₹)", kind: "number", placeholder: "Min total ₹" },
+          ]}
         />
       </div>
       {rows.length === 0 ? (

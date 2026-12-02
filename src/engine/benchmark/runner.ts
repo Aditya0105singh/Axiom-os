@@ -21,7 +21,11 @@ export type BenchmarkSummary = {
   finishedAt: string;
   durationMs: number;
   environment: string;
+  /** Short git SHA of the build that produced this run (null when unknown). */
+  version?: string | null;
   intents: IntentSetScore[];
+  /** All intent cases (every set) grouped by what they exercise. */
+  intentKinds?: { kind: string; passed: number; total: number }[];
   latency: { compileP50: number; compileP95: number; planP50: number; planP95: number; samples: number };
   permissions: { checks: number; passed: number };
   challenges: ChallengeResult[];
@@ -111,7 +115,12 @@ export async function runBenchmark(): Promise<BenchmarkSummary> {
     finishedAt: new Date().toISOString(),
     durationMs: Date.now() - t0,
     environment: `Fresh in-memory Postgres per database challenge, seeded by the same generator (${BENCH_SIZE.orders.toLocaleString("en-IN")} orders). Node ${process.version}.`,
+    version: process.env.AXIOM_VERSION || null,
     intents,
+    intentKinds: (["context", "clarification", "unsupported"] as const).map((kind) => {
+      const rs = results.filter((r) => r.kind === kind);
+      return { kind, passed: rs.filter((r) => r.passed).length, total: rs.length };
+    }),
     latency: { compileP50: pct(compileMs, 50), compileP95: pct(compileMs, 95), planP50: pct(planMs, 50), planP95: pct(planMs, 95), samples: compileMs.length },
     permissions: { checks, passed: pOk },
     challenges,

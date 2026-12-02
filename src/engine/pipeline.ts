@@ -12,6 +12,7 @@ import { plan } from "./planner";
 import { authorize } from "./policy";
 import { getCapability, isRegistered } from "./registry";
 import { IMPLEMENTATIONS } from "./runtime";
+import { firePostconditionFault } from "./runtime/faults";
 import { getEngineControl } from "@/server/services/control";
 import { getPolicies } from "@/server/services/policy-settings";
 import { getLifecycle, type ObjectiveStatus } from "@/server/services/lifecycle";
@@ -207,6 +208,8 @@ async function execute(runId: string, actor: Actor, intent: CompiledIntent, appC
       const ctx = { db, actor, intent, appContext, runId, now: new Date(), outputs };
       const res = await impl.run(ctx);
       outputs[cap.id] = res.output;
+      const fault = await firePostconditionFault(ctx, cap.id, res);
+      if (fault) await audit({ runId, stepId: step.id, actorId: actor.id, action: "benchmark.fault_injected", authorization: "n/a", verification: "n/a", detail: `Wrong-postcondition fault (benchmark sandbox only): ${fault}` });
       const v = impl.verify ? await impl.verify(ctx, res) : null;
       const ms = Date.now() - started;
       const gate = cap.approval && !res.halt;

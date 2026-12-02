@@ -149,7 +149,11 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             </div>
             <footer className="flex flex-wrap items-center gap-3 border-t px-4 py-2.5 text-xs">
               <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={`sha256 ${passport.integrity.digest} · signed ${passport.integrity.signature.algorithm} (${passport.integrity.signature.keyId})`}>
-                sha256 {passport.integrity.digest.slice(0, 16)}… · server-signed ({passport.integrity.signature.keyId})
+                sha256 {passport.integrity.digest.slice(0, 16)}… · Signed with AXIOM&apos;s Ed25519 key; anyone can verify it with the{" "}
+                <a href="/.well-known/axiom-passport.pub" className="text-brand-ink hover:underline">
+                  public key
+                </a>{" "}
+                ({passport.integrity.signature.keyId})
               </span>
               <PassportActions runId={d.run.id} />
             </footer>

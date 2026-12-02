@@ -1,7 +1,9 @@
 import type { CompileResult } from "../intent";
 import type { IntentCase } from "./intent-cases";
 
-export type CaseResult = { id: string; set: string; text: string; passed: boolean; got: string; problems: string[] };
+/** What a case exercises: context (uses a selection), clarification, unsupported/rejected, or plain compilation. */
+export type CaseKind = "context" | "clarification" | "unsupported" | "compiled";
+export type CaseResult = { id: string; set: string; kind: CaseKind; text: string; passed: boolean; got: string; problems: string[] };
 
 /** Scores one compile result against a benchmark expectation. Pure. */
 export function scoreIntent(c: IntentCase, r: CompileResult): CaseResult {
@@ -33,5 +35,6 @@ export function scoreIntent(c: IntentCase, r: CompileResult): CaseResult {
     check("exportFormat", sc.exportFormat, s.exportFormat);
   }
   const got = r.status === "compiled" ? r.intent.goal : r.status === "clarification" ? `clarification:${r.clarification.slot}` : r.status;
-  return { id: c.id, set: c.set, text: c.text, passed: problems.length === 0, got, problems };
+  const kind: CaseKind = status === "clarification" ? "clarification" : status === "unsupported" || status === "rejected" ? "unsupported" : c.selection?.length ? "context" : "compiled";
+  return { id: c.id, set: c.set, kind, text: c.text, passed: problems.length === 0, got, problems };
 }
