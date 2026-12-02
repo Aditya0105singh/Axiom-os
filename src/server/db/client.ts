@@ -160,12 +160,18 @@ export async function createSandboxDb(shared: PostgresJsDatabase<typeof schema>,
   const { drizzle } = require("drizzle-orm/postgres-js");
   // search_path is a startup parameter, so use the direct (unpooled) endpoint when one is configured.
   const url = directDatabaseUrl()!;
-  const client = postgres(url, { prepare: false, max: 2, idle_timeout: 30, connection: { search_path: id } });
+  // Neon's proxy forwards only standard startup parameters, so search_path also travels inside `options`
+  // ("-c search_path=…"), which Postgres applies at session start. The check below still refuses anything else.
+  const client = postgres(url, { prepare: false, max: 2, idle_timeout: 30, connection: { search_path: id, options: `-c search_path=${id}` } });
   const db = drizzle(client, { schema }) as PostgresJsDatabase<typeof schema>;
   const [row] = (await db.execute<{ s: string }>(sql`select current_schema() as s`)) as unknown as { s: string }[];
   if (row?.s !== id) {
     await client.end({ timeout: 1 }).catch(() => {});
-    throw new Error(`Sandbox connection resolved to schema "${row?.s}", not "${id}". Set DATABASE_URL_UNPOOLED to a direct connection string.`);
+    const host = url.match(/@([^/:?]+)/)?.[1] ?? "unknown host";
+    throw new Error(
+      `Sandbox connection resolved to schema "${row?.s}", not "${id}" (host ${host}${/-pooler\./.test(host) ? ", pooled" : ""}). ` +
+        `Set DATABASE_URL_UNPOOLED or POSTGRES_URL_NON_POOLING to a direct connection string.`,
+    );
   }
   return { db, seeded: false };
 }
