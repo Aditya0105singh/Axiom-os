@@ -5,12 +5,13 @@ import { SearchTrigger } from "@/components/shell/search-trigger";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type NodeMouseHandler } from "@xyflow/react";
+import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type NodeMouseHandler } from "@xyflow/react";
 import { ArrowUpRight, Expand, Minimize, X } from "lucide-react";
 import { getStudioAction } from "@/app/actions/studio";
 import type { StudioData } from "@/server/services/studio";
-import { RunStatus } from "@/components/app/run-status";
-import { buildGraph, type CapNode } from "@/components/intent/graph-model";
+import { PassportStatusPill, RunStatus } from "@/components/app/run-status";
+import { formatDateTime } from "@/lib/format";
+import { buildGraph, buildLifecycleGraph, type AnyNode, type LifecyclePart } from "@/components/intent/graph-model";
 import { nodeTypes } from "@/components/intent/cap-node";
 import { NodeInspector } from "./node-inspector";
 import { cn } from "@/lib/utils";
@@ -26,10 +27,14 @@ export function StudioCanvas(props: { initial: StudioData; recent: { id: string;
 function Studio({ initial, recent }: { initial: StudioData; recent: { id: string; text: string; status: string }[] }) {
   const [data, setData] = useState(initial);
   const [selected, setSelected] = useState<string | null>(null);
+  // A continuation run (Finance completing an Analyst handoff) opens on the whole objective by default.
+  const [view, setView] = useState<"run" | "objective">(initial.continuation ? "objective" : "run");
+  const objectiveView = view === "objective" && !!data.lifecycle;
   const [full, setFull] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const flow = useReactFlow();
+  const measured = useNodesInitialized();
 
   // Live: refresh from persisted state while the run executes. Nothing here is simulated.
   useEffect(() => {
@@ -47,24 +52,54 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  const graph = useMemo(
-    () => buildGraph(data.plan, data.mode === "run" ? { steps: data.steps.map((s) => ({ capability: s.capability, status: s.status, output: s.output, durationMs: s.durationMs })) } : null, { selected }),
-    [data, selected],
-  );
+  const runOf = (d: StudioData) => (d.mode === "run" ? { steps: d.steps.map((s) => ({ capability: s.capability, status: s.status, output: s.output, durationMs: s.durationMs, verified: s.verification?.passed ?? null })) } : null);
+  const parts = useMemo(() => {
+    if (!data.lifecycle) return [];
+    const all = [data, ...data.linked];
+    return data.lifecycle.runs
+      .map((r) => all.find((d) => d.runId === r.id))
+      .filter((d): d is StudioData => !!d)
+      .map((d) => {
+        const r = data.lifecycle!.runs.find((x) => x.id === d.runId)!;
+        const label = `${r.part === "finance" ? "Finance run" : r.part === "investigation" ? "Investigation" : "Run"} · ${r.actor}${d.runId === data.runId ? " · this run" : ""}`;
+        return { data: d, part: { key: d.runId!, label, plan: d.plan, run: runOf(d) } satisfies LifecyclePart };
+      });
+  }, [data]);
+  const graph = useMemo(() => {
+    if (objectiveView) {
+      const a = data.lifecycle!.approval;
+      const ev = a
+        ? {
+            title: a.kind === "retry_handoff" ? "Handoff approval" : "Approval",
+            lines: [a.decision === "pending" ? "waiting for a decision" : `${a.decision}${a.by ? ` by ${a.by}` : ""}`, a.at ? formatDateTime(a.at) : ""].filter(Boolean),
+            tone: (a.decision === "approved" ? "done" : a.decision === "pending" ? "waiting" : "rejected") as "done" | "waiting" | "rejected",
+          }
+        : null;
+      return buildLifecycleGraph(parts.map((p) => p.part), ev, selected);
+    }
+    return buildGraph(data.plan, runOf(data), { selected });
+  }, [data, selected, objectiveView, parts]);
+  // In the objective view a node id is "<runId>|<capability>"; the inspector reads that run's data.
+  const sel = selected?.includes("|") ? { data: parts.find((p) => p.part.key === selected.split("|")[0])?.data ?? data, cap: selected.split("|")[1] } : selected ? { data, cap: selected } : null;
 
   useEffect(() => {
-    const t = setTimeout(() => flow.fitView({ padding: 0.18, duration: 250 }), 60);
+    // Fit only once React Flow has measured every node; otherwise it fits a partial graph.
+    if (!measured) return;
+    const t = setTimeout(() => flow.fitView({ padding: 0.2, duration: 200 }), 30);
     return () => clearTimeout(t);
-  }, [selected, flow]);
+  }, [selected, flow, view, measured, graph.nodes.length]);
 
-  const onNode: NodeMouseHandler<CapNode> = useCallback((_, n) => setSelected((s) => (s === n.id ? null : n.id)), []);
+  const onNode: NodeMouseHandler<AnyNode> = useCallback((_, n) => {
+    if (n.type !== "cap") return;
+    setSelected((s) => (s === n.id ? null : n.id));
+  }, []);
   const toggleFull = async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await shell.current?.requestFullscreen().catch(() => {});
   };
 
   const done = data.steps.filter((s) => s.status === "succeeded").length;
-  const verified = data.steps.filter((s) => s.verification?.passed).length;
+  const verified = data.steps.filter((s) => s.status === "succeeded" && s.verification?.passed).length;
 
   return (
     <div ref={shell} className={cn("-mx-4 -mb-8 -mt-2 flex flex-col bg-background md:-mx-7 md:mt-0", full ? "h-screen" : "h-[calc(100vh-56px)] md:h-[calc(100vh-24px-46px)]")}>
@@ -78,7 +113,8 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
             {data.runStatus ? <RunStatus status={data.runStatus} /> : <span className="rounded-full bg-muted px-2 py-0.5">Plan · not executed</span>}
             <span>{data.plan.steps.length} actions</span>
             <span>cost {data.plan.cost}</span>
-            <span>{data.plan.expanded} states explored</span>
+            {data.continuation ? <span>continues an approved plan (no new search)</span> : <span>{data.plan.expanded} states explored</span>}
+            {data.lifecycle && <PassportStatusPill status={data.lifecycle.status} />}
             {data.mode === "run" && (
               <span>
                 {done}/{data.steps.length} completed · {verified} verified
@@ -87,6 +123,25 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
             <span>by {data.owner.name}</span>
           </p>
         </div>
+        {data.lifecycle && (
+          <div role="tablist" aria-label="Graph scope" className="flex gap-1 rounded-lg border bg-card p-0.5 text-xs">
+            {(["run", "objective"] as const).map((v) => (
+              <button
+                key={v}
+                role="tab"
+                type="button"
+                aria-selected={view === v}
+                onClick={() => {
+                  setSelected(null);
+                  setView(v);
+                }}
+                className={cn("rounded-md px-2.5 py-1", view === v ? "bg-brand-soft font-medium" : "text-muted-foreground hover:bg-muted")}
+              >
+                {v === "run" ? "This run" : "Whole objective"}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="sr-only" htmlFor="studio-run">
           Open another execution
         </label>
@@ -94,7 +149,7 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
           id="studio-run"
           value={data.runId ?? ""}
           onChange={(e) => e.target.value && router.push(`/studio?run=${e.target.value}`)}
-          className="h-8 max-w-56 rounded-md border bg-background px-2 text-xs"
+          className="h-8 max-w-44 rounded-md border bg-background px-2 text-xs"
         >
           {!data.runId && <option value="">Current plan</option>}
           {recent.map((r) => (
@@ -128,7 +183,7 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
             onNodeClick={onNode}
             onPaneClick={() => setSelected(null)}
             fitView
-            fitViewOptions={{ padding: 0.18 }}
+            fitViewOptions={{ padding: 0.2 }}
             nodesConnectable={false}
             nodesDraggable={false}
             minZoom={0.3}
@@ -146,11 +201,21 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
           >
             {full ? <Minimize className="size-4" /> : <Expand className="size-4" />}
           </button>
-          <div className="pointer-events-none absolute left-3 top-3 max-w-xs rounded-lg border bg-card/90 px-3 py-2 text-[11px] text-muted-foreground backdrop-blur">
-            <p className="font-medium text-foreground">{data.summary ?? data.goal}</p>
-            <p className="mt-1">
-              <span className="mr-2 inline-block h-0.5 w-4 bg-primary align-middle" /> chosen path
-              <span className="mx-2 inline-block w-4 border-t border-dashed border-muted-foreground align-middle" /> alternative / dependency
+          {data.continuation && view === "run" && (
+            <div className="absolute left-1/2 top-3 z-10 max-w-lg -translate-x-1/2 rounded-lg border border-info/40 bg-info-soft px-3 py-2 text-xs">
+              Continuation of an approved plan: no new search was needed. This run executes the retries Finance approved and reconciles them.{" "}
+              <button type="button" onClick={() => setView("objective")} className="font-medium text-brand-ink hover:underline">
+                See the whole objective
+              </button>
+            </div>
+          )}
+          <div className="pointer-events-none absolute bottom-3 right-[220px] z-10 max-w-sm rounded-lg border bg-card/95 px-3 py-2 text-[11px] text-muted-foreground backdrop-blur">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span><span className="mr-1 inline-block size-2 rounded-full bg-muted-foreground/50 align-middle" />planned</span>
+              <span><span className="mr-1 inline-block size-2 rounded-full bg-info align-middle" />running</span>
+              <span><span className="mr-1 inline-block size-2 rounded-full bg-warning align-middle" />awaiting</span>
+              <span><span className="mr-1 inline-block size-2 rounded-full bg-success align-middle" />verified</span>
+              <span><span className="mr-1 inline-block size-2 rounded-full bg-destructive align-middle" />failed</span>
             </p>
             <p className="mt-0.5">Click a node to inspect it.</p>
           </div>
@@ -172,7 +237,7 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
                 <X className="size-3.5" />
               </button>
             </div>
-            <NodeInspector capability={selected} data={data} />
+            {sel && <NodeInspector key={selected} capability={sel.cap} data={sel.data} />}
           </aside>
         )}
       </div>

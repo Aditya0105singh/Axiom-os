@@ -2,6 +2,7 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import { getRunDetail } from "./runs";
+import { getLifecycle, type Lifecycle } from "./lifecycle";
 
 export type StudioStep = {
   capability: string;
@@ -26,7 +27,7 @@ export type StudioData = {
   planId: string;
   runId: string | null;
   runStatus: string | null;
-  owner: { name: string; title: string };
+  owner: { name: string; title: string; role: string };
   provider: string;
   goal: string | null;
   summary: string | null;
@@ -43,6 +44,12 @@ export type StudioData = {
   };
   steps: StudioStep[];
   createdAt: string;
+  /** The objective across linked runs (Analyst investigation → approval → Finance run), when there is more than one run. */
+  lifecycle: Pick<Lifecycle, "rootRunId" | "status" | "summary" | "runs" | "approval"> | null;
+  /** The other runs of the same objective, in order, for the "whole objective" view. */
+  linked: StudioData[];
+  /** True when this run continues an approved plan, so the planner had nothing to search. */
+  continuation: boolean;
 };
 
 type PlanRow = typeof schema.workflowPlans.$inferSelect;
@@ -62,19 +69,32 @@ function planOf(p: PlanRow) {
   };
 }
 
-function base(intent: IntentRow, p: PlanRow, owner: { name: string; title: string }) {
+function base(intent: IntentRow, p: PlanRow, owner: { name: string; title: string; role: string }) {
   const c = (intent.compiled ?? {}) as { goal?: string; summary?: string; scope?: unknown };
   return { objective: intent.text, intentId: intent.id, planId: p.id, owner, provider: intent.provider, goal: c.goal ?? null, summary: c.summary ?? null, scope: c.scope ?? null, plan: planOf(p) };
 }
 
-export async function getStudio(target: { runId?: string; planId?: string }): Promise<StudioData | null> {
+export async function getStudio(target: { runId?: string; planId?: string }, withLinked = true): Promise<StudioData | null> {
   await dbReady();
   if (target.runId) {
     const d = await getRunDetail(target.runId);
     if (!d) return null;
+    const life = await getLifecycle(d.run.id);
+    const multi = !!life && life.runs.length > 1;
+    const linked: StudioData[] = [];
+    if (withLinked && multi) {
+      for (const r of life!.runs) {
+        if (r.id === d.run.id) continue;
+        const other = await getStudio({ runId: r.id }, false);
+        if (other) linked.push(other);
+      }
+    }
     return {
       mode: "run",
-      ...base(d.intent, d.plan, { name: d.user.name, title: d.user.title }),
+      lifecycle: multi ? { rootRunId: life!.rootRunId, status: life!.status, summary: life!.summary, runs: life!.runs, approval: life!.approval } : null,
+      linked,
+      continuation: multi && life!.rootRunId !== d.run.id,
+      ...base(d.intent, d.plan, { name: d.user.name, title: d.user.title, role: d.user.role }),
       runId: d.run.id,
       runStatus: d.run.status,
       createdAt: d.run.createdAt.toISOString(),
@@ -105,7 +125,17 @@ export async function getStudio(target: { runId?: string; planId?: string }): Pr
     if (!p) return null;
     const [intent] = await db.select().from(schema.intentRequests).where(eq(schema.intentRequests.id, p.intentId));
     const [owner] = await db.select().from(schema.users).where(eq(schema.users.id, intent.userId));
-    return { mode: "plan", ...base(intent, p, { name: owner.name, title: owner.title }), runId: null, runStatus: null, createdAt: p.createdAt.toISOString(), steps: [] };
+    return {
+      mode: "plan",
+      ...base(intent, p, { name: owner.name, title: owner.title, role: owner.role }),
+      runId: null,
+      runStatus: null,
+      createdAt: p.createdAt.toISOString(),
+      steps: [],
+      lifecycle: null,
+      linked: [],
+      continuation: false,
+    };
   }
   return null;
 }

@@ -11,9 +11,9 @@ type Plan = NonNullable<SubmitResult["plan"]>;
 
 /** Compact, read-only dependency graph for the plan panel and execution detail. Intent Studio is the full canvas. */
 export function PlanGraph({ plan, run }: { plan: Plan; run: RunView | null }) {
-  const g = useMemo(() => buildGraph(plan, run ? { steps: run.steps.map((s) => ({ capability: s.capability, status: s.status, output: s.output, durationMs: s.durationMs })) } : null), [plan, run]);
+  const g = useMemo(() => buildGraph(plan, run ? { steps: run.steps.map((s) => ({ capability: s.capability, status: s.status, output: s.output, durationMs: s.durationMs, verified: s.verification?.passed ?? null })) } : null), [plan, run]);
   return (
-    <div style={{ height: Math.min(460, 70 + g.rows * 92) }} className="w-full">
+    <div style={{ height: Math.min(520, 80 + g.rows * 104) }} className="w-full">
       <ReactFlow
         nodes={g.nodes}
         edges={g.edges}

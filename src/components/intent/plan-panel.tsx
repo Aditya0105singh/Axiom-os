@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   AlertTriangle,
@@ -52,7 +52,21 @@ const STATUS_ICON: Record<string, React.ReactNode> = {
 
 export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan: Plan; run: RunView | null; running: boolean; onRun: () => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"list" | "graph">("list");
+  const [view, setViewState] = useState<"list" | "graph">("list");
+  // Remember List / Graph per browser (a convenience only; it renders fine without storage).
+  useEffect(() => {
+    try {
+      // Read after mount so server and first client render match.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem("axiom.planView") === "graph") setViewState("graph");
+    } catch {}
+  }, []);
+  const setView = (v: "list" | "graph") => {
+    setViewState(v);
+    try {
+      localStorage.setItem("axiom.planView", v);
+    } catch {}
+  };
   const byIdx = new Map(run?.steps.map((s) => [s.idx, s]));
   const awaitingIdx = run?.status === "awaiting_approval" ? run.steps.find((s) => s.status === "pending" && s.output)?.idx : undefined;
   const writes = plan.steps.filter((s) => s.kind === "write" || s.kind === "approval").length;
@@ -124,15 +138,9 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
         <div className="border-b">
           <PlanGraph plan={plan} run={run} />
           <p className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2 text-[11px] text-muted-foreground">
-            <span>
-              <span className="mr-1 inline-block h-0.5 w-4 bg-primary align-middle" />
-              chosen path
-            </span>
-            <span>
-              <span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-muted-foreground align-middle" />
-              alternative or dependency not taken
-            </span>
-            <span className="text-destructive">dashed red: ruled out by policy</span>
+            <span>Arrows are real dependencies (a step needs facts an earlier step produces).</span>
+            <span>Dashed, crossed-out nodes below the path were considered and rejected; they are never executed.</span>
+            <span>A node turns green only after its postcondition check passes.</span>
           </p>
         </div>
       )}

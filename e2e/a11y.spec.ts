@@ -58,3 +58,25 @@ test("keyboard users reach navigation with a visible focus ring", async ({ page 
   expect(focus.tag).toMatch(/^(A|BUTTON)$/);
   expect(focus.outline !== "none" || (focus.shadow && focus.shadow !== "none")).toBe(true);
 });
+
+test("IntentLens and Intent Studio have no serious violations with a real plan loaded", async ({ page }) => {
+  test.setTimeout(90_000);
+  const axe = async () => {
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(800);
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    return r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`);
+  };
+  await page.goto("/intentlens");
+  await page.getByRole("button", { name: /Plan the flagship and open IntentLens/ }).click();
+  await page.waitForURL(/\/intentlens\?plan=pln_/);
+  // As the Analyst, removing the approver makes the retry requirement unreachable: a partial outcome.
+  await page.getByRole("switch", { name: /Approver available/ }).click();
+  await expect(page.getByText(/Partial: \d of \d requirements/)).toBeVisible();
+  await expect(page.getByText(/0 rows changed across 5 tables/)).toBeVisible();
+  expect(await axe()).toEqual([]);
+  const plan = new URL(page.url()).searchParams.get("plan");
+  await page.goto(`/studio?plan=${plan}`);
+  await expect(page.getByText(/Considered and rejected/i)).toBeVisible();
+  expect(await axe()).toEqual([]);
+});
