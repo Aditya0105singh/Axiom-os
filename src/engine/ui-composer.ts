@@ -1,6 +1,8 @@
 import type { CompiledIntent } from "./intent";
 import type { PlanResult } from "./types";
 
+const METRIC_LABEL: Record<string, string> = { revenue: "Revenue", units: "Units sold", price: "Price", margin: "Margin", return_rate: "Return rate", rating: "Rating" };
+
 /**
  * UI composer. A pure, deterministic function from (compiled intent, plan, run state) to a declarative
  * workspace specification. The client renders the spec from a fixed component registry; nothing here
@@ -146,11 +148,14 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
     if (f?.total != null) metrics.push({ label: "Failed payments", value: String(f.total), tone: "danger" }, { label: "At risk", value: compactInr(f.amount ?? 0) });
     if (e?.eligible) metrics.push({ label: "Eligible to retry", value: String(e.eligible.length), tone: "info" }, { label: "Need review", value: String(e.ineligible?.length ?? 0) });
   } else if (domain === "products") {
-    const c = out("products.compare") as { products?: { id: string; name: string }[]; overall?: { productId: string; wins: number } | null; metrics?: string[] } | undefined;
+    const c = out("products.compare") as { products?: { id: string; name: string }[]; leaders?: Record<string, string>; metrics?: string[] } | undefined;
     if (c?.products) {
-      const lead = c.products.find((p) => p.id === c.overall?.productId);
-      metrics.push({ label: "Products", value: String(c.products.length) }, { label: "Metrics", value: String(c.metrics?.length ?? 0) });
-      if (lead) metrics.push({ label: "Overall leader", value: lead.name, tone: "success" });
+      metrics.push({ label: "Products", value: String(c.products.length) });
+      // One leader per metric; there's no weighting that would justify an overall winner.
+      for (const m of (c.metrics ?? []).slice(0, 3)) {
+        const lead = c.products.find((p) => p.id === c.leaders?.[m]);
+        if (lead) metrics.push({ label: `${METRIC_LABEL[m] ?? m} leader`, value: lead.name });
+      }
     }
   } else if (domain === "reports") {
     const a = out("reports.aggregate") as { revenue?: number; orders?: number; aov?: number; refunds?: number } | undefined;

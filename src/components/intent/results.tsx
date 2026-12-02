@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Crown, Download, FileText, Hand, ListChecks, RefreshCw, ShieldAlert, Trophy, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Download, FileText, Hand, ListChecks, RefreshCw, Scale, ShieldAlert, TriangleAlert } from "lucide-react";
 import type { DecisionResult, RunView } from "@/engine/pipeline";
 import type { RetryPreview, RetryResult } from "@/engine/runtime/retry";
 import { FAILURE_LABEL, formatINR, formatNumber, formatPercent, formatRelative } from "@/lib/format";
@@ -79,7 +79,7 @@ type ComparisonData = {
   better: Record<string, "high" | "low">;
   products: ({ id: string; name: string; sku: string; brand: string; reviewCount: number } & Record<string, number | string>)[];
   leaders: Record<string, string>;
-  overall: { productId: string; wins: number } | null;
+  selectedBy?: { kind: "selection" } | { kind: "ranking"; metric: string; top: number };
   period: string;
 };
 const METRIC: Record<string, { label: string; fmt: (v: number) => string }> = {
@@ -88,13 +88,33 @@ const METRIC: Record<string, { label: string; fmt: (v: number) => string }> = {
   price: { label: "Price", fmt: (v) => formatINR(v) },
   margin: { label: "Margin", fmt: (v) => formatPercent(v) },
   return_rate: { label: "Return rate", fmt: (v) => formatPercent(v) },
-  rating: { label: "Rating", fmt: (v) => v.toFixed(1) },
+  rating: { label: "Rating", fmt: (v) => `${v.toFixed(1)} / 5` },
 };
 
 function Comparison({ data }: { data: ComparisonData }) {
-  const winner = data.products.find((p) => p.id === data.overall?.productId);
+  const nameOf = (id: string) => data.products.find((p) => p.id === id)?.name ?? id;
+  const sel = data.selectedBy;
   return (
-    <Card title={`Comparison · ${data.period}`} icon={<Trophy className="size-4 text-primary" />} aside={winner && <span className="text-xs text-muted-foreground">{winner.name} leads {data.overall!.wins}/{data.metrics.length}</span>}>
+    <Card
+      title={`Comparison · ${data.period}`}
+      icon={<Scale className="size-4 text-primary" />}
+      aside={<span className="text-xs text-muted-foreground">Leader per metric · no overall winner without a weighting</span>}
+    >
+      <div className="flex flex-wrap gap-x-6 gap-y-2 border-b px-4 py-3">
+        {data.metrics.map((m) => (
+          <div key={m} className="min-w-0 text-xs">
+            <span className="text-muted-foreground">{METRIC[m].label} leader</span>
+            <span className="block font-medium text-foreground">{nameOf(data.leaders[m])}</span>
+          </div>
+        ))}
+      </div>
+      {sel && (
+        <p className="border-b px-4 py-2 text-xs text-muted-foreground">
+          {sel.kind === "selection"
+            ? "Products: the ones you selected."
+            : `Products: top ${sel.top} by ${METRIC[sel.metric]?.label.toLowerCase() ?? sel.metric}. That picks them; the rows below compare them.`}
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
@@ -102,13 +122,8 @@ function Comparison({ data }: { data: ComparisonData }) {
               <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Metric</th>
               {data.products.map((p) => (
                 <th key={p.id} className="px-4 py-2.5 text-left align-bottom">
-                  <span className="flex items-start gap-1.5">
-                    {p.id === data.overall?.productId && <Crown className="mt-0.5 size-3.5 shrink-0 text-primary" />}
-                    <span>
-                      <span className="block text-sm font-medium leading-snug">{p.name}</span>
-                      <span className="font-mono text-[11px] font-normal text-muted-foreground">{p.sku}</span>
-                    </span>
-                  </span>
+                  <span className="block text-sm font-medium leading-snug">{p.name}</span>
+                  <span className="font-mono text-[11px] font-normal text-muted-foreground">{p.sku}</span>
                 </th>
               ))}
             </tr>
@@ -129,6 +144,8 @@ function Comparison({ data }: { data: ComparisonData }) {
                     return (
                       <td key={p.id} className="px-4 py-2.5">
                         <span className={cn("tabular", lead && "font-semibold text-primary")}>{METRIC[m].fmt(v)}</span>
+                        {m === "rating" && <span className="ml-1 text-[11px] text-muted-foreground">({formatNumber(Number(p.reviewCount))} reviews)</span>}
+                        {lead && <span className="sr-only"> (leader)</span>}
                         <span className="mt-1 block h-1 w-full max-w-28 overflow-hidden rounded-full bg-muted">
                           <span className={cn("block h-full rounded-full", lead ? "bg-primary" : "bg-muted-foreground/40")} style={{ width: `${(Math.abs(v) / max) * 100}%` }} />
                         </span>
@@ -232,7 +249,7 @@ type DiagnosisData = { causes: { code: string; label: string; count: number; amo
 type EligibilityData = { eligible: FP[]; ineligible: FP[]; eligibleAmount: number; ineligibleAmount: number };
 type ApprovalData = { approvalId: string; count: number; amount: number; preview: RetryPreview };
 type HandoffData = { approvalId: string; taskId: string; count: number; amount: number };
-type TasksData = { created: { id: string; title: string }[]; count: number };
+type TasksData = { created: { id: string; title: string }[]; count: number; alreadyOpen?: { id: string; title: string }[] };
 
 function Diagnosis({ data }: { data: DiagnosisData }) {
   return (
@@ -472,11 +489,20 @@ function Handoff({ data }: { data: HandoffData }) {
 
 function TasksCreated({ data }: { data: TasksData }) {
   return (
-    <Card title={`${data.count} review tasks created for Finance`} icon={<ListChecks className="size-4 text-primary" />}>
+    <Card
+      title={`${data.count} review tasks created for Finance`}
+      icon={<ListChecks className="size-4 text-primary" />}
+      aside={data.alreadyOpen?.length ? <span className="text-xs text-muted-foreground">{data.alreadyOpen.length} already had an open review, not duplicated</span> : undefined}
+    >
       <ul className="max-h-60 divide-y overflow-y-auto">
         {data.created.map((t) => (
           <li key={t.id} className="px-4 py-2 text-xs">
             {t.title}
+          </li>
+        ))}
+        {data.alreadyOpen?.map((t) => (
+          <li key={t.id} className="px-4 py-2 text-xs text-muted-foreground">
+            {t.title} <span className="whitespace-nowrap">· existing task</span>
           </li>
         ))}
       </ul>

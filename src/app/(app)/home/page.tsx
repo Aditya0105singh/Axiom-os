@@ -117,7 +117,7 @@ export default async function HomePage() {
                   </p>
                 </div>
               </div>
-              <Link href={plan(FLAGSHIP)} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-transform hover:bg-primary/85 active:scale-[0.97]">
+              <Link href={plan(FLAGSHIP)} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/85">
                 Resolve with one sentence <ArrowRight className="size-3.5" />
               </Link>
             </li>
@@ -146,7 +146,7 @@ export default async function HomePage() {
           <ul className="mt-3 space-y-2">
             <li>
               <Link href="/approvals" className="flex items-center gap-3 rounded-xl bg-background p-3 transition-colors hover:bg-surface-row">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink">
                   <Hand className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -182,7 +182,7 @@ export default async function HomePage() {
             <h2 id="recent" className="text-[15px] font-semibold">
               Your recent objectives
             </h2>
-            <Link href="/executions" className="text-[12px] font-medium text-brand hover:underline">
+            <Link href="/executions" className="text-[12px] font-medium text-brand-ink hover:underline">
               All executions
             </Link>
           </div>
@@ -214,7 +214,7 @@ export default async function HomePage() {
             <h2 id="proof" className="text-[15px] font-semibold">
               Measured, not claimed
             </h2>
-            <Link href="/evaluation" className="text-[12px] font-medium text-brand hover:underline">
+            <Link href="/evaluation" className="text-[12px] font-medium text-brand-ink hover:underline">
               Evaluation Lab
             </Link>
           </div>

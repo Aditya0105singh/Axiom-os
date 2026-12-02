@@ -347,6 +347,23 @@ export async function listApprovals(user: CurrentUser, opts: { runId?: string } 
 export type DecisionResult = { approval: ApprovalView; run: RunView | null; stale?: { paymentId: string; reason: string }[] };
 
 /**
+ * Keeps the approval's reminder task in step with the approval: once an approval is approved, rejected or
+ * expired, nobody needs to act on "Approve retry of …" any more, so its open task is closed with the outcome.
+ * Closing a reminder is bookkeeping only; it never changes a payment.
+ */
+async function closeApprovalTasks(user: CurrentUser, apr: { id: string; runId: string }, note: string) {
+  const closed = await db
+    .update(schema.tasks)
+    .set({ status: "resolved", resolvedBy: user.id, resolvedAt: new Date(), resolutionNote: note.slice(0, 280) })
+    .where(and(eq(schema.tasks.entityType, "approval"), eq(schema.tasks.entityId, apr.id), eq(schema.tasks.status, "open")))
+    .returning({ id: schema.tasks.id });
+  for (const t of closed) {
+    await audit({ runId: apr.runId, actorId: user.id, action: "task.closed_by_approval", resourceType: "task", resourceId: t.id, authorization: "allowed", verification: "n/a", detail: note.slice(0, 280) });
+  }
+  return closed.length;
+}
+
+/**
  * Records an approval decision and continues the workflow.
  * - Approver must hold the required permission (checked here, not in the UI).
  * - The decision is a single atomic pending → decided transition, so double clicks can't resume twice.
@@ -400,6 +417,7 @@ export async function decideApproval(user: CurrentUser, approvalId: string, deci
           .where(and(eq(workflowSteps.runId, run.id), eq(workflowSteps.status, "pending")));
       }
       await audit({ runId: run.id, actorId: user.id, action: "approval.expired", resourceType: "approval", resourceId: apr.id, authorization: "allowed", verification: "failed", detail: `${stale.length} previewed record(s) changed; nothing was charged` });
+      await closeApprovalTasks(user, apr, `Expired: ${stale.length} previewed record(s) changed. Plan again for a fresh preview.`);
       return {
         approval: (await listApprovals(user, { runId: run.id })).find((a) => a.id === apr.id)!,
         run: run.userId === user.id ? await getRun(user, run.id) : null,
@@ -424,6 +442,7 @@ export async function decideApproval(user: CurrentUser, approvalId: string, deci
     verification: "n/a",
     detail: cleanNote ?? `${preview.items.length} payments, ₹${Math.round(preview.amount).toLocaleString("en-IN")}`,
   });
+  await closeApprovalTasks(user, apr, decision === "approved" ? `Approved by ${user.name}${cleanNote ? `: ${cleanNote}` : ""}` : `Rejected by ${user.name}${cleanNote ? `: ${cleanNote}` : ""}`);
 
   let resultRun: RunView | null = null;
 

@@ -25,7 +25,7 @@ const TONE: Record<StageState, string> = {
   active: "bg-hero text-hero-foreground shadow-sm",
   done: "bg-background text-foreground shadow-sm [&_svg]:text-success",
   partial: "bg-warning-soft text-warning",
-  waiting: "bg-brand-soft text-brand",
+  waiting: "bg-warning-soft text-warning",
   blocked: "bg-danger-soft text-destructive",
 };
 

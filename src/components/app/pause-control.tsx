@@ -138,7 +138,7 @@ export function PauseControl({ paused, impact, variant = "button" }: { paused: b
             <span className="mr-auto inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <ShieldCheck className="size-3.5 shrink-0" /> Logged to the audit trail with your name
             </span>
-            <button type="button" onClick={() => setOpen(false)} className="h-9 shrink-0 rounded-full border px-4 text-[13px] font-medium hover:bg-muted">
+            <button type="button" onClick={() => setOpen(false)} className="h-9 shrink-0 rounded-lg border border-input/60 px-4 text-[13px] font-medium transition-colors hover:bg-muted">
               Cancel
             </button>
             <button
@@ -157,7 +157,7 @@ export function PauseControl({ paused, impact, variant = "button" }: { paused: b
                   router.refresh();
                 })
               }
-              className="h-9 shrink-0 rounded-full border border-destructive/30 px-4 text-[13px] font-medium text-destructive hover:bg-danger-soft disabled:opacity-50"
+              className="h-9 shrink-0 rounded-lg border border-destructive/30 px-4 text-[13px] font-medium text-destructive hover:bg-danger-soft disabled:opacity-50"
             >
               {pending ? "Pausing…" : "Pause all writes"}
             </button>

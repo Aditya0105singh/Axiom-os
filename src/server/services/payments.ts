@@ -89,24 +89,46 @@ export async function getPayment(id: string) {
   return rows[0] ?? null;
 }
 
-/** Totals for the Payments metric strip, using the same eligibility rule as the engine. */
+/**
+ * Totals for the Payments metric strip, the overview's action queue and Home, all from the one eligibility
+ * rule the engine uses (reason, retry limit, order state), so no two screens can disagree on "eligible".
+ */
 export async function paymentStats(range: DateRange) {
   const rows = await db
     .select({ status: payments.status, failureCode: payments.failureCode, retryCount: payments.retryCount, orderStatus: orders.status, amount: payments.amount })
     .from(payments)
     .innerJoin(orders, eq(orders.id, payments.orderId))
     .where(and(gte(payments.createdAt, range.from), lt(payments.createdAt, range.to)));
-  let succeeded = 0, failed = 0, eligible = 0, failedAmount = 0, processedAmount = 0;
+  let succeeded = 0, failed = 0, eligible = 0, failedAmount = 0, processedAmount = 0, eligibleAmount = 0;
+  const eligibleCodes = new Set<string>();
+  const reviewCodes = new Set<string>();
   for (const r of rows) {
     processedAmount += r.amount;
     if (r.status === "succeeded") succeeded++;
     if (r.status === "failed") {
       failed++;
       failedAmount += r.amount;
-      if (retryEligibility(r, r.orderStatus).eligible) eligible++;
+      if (retryEligibility(r, r.orderStatus).eligible) {
+        eligible++;
+        eligibleAmount += r.amount;
+        eligibleCodes.add(r.failureCode ?? "unknown");
+      } else reviewCodes.add(r.failureCode ?? "unknown");
     }
   }
-  return { processed: rows.length, processedAmount, succeeded, failed, failedAmount, eligible, successRate: rows.length ? succeeded / rows.length : 0 };
+  return {
+    processed: rows.length,
+    processedAmount,
+    succeeded,
+    failed,
+    failedAmount,
+    eligible,
+    eligibleAmount,
+    eligibleCodes: [...eligibleCodes],
+    review: failed - eligible,
+    reviewAmount: failedAmount - eligibleAmount,
+    reviewCodes: [...reviewCodes],
+    successRate: rows.length ? succeeded / rows.length : 0,
+  };
 }
 
 /** Everything the inspector shows for one payment: the row, gateway attempts and audit events that touched it. */

@@ -52,6 +52,8 @@
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-secondary-text: var(--secondary-text);
   --color-hero: var(--hero);
   --color-hero-foreground: var(--hero-foreground);
   --color-hero-muted: var(--hero-muted);
@@ -67,113 +69,120 @@
 }
 
 /*
- * AXIOM design tokens. Light-first ops console: light gray backdrop, white rounded app frame, warm-gray
- * surfaces with white inner rows, black pill primary actions, purple used only for autonomy/automation
- * signals (toggles, autonomy bars, "Auto" tags, focus). Dark mirrors the same roles.
+ * AXIOM design tokens (final). Black, off-white and restrained lime:
+ * - about 90% neutral surfaces; lime (--brand) is the brand accent for AXIOM-specific actions, always with dark text.
+ * - --brand-ink is the readable olive form of the brand for text, icons, outlines and focus on light surfaces.
+ * - status colours mean one thing everywhere: green = verified/succeeded, amber = approval/recovery/warning,
+ *   red = failed/blocked/destructive, blue = running/information. Planned work stays neutral.
+ * Every text pair is ≥ 4.5:1 and every control border ≥ 3:1 (checked with a contrast script, light and dark).
  */
 :root {
   --radius: 0.75rem;
   --backdrop: #e6e6e8;
   --background: #ffffff;
-  --foreground: #0e0e10;
-  --card: #f6f6f4;
-  --card-foreground: #0e0e10;
+  --foreground: #171717;
+  --card: #f5f5f0;
+  --card-foreground: #171717;
   --surface-row: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #0e0e10;
-  --primary: #111113;
+  --popover-foreground: #171717;
+  --primary: #171717;
   --primary-foreground: #ffffff;
-  --brand: #5b3df0;
-  --brand-foreground: #ffffff;
-  --brand-soft: #eeeaff;
-  --secondary: #efefed;
-  --secondary-foreground: #1c1c1f;
-  --muted: #efefed;
-  --muted-foreground: #6b6b72;
-  --accent: #ececea;
-  --accent-foreground: #0e0e10;
-  --destructive: #c9302c;
-  --border: #e7e7e3;
-  --input: #dcdcd7;
-  --ring: #5b3df0;
-  --success: #0f7c47;
-  --success-soft: #e3f5ea;
-  --warning: #9a6200;
-  --warning-soft: #fdf1d6;
-  --danger-soft: #fdebec;
-  --info: #5b3df0;
-  --info-soft: #eeeaff;
-  --hero: #111113;
+  --brand: #c4e86b;
+  --brand-foreground: #171717;
+  --brand-soft: #eef5d8;
+  --brand-ink: #526b17;
+  --secondary: #eeeee8;
+  --secondary-foreground: #171717;
+  --muted: #eeeee8;
+  --muted-foreground: #646760;
+  --secondary-text: #575a55;
+  --accent: #eeeee8;
+  --accent-foreground: #171717;
+  --destructive: #b42318;
+  --border: #dedfd7;
+  --input: #85887f;
+  --ring: #526b17;
+  --success: #166534;
+  --success-soft: #eaf6ec;
+  --warning: #92400e;
+  --warning-soft: #fff4d9;
+  --danger-soft: #fdeceb;
+  --info: #1d4ed8;
+  --info-soft: #eaf1ff;
+  --hero: #171717;
   --hero-foreground: #ffffff;
   --hero-muted: #9a9aa2;
-  --hero-panel: #1d1d21;
-  --hero-accent: #d7f25a;
-  --chart-1: #111113;
-  --chart-2: #5b3df0;
-  --chart-3: #0f7c47;
-  --chart-4: #9a6200;
-  --chart-5: #a1a1a8;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #4a4a50;
-  --sidebar-primary: #111113;
+  --hero-panel: #222222;
+  --hero-accent: #c4e86b;
+  --chart-1: #171717;
+  --chart-2: #526b17;
+  --chart-3: #166534;
+  --chart-4: #92400e;
+  --chart-5: #a1a39b;
+  --sidebar: #fafaf7;
+  --sidebar-foreground: #575a55;
+  --sidebar-primary: #171717;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f1ef;
-  --sidebar-accent-foreground: #0e0e10;
-  --sidebar-border: #efefec;
-  --sidebar-ring: #5b3df0;
-  --canvas-dot: #d9d9d4;
+  --sidebar-accent: #eeeee8;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #e6e7df;
+  --sidebar-ring: #526b17;
+  --canvas-dot: #d6d7cf;
 }
 
 .dark {
-  --backdrop: #000000;
-  --background: #0e0e10;
-  --foreground: #f2f2f3;
-  --card: #17171a;
-  --card-foreground: #f2f2f3;
-  --surface-row: #1f1f23;
-  --popover: #1d1d21;
-  --popover-foreground: #f2f2f3;
-  --primary: #f4f4f5;
-  --primary-foreground: #111113;
-  --brand: #8d78ff;
-  --brand-foreground: #0f0b22;
-  --brand-soft: #241e40;
-  --secondary: #222226;
-  --secondary-foreground: #e4e4e7;
-  --muted: #222226;
-  --muted-foreground: #9d9da6;
-  --accent: #27272b;
-  --accent-foreground: #f2f2f3;
-  --destructive: #f0686c;
-  --border: #2b2b31;
-  --input: #36363c;
-  --ring: #8d78ff;
-  --success: #3cc583;
-  --success-soft: #142a1f;
-  --warning: #e8a93a;
-  --warning-soft: #2c2414;
-  --danger-soft: #2f1a1b;
-  --info: #8d78ff;
-  --info-soft: #241e40;
-  --hero: #222228;
+  --backdrop: #0a0b0a;
+  --background: #101110;
+  --foreground: #f4f4f0;
+  --card: #181a19;
+  --card-foreground: #f4f4f0;
+  --surface-row: #232522;
+  --popover: #232522;
+  --popover-foreground: #f4f4f0;
+  --primary: #f4f4f0;
+  --primary-foreground: #171717;
+  --brand: #c4e86b;
+  --brand-foreground: #171717;
+  --brand-soft: #283016;
+  --brand-ink: #c4e86b;
+  --secondary: #232522;
+  --secondary-foreground: #f4f4f0;
+  --muted: #232522;
+  --muted-foreground: #92968d;
+  --secondary-text: #b4b8b0;
+  --accent: #232522;
+  --accent-foreground: #f4f4f0;
+  --destructive: #ffaaa4;
+  --border: #343731;
+  --input: #686c64;
+  --ring: #c4e86b;
+  --success: #a3d9a5;
+  --success-soft: #183322;
+  --warning: #f5c76a;
+  --warning-soft: #382b15;
+  --danger-soft: #3a2020;
+  --info: #a8c7ff;
+  --info-soft: #1d2a44;
+  --hero: #232522;
   --hero-foreground: #ffffff;
-  --hero-muted: #a3a3ad;
-  --hero-panel: #2c2c33;
-  --hero-accent: #d7f25a;
-  --chart-1: #f4f4f5;
-  --chart-2: #8d78ff;
-  --chart-3: #3cc583;
-  --chart-4: #e8a93a;
-  --chart-5: #6b6b73;
-  --sidebar: #0f0f11;
-  --sidebar-foreground: #c9c9cf;
-  --sidebar-primary: #f4f4f5;
-  --sidebar-primary-foreground: #111113;
-  --sidebar-accent: #1f1f23;
-  --sidebar-accent-foreground: #f2f2f3;
-  --sidebar-border: #1f1f23;
-  --sidebar-ring: #8d78ff;
-  --canvas-dot: #2c2c31;
+  --hero-muted: #a6aaa2;
+  --hero-panel: #2c2f2b;
+  --hero-accent: #c4e86b;
+  --chart-1: #f4f4f0;
+  --chart-2: #c4e86b;
+  --chart-3: #a3d9a5;
+  --chart-4: #f5c76a;
+  --chart-5: #6b6f67;
+  --sidebar: #141514;
+  --sidebar-foreground: #b4b8b0;
+  --sidebar-primary: #f4f4f0;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #232522;
+  --sidebar-accent-foreground: #f4f4f0;
+  --sidebar-border: #232522;
+  --sidebar-ring: #c4e86b;
+  --canvas-dot: #2e312c;
 }
 
 @layer base {
@@ -196,7 +205,7 @@
   /* Presenter mode (demo video): label every element that satisfies a problem-statement requirement. */
   html[data-present] [data-req].req-active {
     position: relative;
-    outline: 2px dashed color-mix(in oklch, var(--brand) 70%, transparent);
+    outline: 2px dashed var(--brand-ink);
     outline-offset: 3px;
   }
   html[data-present] [data-req].req-active::before {
@@ -207,8 +216,8 @@
     z-index: 30;
     padding: 3px 9px;
     border-radius: 999px;
-    background: var(--brand);
-    color: var(--brand-foreground);
+    background: var(--hero);
+    color: var(--hero-accent);
     font: 600 11px/1.3 var(--font-sans), system-ui, sans-serif;
     letter-spacing: 0;
     white-space: nowrap;
@@ -220,7 +229,8 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  ::selection { background: color-mix(in oklch, var(--primary) 25%, transparent); }
+  ::selection { background: color-mix(in oklch, var(--brand) 55%, transparent); color: var(--foreground); }
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent; }
   .tabular { font-variant-numeric: tabular-nums; }
 }
 

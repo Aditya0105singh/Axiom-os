@@ -20,7 +20,7 @@ export default async function EvaluationPage() {
     <div className="w-full">
       <PageHeader
         title="Evaluation & Challenge Lab"
-        description="Test AXIOM yourself. Every number here is produced by code you can run; database challenges use a throwaway sandbox, so the shared demo data never changes."
+        description="Test AXIOM yourself. Every number here is produced by code you can run; each database challenge runs in a throwaway copy of the data, so the demo data you are looking at stays untouched."
       />
       <EvaluationLab initial={state} challenges={challenges} sets={sets} capabilities={CAPABILITIES.length} />
     </div>

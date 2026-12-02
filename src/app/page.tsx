@@ -35,7 +35,7 @@ const WORKFLOW = ["payments.find_failed", "payments.diagnose", "payments.check_e
   return { id, title: c.title, gate: c.approval };
 });
 
-const pill = "inline-flex h-10 items-center gap-2 rounded-full px-5 text-[14px] font-medium";
+const pill = "inline-flex h-10 items-center gap-2 rounded-lg px-5 text-[14px] font-medium transition-colors duration-150";
 
 export default async function Landing() {
   await dbReady();
@@ -59,7 +59,7 @@ export default async function Landing() {
             <a href="#evidence" className="hidden rounded-full px-3 py-2 text-muted-foreground hover:text-foreground sm:inline">
               Evidence
             </a>
-            <Link href={cta.href} className="inline-flex h-9 items-center rounded-full bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/85">
+            <Link href={cta.href} className="inline-flex h-9 items-center rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary/85">
               {user ? "Workspace" : "Sign in"}
             </Link>
           </nav>
@@ -98,7 +98,7 @@ export default async function Landing() {
               <div className="rounded-[24px] bg-card p-2.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.04]">
                 <div className="rounded-[18px] bg-hero p-5 text-hero-foreground">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">You type one sentence</p>
-                  <p className="mt-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] text-[#111113]">&ldquo;{FLAGSHIP}&rdquo;</p>
+                  <p className="mt-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] text-[#171717]">&ldquo;{FLAGSHIP}&rdquo;</p>
                   <dl className="mt-4 grid grid-cols-3 gap-3">
                     {[
                       { l: "Failed · 24h", v: formatNumber(stats.failed) },
@@ -119,7 +119,7 @@ export default async function Landing() {
                       <li key={w.id} className="flex items-center gap-2.5 text-[12.5px]">
                         <span className="grid size-5 shrink-0 place-items-center rounded-md bg-hero font-mono text-[10px] text-hero-foreground">{i + 1}</span>
                         <span className="min-w-0 flex-1 truncate">{w.title}</span>
-                        <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium", w.gate ? "bg-brand-soft text-brand" : "bg-success-soft text-success")}>{w.gate ? "needs approval" : "verified"}</span>
+                        <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium", w.gate ? "bg-brand-soft text-brand-ink" : "bg-success-soft text-success")}>{w.gate ? "needs approval" : "verified"}</span>
                       </li>
                     ))}
                   </ol>
@@ -198,7 +198,7 @@ export default async function Landing() {
               ].map(([t, d]) => (
                 <div key={t} className="rounded-[20px] border p-5">
                   <p className="flex items-center gap-2 text-[14px] font-semibold">
-                    <ShieldCheck className="size-4 text-brand" /> {t}
+                    <ShieldCheck className="size-4 text-brand-ink" /> {t}
                   </p>
                   <p className="mt-1.5 text-[12.5px] text-muted-foreground">{d}</p>
                 </div>

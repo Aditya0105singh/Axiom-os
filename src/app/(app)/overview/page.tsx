@@ -30,29 +30,28 @@ export default async function OverviewPage() {
     db.select({ pending: count() }).from(schema.approvals).where(and(eq(schema.approvals.decision, "pending"))),
   ]);
   const k = o.kpis;
-  const retryable = o.failures.filter((f) => f.retryable);
-  const review = o.failures.filter((f) => !f.retryable);
-  const sum = (a: { count: number }[]) => a.reduce((x, f) => x + f.count, 0);
-  const amt = (a: { amount: number }[]) => a.reduce((x, f) => x + f.amount, 0);
+  // Split with the same eligibility rule as Payments and the engine (reason, retry limit, order state).
+  const sp = o.split;
+  const codes = (c: string[]) => c.map((x) => x.replace(/_/g, " ")).join(", ");
 
   const queue: QueueItem[] = [];
-  if (sum(retryable))
+  if (sp.eligible)
     queue.push({
       key: "retry",
       severity: "high",
       icon: <RotateCcw className="size-4" />,
-      title: `${sum(retryable)} retryable payment failures`,
-      detail: `${formatCompactINR(amt(retryable))} at risk · ${retryable.map((f) => f.code.replace(/_/g, " ")).join(", ")}`,
+      title: `${sp.eligible} failed payments eligible for retry`,
+      detail: `${formatCompactINR(sp.eligibleAmount)} at risk · ${codes(sp.eligibleCodes)} · last 24 h`,
       cta: "Resolve",
       href: `/workspace?q=${encodeURIComponent("Find why payments failed in the last 24 hours, retry eligible ones and escalate the rest")}`,
     });
-  if (sum(review))
+  if (sp.review)
     queue.push({
       key: "review",
       severity: "medium",
       icon: <CircleAlert className="size-4" />,
-      title: `${sum(review)} failures need manual review`,
-      detail: `${formatCompactINR(amt(review))} · ${review.map((f) => f.code.replace(/_/g, " ")).join(", ")}`,
+      title: `${sp.review} failed payments need manual review`,
+      detail: `${formatCompactINR(sp.reviewAmount)} · ${codes(sp.reviewCodes)} · last 24 h`,
       cta: "Investigate",
       href: `/workspace?q=${encodeURIComponent("investigate payment failures in the last 24 hours")}`,
     });

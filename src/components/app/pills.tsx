@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 const TONE = {
   waiting: "bg-warning-soft text-warning",
-  auto: "bg-brand-soft text-brand",
+  auto: "bg-brand-soft text-brand-ink",
   failed: "bg-danger-soft text-destructive",
   blocked: "bg-danger-soft text-destructive",
   pending: "bg-warning-soft text-warning",
@@ -34,6 +34,12 @@ export function StatusDot({ kind, count }: { kind: "needs" | "active" | "idle"; 
   );
 }
 
-/** Outline and solid pill styles for page-header actions. */
-export const pillOutline = "inline-flex h-9 items-center gap-1.5 rounded-full border bg-background px-3.5 text-[13px] font-medium transition-[background-color,transform] hover:bg-muted active:scale-[0.97] disabled:opacity-50";
-export const pillSolid = "inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-[background-color,transform] hover:bg-primary/85 active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100";
+/**
+ * Action styles for links and buttons that can't use <Button> (e.g. plain <Link>s). Same look as the Button
+ * variants: 8px radius, 36px tall, colour transitions only. Pills stay for filters, chips and status.
+ */
+const action = "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-[13px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
+export const pillOutline = `${action} border border-input/60 bg-background hover:bg-muted`;
+export const pillSolid = `${action} bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),var(--background)_16%)]`;
+export const actionBrand = `${action} bg-brand font-semibold text-brand-foreground hover:bg-[color-mix(in_oklch,var(--brand),black_8%)]`;
+export const actionDestructive = `${action} bg-danger-soft text-destructive hover:bg-[color-mix(in_oklch,var(--danger-soft),var(--destructive)_14%)]`;

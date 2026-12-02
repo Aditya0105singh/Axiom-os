@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { resolveRange, startOfDayIST } from "./time";
-import { failureBreakdown } from "./payments";
+import { failureBreakdown, paymentStats } from "./payments";
 
 const { orders, payments, inventory, customers } = schema;
 const REVENUE_STATUSES = ["paid", "shipped", "delivered"] as const;
@@ -23,7 +23,7 @@ export async function getOverview(now = new Date()) {
   const sevenFrom = new Date(now.getTime() - 7 * DAY);
   const prevSevenFrom = new Date(now.getTime() - 14 * DAY);
 
-  const [todayRev, yRev, week, prevWeek, failedToday, shortages, series, failures, recent] = await Promise.all([
+  const [todayRev, yRev, week, prevWeek, failedToday, shortages, series, failures, recent, split] = await Promise.all([
     revenueBetween(today.from, now),
     revenueBetween(yesterdayFrom, new Date(now.getTime() - DAY)),
     revenueBetween(sevenFrom, now),
@@ -51,6 +51,7 @@ export async function getOverview(now = new Date()) {
       .innerJoin(customers, eq(customers.id, orders.customerId))
       .orderBy(desc(orders.createdAt))
       .limit(8),
+    paymentStats(last24),
   ]);
 
   const delta = (a: number, b: number) => (b === 0 ? null : (a - b) / b);
@@ -67,6 +68,8 @@ export async function getOverview(now = new Date()) {
     },
     series: series.map((s) => ({ day: s.day, revenue: Number(s.revenue), orders: Number(s.orders), failed: Number(s.failed) })),
     failures,
+    /** Same rule as Payments and the engine: reason, retry limit and order state. */
+    split: { eligible: split.eligible, eligibleAmount: split.eligibleAmount, eligibleCodes: split.eligibleCodes, review: split.review, reviewAmount: split.reviewAmount, reviewCodes: split.reviewCodes },
     recent,
     range: today,
   };

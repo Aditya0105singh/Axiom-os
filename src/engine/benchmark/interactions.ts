@@ -41,7 +41,7 @@ export function interactionStudy(d: { eligible: number; ineligible: number; shor
       ["Open Products", "Choose Headphones", "Sort by units"],
       ["Open command bar", "Submit objective", "Run plan"],
       2,
-      "Equal clicks; AXIOM also computes leaders per metric and the overall winner.",
+      "Equal clicks; AXIOM also names the leader on each metric.",
     ),
     t(
       "navigate",

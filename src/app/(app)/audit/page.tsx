@@ -82,7 +82,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
           ]}
         />
         {runId && (
-          <Link href={`/audit?${new URLSearchParams(Object.entries({ ...clean, run: undefined }).filter(([, v]) => v) as [string, string][])}`} className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-background px-3 text-[12px] hover:bg-muted">
+          <Link href={`/audit?${new URLSearchParams(Object.entries({ ...clean, run: undefined }).filter(([, v]) => v) as [string, string][])}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input/60 bg-background px-3 text-[12px] transition-colors hover:bg-muted">
             <span className="text-muted-foreground">Run</span> <span className="font-mono">{runId}</span> ✕
           </Link>
         )}
@@ -115,7 +115,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
                 <li key={e.id}>
                   <details className="group">
                     <summary className="grid cursor-pointer list-none grid-cols-1 gap-x-4 gap-y-1 px-4 py-3 text-[13px] hover:bg-muted/35 lg:grid-cols-[170px_190px_minmax(0,1fr)_170px_160px] lg:items-center [&::-webkit-details-marker]:hidden">
-                      <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-medium", d ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground")}>
+                      <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-medium", d ? "bg-brand-soft text-brand-ink" : "bg-muted text-muted-foreground")}>
                         <span className={cn("size-1.5 rounded-full", d ? "bg-brand" : "bg-muted-foreground/50")} aria-hidden />
                         {d ? getDomain(d)!.title : "System"}
                       </span>
@@ -142,7 +142,7 @@ export default async function AuditPage({ searchParams }: { searchParams: RawSea
                         </Row>
                         {e.runId && (
                           <Row k="Run">
-                            <Link href={`/executions/${e.runId}`} className="font-mono text-brand hover:underline">
+                            <Link href={`/executions/${e.runId}`} className="font-mono text-brand-ink hover:underline">
                               {e.runId}
                             </Link>
                           </Row>

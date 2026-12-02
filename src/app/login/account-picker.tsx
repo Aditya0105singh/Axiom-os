@@ -67,7 +67,7 @@ export function AccountPicker() {
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-[15px] font-semibold">{a.name}</span>
                 <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{a.role}</span>
-                {a.hint && <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">{a.hint}</span>}
+                {a.hint && <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand-ink">{a.hint}</span>}
               </span>
               <span className="mt-1.5 flex items-start gap-1.5 text-[12px]">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-success" /> {a.can}

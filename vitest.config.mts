@@ -15,5 +15,7 @@ export default defineConfig({
     hookTimeout: 60_000,
     // Each test file gets its own process and therefore its own in-memory database.
     pool: "forks",
+    // Each fork holds a seeded in-memory Postgres; too many at once exhausts memory on a laptop.
+    maxWorkers: 3,
   },
 });

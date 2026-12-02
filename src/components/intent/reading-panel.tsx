@@ -81,8 +81,13 @@ export function ReadingPanel({ result, onClarify, onSuggest }: { result: SubmitR
         <p className="text-sm leading-relaxed">{i.summary}</p>
         <div className="mt-3 flex items-center gap-2">
           <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">{GOAL_LABEL[i.goal]}</span>
-          <span className="ml-auto text-xs text-muted-foreground">confidence</span>
-          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+          <span
+            className="ml-auto cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-2"
+            title="How much of your sentence matched known patterns: the action, the subject, the time range and the scope. A rule-based score, not a probability. Below 60%, AXIOM asks a question instead of planning."
+          >
+            match strength
+          </span>
+          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-muted" aria-hidden>
             <span className="block h-full rounded-full bg-primary" style={{ width: `${c.confidence * 100}%` }} />
           </span>
           <span className="w-8 text-right text-xs tabular">{Math.round(c.confidence * 100)}%</span>

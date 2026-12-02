@@ -186,21 +186,46 @@ export const paymentsImpl: Record<string, Implementation> = {
         workflowRunId: ctx.runId,
         createdAt: ctx.now,
       }));
-      // Deterministic ids + ON CONFLICT DO NOTHING make this step idempotent on re-run.
-      if (rows.length) await ctx.db.insert(tasks).values(rows).onConflictDoNothing();
+      // One open review per payment: if an earlier run already escalated a payment and nobody has resolved it yet,
+      // don't open a second task for the same case. Deterministic ids + ON CONFLICT also make a re-run idempotent.
+      const already = rows.length
+        ? await ctx.db
+            .select({ id: tasks.id, title: tasks.title, entityId: tasks.entityId })
+            .from(tasks)
+            .where(and(eq(tasks.entityType, "payment"), eq(tasks.status, "open"), inArray(tasks.entityId, rows.map((r) => r.entityId)), sql`${tasks.id} not like ${`tsk_${ctx.runId}_%`}`))
+        : [];
+      const covered = new Set(already.map((a) => a.entityId));
+      const fresh = rows.filter((r) => !covered.has(r.entityId));
+      if (fresh.length) await ctx.db.insert(tasks).values(fresh).onConflictDoNothing();
       return {
-        output: { created: rows.map((r) => ({ id: r.id, title: r.title, paymentId: r.entityId })), count: rows.length },
-        summary: rows.length ? `Escalated ${rows.length} payments to Finance review` : "Nothing to escalate",
+        output: {
+          created: fresh.map((r) => ({ id: r.id, title: r.title, paymentId: r.entityId })),
+          alreadyOpen: already.map((a) => ({ id: a.id, title: a.title, paymentId: a.entityId! })),
+          count: fresh.length,
+          escalated: rows.length,
+        },
+        summary: !rows.length
+          ? "Nothing to escalate"
+          : already.length
+            ? `Escalated ${rows.length} payments to Finance review (${fresh.length} new tasks, ${already.length} already had an open review)`
+            : `Escalated ${rows.length} payments to Finance review`,
         resourceType: "task",
-        resourceIds: rows.map((r) => r.id),
+        resourceIds: fresh.map((r) => r.id),
         before: null,
-        after: { tasks: rows.length, assignee: "finance_manager" },
+        after: { tasks: fresh.length, alreadyOpen: already.length, assignee: "finance_manager" },
       };
     },
     async verify(ctx, r) {
-      const o = r.output as { count: number };
+      const o = r.output as { count: number; escalated: number; created: { paymentId: string }[]; alreadyOpen: { paymentId: string }[] };
       const [{ n }] = await ctx.db.select({ n: count() }).from(tasks).where(and(eq(tasks.workflowRunId, ctx.runId), sql`${tasks.id} not like '%_handoff'`));
-      return { passed: Number(n) === o.count, detail: `${n} review tasks stored for this run, expected ${o.count}` };
+      // Independent check: every escalated payment now has exactly one open review task.
+      const ids = [...o.created, ...o.alreadyOpen].map((x) => x.paymentId);
+      const open = ids.length
+        ? await ctx.db.select({ entityId: tasks.entityId }).from(tasks).where(and(eq(tasks.entityType, "payment"), eq(tasks.status, "open"), inArray(tasks.entityId, ids)))
+        : [];
+      const perPayment = new Set(open.map((x) => x.entityId));
+      const passed = Number(n) === o.count && perPayment.size === o.escalated && open.length === o.escalated;
+      return { passed, detail: `${n} new review tasks for this run (expected ${o.count}); ${perPayment.size}/${o.escalated} escalated payments have exactly one open review` };
     },
   },
 };

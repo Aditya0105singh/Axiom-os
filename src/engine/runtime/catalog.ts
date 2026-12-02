@@ -52,19 +52,23 @@ export const catalogImpl: Record<string, Implementation> = {
         const sorted = [...rows].sort((a, b) => (BETTER[m] === "high" ? metricValue(b, m) - metricValue(a, m) : metricValue(a, m) - metricValue(b, m)));
         if (sorted[0]) leaders[m] = sorted[0].id;
       }
-      const wins = new Map<string, number>();
-      for (const id of Object.values(leaders)) wins.set(id, (wins.get(id) ?? 0) + 1);
-      const overall = [...wins.entries()].sort((a, b) => b[1] - a[1])[0];
+      // No overall winner: metrics have no agreed weighting, so each metric names its own leader.
+      const resolved = ctx.outputs["products.resolve"] as { rankedBy?: string } | undefined;
+      const pinned = !!ctx.intent.scope.productIds?.length || ctx.appContext.selection.some((x) => x.type === "product");
+      const selectedBy = pinned ? { kind: "selection" as const } : { kind: "ranking" as const, metric: resolved?.rankedBy ?? ctx.intent.scope.rankBy ?? "revenue", top: rows.length };
+      const nameOf = (id: string) => rows.find((r) => r.id === id)?.name ?? id;
       return {
         output: {
           metrics,
           better: BETTER,
           products: rows.map((p) => ({ id: p.id, name: p.name, sku: p.sku, category: p.category, brand: p.brand, revenue: p.revenue, units: p.units, price: p.price, margin: p.margin, return_rate: p.returnRate, rating: p.rating, reviewCount: p.reviewCount, onHand: p.onHand })),
           leaders,
-          overall: overall ? { productId: overall[0], wins: overall[1] } : null,
+          selectedBy,
           period: rangeOf(ctx)?.label ?? "All time",
         },
-        summary: overall ? `${rows.find((r) => r.id === overall[0])?.name} leads on ${overall[1]} of ${metrics.length} metrics` : "Nothing to compare",
+        summary: rows.length
+          ? `Compared ${rows.length} products on ${metrics.length} metrics: ${metrics.map((m) => `${m.replace("_", " ")} led by ${nameOf(leaders[m])}`).join("; ")}`
+          : "Nothing to compare",
         resourceType: "product",
         resourceIds: rows.map((r) => r.id),
       };

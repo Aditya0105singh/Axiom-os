@@ -6,10 +6,10 @@ export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "acce
 const TONE: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
   success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-[color-mix(in_oklch,var(--warning),var(--foreground)_35%)]",
+  warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-destructive",
   info: "bg-info-soft text-info",
-  accent: "bg-brand-soft text-brand",
+  accent: "bg-brand-soft text-brand-ink",
 };
 
 export function Pill({ tone = "neutral", children, className, dot = true }: { tone?: Tone; children: React.ReactNode; className?: string; dot?: boolean }) {

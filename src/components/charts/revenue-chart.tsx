@@ -44,7 +44,7 @@ export function RevenueChart({ data }: { data: Point[] }) {
             strokeWidth={2}
             fill="url(#rev)"
             animationDuration={700}
-            activeDot={{ r: 5, fill: "var(--brand)", stroke: "var(--background)", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: "var(--brand-ink)", stroke: "var(--background)", strokeWidth: 2 }}
           />
         </AreaChart>
       </ResponsiveContainer>

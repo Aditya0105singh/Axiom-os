@@ -58,7 +58,7 @@ export function FilterMenu({ base, params, name, label, options }: { base: strin
 
 /** Right-aligned totals line next to the filters ("1,912 actions · 1,798 automatic …"). */
 export function Totals({ items }: { items: { value: number; label: string; tone?: "success" | "brand" | "warning" | "danger" }[] }) {
-  const tone = { success: "text-success", brand: "text-brand", warning: "text-warning", danger: "text-destructive" } as const;
+  const tone = { success: "text-success", brand: "text-brand-ink", warning: "text-warning", danger: "text-destructive" } as const;
   return (
     <p className="ml-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
       {items.map((i) => (
