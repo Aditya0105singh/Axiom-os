@@ -57,6 +57,17 @@ if (todo.length) {
   writeFileSync(hashFile, JSON.stringify(hashes, null, 2));
   writeFileSync(durFile, JSON.stringify(durations, null, 2));
 }
+if (process.env.TTS_ONLY) {
+  // Narration length only: per scene and total, to check the cut fits before recording.
+  let total = 0;
+  for (const s of scenes) {
+    const t = s.lines.reduce((a, _, i) => a + (durations[`${s.id}-${i}`] ?? 0) + GAP, 0);
+    total += t;
+    console.log(`${s.id.padEnd(18)} ${t.toFixed(1)} s`);
+  }
+  console.log(`narration total ${total.toFixed(1)} s`);
+  process.exit(0);
+}
 
 // ---------- capture ----------
 type Frame = { file: string; t: number };
@@ -88,14 +99,15 @@ async function startCapture(page: Page, dir: string) {
 
 // ---------- helpers given to scenes ----------
 type Item = { value: string; label: string; accent?: boolean };
-export type Card = { kicker: string; title?: string; items?: Item[]; cols?: { head?: string; accent?: boolean; items: Item[] }[]; body?: string; foot?: string; note?: string; wide?: boolean; full?: boolean };
+export type Card = { kicker: string; title?: string; steps?: { t: string; d?: string; i?: string }[]; quote?: string; items?: Item[]; cols?: { head?: string; accent?: boolean; items: Item[] }[]; body?: string; foot?: string; note?: string; wide?: boolean; full?: boolean };
 export type Ctx = {
   page: Page;
   /** Wait until `sec` seconds into the current narration line. */
   at: (sec: number) => Promise<void>;
   /** Move the visible cursor smoothly to an element (or point) and optionally click it. */
   point: (target: Locator | { x: number; y: number }, opts?: { click?: boolean; hover?: number }) => Promise<void>;
-  type: (text: string) => Promise<void>;
+  /** Types like a person; `ms` is the base delay per character. */
+  type: (text: string, ms?: number) => Promise<void>;
   zoom: (target: Locator | null, scale?: number) => Promise<void>;
   chip: (text: string) => Promise<void>;
   card: (card: Card | null) => Promise<void>;
@@ -160,10 +172,10 @@ async function recordScene(page: Page, scene: Scene) {
       await sleep(opts.hover ?? 220);
       if (opts.click) await page.mouse.click(x, y);
     },
-    type: async (text) => {
+    type: async (text, ms = 22) => {
       for (const ch of text) {
         await page.keyboard.type(ch);
-        await sleep(22 + Math.random() * 18);
+        await sleep(ms + Math.random() * (ms * 0.8));
       }
     },
     zoom: async (target, scale = 1.25) => {

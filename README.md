@@ -69,23 +69,23 @@ BASE_URL=https://axiom-os-one.vercel.app npx playwright test e2e/smoke.spec.ts e
 
 ## Demo video
 
-`AXIOM_OS_SNH_WD_05_Final_Demo.mp4` (4:53, 1920×1080, captioned, AI narration) is recorded on the live site by
+`AXIOM_OS_SNH_WD_05_Final_Demo.mp4` (4:57, 1920×1080, captioned, AI narration) is recorded on the live site by
 `video/record.ts`: Playwright drives the real app, every spoken figure comes from `video/demo-evidence.json`, and each
 scene asserts the app shows that figure before the take is kept. Payments run against the simulated sandbox gateway.
 
 | SNH-WD-05 requirement | Timestamp |
 |---|---|
-| 1. Intent interpretation | 0:34, 0:49 |
-| 2. Intent → executable actions | 0:49 |
-| 3. Permission validation (incl. a rejected bypass request) | 1:57, 2:14 |
-| 4. Shortest valid workflow (incl. zero-action case) | 0:34, 0:49, 1:32 |
-| 5. Execute permitted actions | 2:40 |
-| 6. Detect failures | 2:40 |
-| 7. Recover or request clarification | 1:57 (clarification), 2:40 (recovery) |
-| 8. Auditable action trail | 3:05 |
-| 9. State verification | 3:05 |
-| Official examples (products, payment, report) | 3:38 |
-| Evaluation Lab | 4:11 |
+| 1. Intent interpretation | 0:00, 0:40, 1:01 |
+| 2. Intent → executable actions | 1:01 |
+| 3. Permission validation (incl. a rejected bypass request) | 2:03, 2:19 |
+| 4. Shortest valid workflow (incl. zero-action case) | 0:00, 1:01, 1:35 |
+| 5. Execute permitted actions | 2:44 |
+| 6. Detect failures | 2:44 |
+| 7. Recover or request clarification | 2:03 (clarification), 2:44 (recovery) |
+| 8. Auditable action trail | 3:09 |
+| 9. State verification | 3:09 |
+| Official examples (products, payment, report) | 3:41 |
+| Evaluation Lab | 4:12 |
 
 Storyboard, narration, captions and a measured quality report are in [`video/`](video/).
 

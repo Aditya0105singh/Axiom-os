@@ -7,7 +7,7 @@
   const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || "{}"); } catch { return {}; } };
   const write = (s) => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
   let st = Object.assign({ x: 960, y: 540, chip: "", cap: "", card: null, stage: -1, key: "" }, read());
-  const STAGES = ["Understand", "Plan", "Authorize", "Execute", "Verify", "Audit"];
+  const STAGES = ["Understand", "Plan", "Permission", "Do the work", "Verify", "Record"];
   window.__axv = {
     set(patch) { st = Object.assign(st, patch); write(st); render(); },
     zoom(scale, ox, oy) {
@@ -54,6 +54,13 @@
   #axv .card.full .n{font-size:64px;letter-spacing:-.03em}
   #axv .card.full .s{font-size:15px;margin-top:8px}
   #axv .card.full .f{font-size:17px;margin-top:34px}
+  #axv .card.full .steps{display:flex;gap:14px;margin-top:40px}
+  #axv .card.full .step{width:230px;padding:18px 18px 20px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+  #axv .card.full .step .i{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(196,232,107,.14);color:#c4e86b;font-size:14px;font-weight:600;box-shadow:0 0 0 1px rgba(196,232,107,.3)}
+  #axv .card.full .step .st{margin-top:14px;font-size:21px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+  #axv .card.full .step .sd{margin-top:6px;font-size:14px;line-height:1.4;color:#a3a39c}
+  #axv .card.full .q{margin-top:30px;font-size:24px;font-weight:500;color:#f4f4f0}
+  #axv .card.full .q b{color:#c4e86b;font-weight:600}
   #axv .card.full .note{font-size:13px;color:#7d7f78;margin-top:12px;letter-spacing:.02em}`;
   function mount() {
     if (document.getElementById("axv") || !document.documentElement) return;
@@ -81,7 +88,7 @@
       card.style.opacity = "1"; card.className = "card" + (st.card.wide ? " wide" : "") + (st.card.full ? " full" : "");
       const items = (list) => `<div class="row">${(list || []).map((i) => `<div><div class="n ${i.accent ? "l" : ""}">${i.value}</div><div class="s">${i.label}</div></div>`).join("")}</div>`;
       if (st.card.full) {
-        card.innerHTML = `<div class="k">${st.card.kicker}</div>${st.card.title ? `<div class="t">${st.card.title}</div>` : ""}<div class="cols">${(st.card.cols || [{ items: st.card.items }]).map((c) => `<div class="col ${c.accent ? "l" : ""}">${c.head ? `<div class="h">${c.head}</div>` : ""}${items(c.items)}</div>`).join("")}</div>${st.card.foot ? `<div class="f">${st.card.foot}</div>` : ""}${st.card.note ? `<div class="note">${st.card.note}</div>` : ""}`;
+        card.innerHTML = `<div class="k">${st.card.kicker}</div>${st.card.title ? `<div class="t">${st.card.title}</div>` : ""}${st.card.steps ? `<div class="steps">${st.card.steps.map((x, i) => `<div class="step"><div class="i">${x.i ?? i + 1}</div><div class="st">${x.t}</div><div class="sd">${x.d ?? ""}</div></div>`).join("")}</div>` : ""}${st.card.quote ? `<div class="q">${st.card.quote}</div>` : ""}${st.card.steps || st.card.quote && !st.card.cols ? "" : `<div class="cols">${(st.card.cols || [{ items: st.card.items }]).map((c) => `<div class="col ${c.accent ? "l" : ""}">${c.head ? `<div class="h">${c.head}</div>` : ""}${items(c.items)}</div>`).join("")}</div>`}${st.card.foot ? `<div class="f">${st.card.foot}</div>` : ""}${st.card.note ? `<div class="note">${st.card.note}</div>` : ""}`;
         return;
       }
       card.innerHTML = `<div class="k">${st.card.kicker}</div><div class="row">${(st.card.items || []).map((i) => `<div><div class="n ${i.accent ? "l" : ""}">${i.value}</div><div class="s">${i.label}</div></div>`).join("")}</div>${st.card.body ? `<div class="b">${st.card.body}</div>` : ""}${st.card.foot ? `<div class="f">${st.card.foot}</div>` : ""}`;

@@ -69,7 +69,8 @@ writeFileSync(path.join(DIR, "requirement-timestamps.md"), rq.join("\n") + "\n")
 
 // ---------- captions + thumbnail ----------
 copyFileSync(path.join(OUT, `${NAME}.srt`), path.join(DIR, "captions.srt"));
-const thumbAt = (timeline.find((t) => t.scene === "s01-open")?.offset ?? 0) + 2;
+const howItWorks = timeline.find((t) => t.scene === "s02-challenge");
+const thumbAt = howItWorks ? howItWorks.offset + howItWorks.duration - 1.5 : 2;
 execFileSync(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-ss", String(thumbAt), "-i", MP4, "-frames:v", "1", path.join(DIR, "thumbnail.png")]);
 
 // ---------- quality-report.md (measured) ----------

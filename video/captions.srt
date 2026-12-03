@@ -1,239 +1,251 @@
 1
-00:00:00,415 --> 00:00:08,434
-One objective: 27 failed payments investigated, ₹14.3 lakh recovered in a sandbox,
+00:00:00,401 --> 00:00:04,376
+Imagine you want to find some specific orders on a website.
 
 2
-00:00:08,434 --> 00:00:10,390
-0 duplicate charges.
+00:00:04,728 --> 00:00:09,403
+Normally, you find the page, then filter after filter: 6 steps.
 
 3
-00:00:10,740 --> 00:00:16,040
-Every action authorized, verified and recorded. This is AXIOM OS.
+00:00:09,758 --> 00:00:13,258
+But what if you could simply tell the website what you want?
 
 4
-00:00:17,246 --> 00:00:23,021
-Today, websites make users learn their structure: which menu, which page, which filter.
+00:00:14,723 --> 00:00:19,861
+AXIOM opens the right page with every filter applied, and checks it.
 
 5
-00:00:24,681 --> 00:00:29,377
-SNH-WD-05 asks for the opposite: state an objective,
+00:00:19,861 --> 00:00:21,448
+2 steps instead of 6.
 
 6
-00:00:29,377 --> 00:00:33,531
-get the shortest valid workflow on real state.
+00:00:22,248 --> 00:00:27,865
+That is AXIOM OS, our answer to SNH-WD-05: state an objective,
 
 7
-00:00:34,730 --> 00:00:37,706
-With AXIOM, the operator states it once.
+00:00:27,865 --> 00:00:31,398
+and the app does the work on real data.
 
 8
-00:00:37,706 --> 00:00:43,955
-AXIOM opens Orders with every filter applied, then reads the page back to verify it.
+00:00:31,748 --> 00:00:35,837
+It works in five steps: you say what you want, it plans the steps,
 
 9
-00:00:44,306 --> 00:00:48,356
-Measured end to end: 2 interactions instead of 6.
+00:00:35,837 --> 00:00:40,298
+checks what you are allowed to do, does the work, and proves the result.
 
 10
-00:00:49,355 --> 00:00:54,794
-Now the flagship objective: find why payments failed in the last 24 hours,
+00:00:41,398 --> 00:00:42,686
+Now a real task.
 
 11
-00:00:54,794 --> 00:00:57,955
-retry the eligible ones, escalate the rest.
+00:00:42,686 --> 00:00:48,323
+Imagine you run an online store, and 27 customer payments have failed.
 
 12
-00:00:58,312 --> 00:01:05,137
-AXIOM compiles it into a typed goal: a time window and four outcomes, each traced to its words.
+00:00:48,678 --> 00:00:54,328
+You'd find out why, retry the safe ones, send the rest for review, and check it all worked.
 
 13
-00:01:05,487 --> 00:01:11,023
-Uniform-cost search finds the cheapest valid workflow: 5 steps, cost 13.
+00:00:55,180 --> 00:00:57,830
+With AXIOM, that is one sentence.
 
 14
-00:01:11,023 --> 00:01:14,637
-Retries need Finance, so they become a handoff.
+00:01:01,767 --> 00:01:03,936
+First, what does the user want?
 
 15
-00:01:14,989 --> 00:01:19,470
-Intent Studio draws the plan as a graph of registered operations,
+00:01:03,936 --> 00:01:09,042
+AXIOM turns the sentence into a clear list: a time window and four tasks.
 
 16
-00:01:19,470 --> 00:01:21,814
-each with its permission and cost.
+00:01:09,396 --> 00:01:10,832
+How will it do them?
 
 17
-00:01:22,167 --> 00:01:25,516
-The compiler proposes. The planner optimizes.
+00:01:10,832 --> 00:01:17,296
+It picks the most efficient valid sequence of actions, using uniform-cost search: 5 steps.
 
 18
-00:01:25,516 --> 00:01:29,088
-The policy engine authorizes. The executor acts.
+00:01:17,649 --> 00:01:24,249
+This analyst isn't allowed to retry payments, so AXIOM plans to hand that step to Finance.
 
 19
-00:01:29,088 --> 00:01:31,692
-And the verifier checks the result.
+00:01:24,604 --> 00:01:29,004
+Intent Studio shows every planned action before anything runs.
 
 20
-00:01:32,893 --> 00:01:35,332
-Shortest depends on where you start.
+00:01:35,818 --> 00:01:40,535
+AXIOM also skips work already done: from a partly filtered page,
 
 21
-00:01:35,332 --> 00:01:39,668
-From a partly filtered view, AXIOM adds only the missing filter.
+00:01:40,535 --> 00:01:42,893
+it adds only the missing filter.
 
 22
-00:01:40,018 --> 00:01:44,968
-From the exact view, the shortest valid workflow is no action at all.
+00:01:43,245 --> 00:01:47,395
+If the page already shows the answer, it does nothing at all.
 
 23
-00:01:46,338 --> 00:01:49,879
-IntentLens tests conditions before anything runs.
+00:01:49,451 --> 00:01:51,237
+What if conditions change?
 
 24
-00:01:49,879 --> 00:01:55,298
-With no approver, retries can't be met: partial, four of five requirements,
+00:01:51,237 --> 00:01:55,151
+Before anything runs, IntentLens shows what would happen.
 
 25
-00:01:55,298 --> 00:01:56,888
-and zero rows changed.
+00:01:55,499 --> 00:02:00,959
+With no approver, the retries can't happen: the plan is only partly achievable,
 
 26
-00:01:58,087 --> 00:02:02,418
-When an objective is ambiguous, AXIOM asks instead of guessing.
+00:02:00,959 --> 00:02:02,549
+and no data is touched.
 
 27
-00:02:02,418 --> 00:02:05,787
-Nothing is planned until it knows which products.
+00:02:03,750 --> 00:02:08,040
+What if the request is unclear? AXIOM asks, instead of guessing.
 
 28
-00:02:06,135 --> 00:02:08,546
-And understanding is not obeying.
+00:02:08,040 --> 00:02:11,325
+Nothing is planned until it knows which products.
 
 29
-00:02:08,546 --> 00:02:13,660
-A request to skip approval checks is rejected: no workflow is created.
+00:02:11,675 --> 00:02:15,057
+And what if someone asks it to skip the rules?
 
 30
-00:02:14,859 --> 00:02:16,360
-Back to the flagship.
+00:02:15,057 --> 00:02:17,925
+It refuses, and no workflow is created.
 
 31
-00:02:16,360 --> 00:02:21,434
-An Operations Analyst may investigate and escalate, but not move money.
+00:02:19,779 --> 00:02:22,039
+Back to the store. Is it allowed?
 
 32
-00:02:21,784 --> 00:02:26,341
-Running the plan records the investigation, opens review tasks,
+00:02:22,039 --> 00:02:26,354
+An analyst can investigate and escalate, but cannot move money.
 
 33
-00:02:26,341 --> 00:02:29,234
-and asks Finance to approve the retries.
+00:02:26,706 --> 00:02:32,406
+Running the plan investigates, opens review tasks, and asks Finance to approve.
 
 34
-00:02:31,062 --> 00:02:35,940
-Finance reviews the exact scope: 20 payments, ₹20,64,683.59.
+00:02:35,960 --> 00:02:43,435
+The Finance manager sees exactly which 20 payments, worth ₹20,64,683.59, would be retried.
 
 35
-00:02:35,940 --> 00:02:40,087
-The record versions captured at preview are pinned.
+00:02:44,634 --> 00:02:46,721
+What if something goes wrong?
 
 36
-00:02:41,289 --> 00:02:46,821
-We inject a sandbox fault: the gateway will lose its next 3 responses.
+00:02:46,721 --> 00:02:51,759
+We make the sandbox gateway lose its next 3 replies. Finance approves.
 
 37
-00:02:46,821 --> 00:02:48,164
-Finance approves.
+00:02:52,109 --> 00:02:55,129
+Retrying blindly could charge someone twice,
 
 38
-00:02:48,515 --> 00:02:51,888
-Blindly retrying could charge a customer twice.
+00:02:55,129 --> 00:02:59,659
+so AXIOM checks the gateway's records to see what really happened.
 
 39
-00:02:51,888 --> 00:02:56,840
-AXIOM checks each idempotency key against the gateway ledger instead.
+00:03:00,009 --> 00:03:06,447
+Result: 15 payments recovered, 5 declined by the bank, 3 lost replies resolved,
 
 40
-00:02:57,191 --> 00:03:05,016
-Result: 15 charged, 5 declined, and 3 recovered from lost responses, each charged exactly once.
+00:03:06,447 --> 00:03:08,484
+and no one charged twice.
 
 41
-00:03:06,224 --> 00:03:08,490
-A finished workflow is not proof.
+00:03:09,692 --> 00:03:11,086
+Did it actually work?
 
 42
-00:03:08,490 --> 00:03:12,474
-An independent query checks the database against the goal.
+00:03:11,086 --> 00:03:15,467
+AXIOM checks the data itself, not just whether the steps finished.
 
 43
-00:03:12,836 --> 00:03:18,939
-Every one of the 27 failed payments now has a known outcome: 15 recovered,
+00:03:15,817 --> 00:03:23,317
+All 27 failed payments now have a known outcome: 15 recovered, 12 sent to people for review.
 
 44
-00:03:18,939 --> 00:03:20,836
-12 escalated to people.
+00:03:23,671 --> 00:03:25,696
+Can we check these numbers?
 
 45
-00:03:21,186 --> 00:03:27,211
-Every figure opens its records: these 15 payments add up exactly to the headline.
+00:03:25,696 --> 00:03:30,196
+Every figure opens its records, and these 15 add up exactly.
 
 46
-00:03:27,560 --> 00:03:34,965
-The Intent Passport, signed with Ed25519, ties the objective to every step and approval.
+00:03:30,546 --> 00:03:34,883
+The Intent Passport is a signed receipt of everything that happened.
 
 47
-00:03:34,965 --> 00:03:37,910
-It verifies; a tampered copy fails.
+00:03:34,883 --> 00:03:37,371
+Change one number, and the check fails.
 
 48
-00:03:39,352 --> 00:03:43,184
-Now the three official examples, using what is selected.
+00:03:41,681 --> 00:03:44,785
+The organizers gave three example requests.
 
 49
-00:03:43,184 --> 00:03:45,852
-I need to compare these three products.
+00:03:44,785 --> 00:03:48,106
+First: I need to compare these three products.
 
 50
-00:03:49,468 --> 00:03:55,243
-Find why this payment failed: the selected payment, and its recorded failure reason.
+00:03:52,135 --> 00:03:54,873
+Second: find why this payment failed.
 
 51
-00:04:01,290 --> 00:04:04,298
-Prepare this report using last month's data:
+00:03:54,873 --> 00:03:59,460
+AXIOM uses the selected payment and shows its recorded reason.
 
 52
-00:04:04,298 --> 00:04:09,015
-the report is built and its totals are verified against the database.
+00:04:03,086 --> 00:04:06,482
+Third: prepare this report using last month's data.
 
 53
-00:04:11,766 --> 00:04:14,270
-Every claim is measured.
+00:04:06,482 --> 00:04:09,411
+The totals are checked against the database.
 
 54
-00:04:14,270 --> 00:04:19,591
-All 13 SNH-WD-05 requirements map to passing tests.
+00:04:13,349 --> 00:04:17,589
+For engineers: the compiler proposes, the planner optimizes,
 
 55
-00:04:19,946 --> 00:04:26,764
-39 of 40 held-out objectives compile correctly, every clarification case asks first,
+00:04:17,589 --> 00:04:23,524
+the policy engine authorizes, the executor acts, and the verifier checks the result.
 
 56
-00:04:26,764 --> 00:04:31,796
-and the planner matches a brute-force solver in all 387 cases.
+00:04:23,875 --> 00:04:25,617
+Every claim is tested.
 
 57
-00:04:32,147 --> 00:04:38,447
-93 of 93 authorization checks and 9 of 9 red-team challenges pass.
+00:04:25,617 --> 00:04:29,575
+All 13 official requirements map to passing tests.
 
 58
-00:04:39,694 --> 00:04:41,578
-Don't take our word for it.
+00:04:29,924 --> 00:04:33,181
+39 of 40 new phrasings were understood,
 
 59
-00:04:41,578 --> 00:04:46,394
-Open AXIOM, challenge its decisions, and verify the results yourself.
+00:04:33,181 --> 00:04:38,274
+and the planner matched a brute-force check in all 387 cases.
 
 60
-00:04:46,747 --> 00:04:50,647
-AXIOM OS. Stop navigating. Start accomplishing.
+00:04:40,376 --> 00:04:45,085
+So instead of learning how a website works, you tell AXIOM what you want.
+
+61
+00:04:45,085 --> 00:04:47,601
+It does the work safely, and proves it.
+
+62
+00:04:47,959 --> 00:04:53,069
+Don't take our word for it: try it yourself. AXIOM OS. Stop navigating.
+
+63
+00:04:53,069 --> 00:04:54,509
+Start accomplishing.

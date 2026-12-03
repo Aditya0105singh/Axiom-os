@@ -2,72 +2,75 @@
 
 Voice: Kokoro `am_michael` (AI-generated, local). Captions show `text`; the narrator reads the same words, spelled for the voice. Times are from the recording.
 
-## 0:00 · Cold open: the verified outcome (`s01-open`)
+## 0:00 · The everyday problem (`s01-everyday`)
 
-- **0:00** One objective: 27 failed payments investigated, ₹14.3 lakh recovered in a sandbox, 0 duplicate charges.
-- **0:10** Every action authorized, verified and recorded. This is AXIOM OS.
+- **0:00** Imagine you want to find some specific orders on a website.
+- **0:04** Normally, you find the page, then filter after filter: 6 steps.
+- **0:09** But what if you could simply tell the website what you want?
+- **0:14** AXIOM opens the right page with every filter applied, and checks it. 2 steps instead of 6.
 
-## 0:16 · The official problem (`s02-problem`)
+## 0:21 · The official challenge and how AXIOM works (`s02-challenge`)
 
-- **0:17** Today, websites make users learn their structure: which menu, which page, which filter.
-- **0:24** SNH-WD-05 asks for the opposite: state an objective, get the shortest valid workflow on real state.
+- **0:22** That is AXIOM OS, our answer to SNH-WD-05: state an objective, and the app does the work on real data.
+- **0:31** It works in five steps: you say what you want, it plans the steps, checks what you are allowed to do, does the work, and proves the result.
 
-## 0:34 · Intent-based navigation (`s03-navigate`)
+## 0:40 · The business scenario (`s03-story`)
 
-- **0:34** With AXIOM, the operator states it once. AXIOM opens Orders with every filter applied, then reads the page back to verify it.
-- **0:44** Measured end to end: 2 interactions instead of 6.
+- **0:41** Now a real task. Imagine you run an online store, and 27 customer payments have failed.
+- **0:48** You'd find out why, retry the safe ones, send the rest for review, and check it all worked.
+- **0:55** With AXIOM, that is one sentence.
 
-## 0:48 · Interpretation, planning and Intent Studio (`s04-plan`)
+## 1:01 · Understand and plan (`s04-plan`)
 
-- **0:49** Now the flagship objective: find why payments failed in the last 24 hours, retry the eligible ones, escalate the rest.
-- **0:58** AXIOM compiles it into a typed goal: a time window and four outcomes, each traced to its words.
-- **1:05** Uniform-cost search finds the cheapest valid workflow: 5 steps, cost 13. Retries need Finance, so they become a handoff.
-- **1:14** Intent Studio draws the plan as a graph of registered operations, each with its permission and cost.
-- **1:22** The compiler proposes. The planner optimizes. The policy engine authorizes. The executor acts. And the verifier checks the result.
+- **1:01** First, what does the user want? AXIOM turns the sentence into a clear list: a time window and four tasks.
+- **1:09** How will it do them? It picks the most efficient valid sequence of actions, using uniform-cost search: 5 steps.
+- **1:17** This analyst isn't allowed to retry payments, so AXIOM plans to hand that step to Finance.
+- **1:24** Intent Studio shows every planned action before anything runs.
 
-## 1:32 · Shortest workflow and IntentLens (`s05-lens`)
+## 1:35 · No wasted work, and what-if planning (`s05-smart`)
 
-- **1:32** Shortest depends on where you start. From a partly filtered view, AXIOM adds only the missing filter.
-- **1:40** From the exact view, the shortest valid workflow is no action at all.
-- **1:46** IntentLens tests conditions before anything runs. With no approver, retries can't be met: partial, four of five requirements, and zero rows changed.
+- **1:35** AXIOM also skips work already done: from a partly filtered page, it adds only the missing filter.
+- **1:43** If the page already shows the answer, it does nothing at all.
+- **1:49** What if conditions change? Before anything runs, IntentLens shows what would happen.
+- **1:55** With no approver, the retries can't happen: the plan is only partly achievable, and no data is touched.
 
-## 1:57 · Clarification and refusal (`s06-guard`)
+## 2:03 · Unclear or unsafe requests (`s06-guard`)
 
-- **1:58** When an objective is ambiguous, AXIOM asks instead of guessing. Nothing is planned until it knows which products.
-- **2:06** And understanding is not obeying. A request to skip approval checks is rejected: no workflow is created.
+- **2:03** What if the request is unclear? AXIOM asks, instead of guessing. Nothing is planned until it knows which products.
+- **2:11** And what if someone asks it to skip the rules? It refuses, and no workflow is created.
 
-## 2:14 · Permissions and approval (`s07-permissions`)
+## 2:19 · Permission and approval (`s07-permission`)
 
-- **2:14** Back to the flagship. An Operations Analyst may investigate and escalate, but not move money.
-- **2:21** Running the plan records the investigation, opens review tasks, and asks Finance to approve the retries.
-- **2:31** Finance reviews the exact scope: 20 payments, ₹20,64,683.59. The record versions captured at preview are pinned.
+- **2:19** Back to the store. Is it allowed? An analyst can investigate and escalate, but cannot move money.
+- **2:26** Running the plan investigates, opens review tasks, and asks Finance to approve.
+- **2:35** The Finance manager sees exactly which 20 payments, worth ₹20,64,683.59, would be retried.
 
-## 2:40 · Execution and failure recovery (`s08-recovery`)
+## 2:44 · Doing the work, and recovering from failure (`s08-recovery`)
 
-- **2:41** We inject a sandbox fault: the gateway will lose its next 3 responses. Finance approves.
-- **2:48** Blindly retrying could charge a customer twice. AXIOM checks each idempotency key against the gateway ledger instead.
-- **2:57** Result: 15 charged, 5 declined, and 3 recovered from lost responses, each charged exactly once.
+- **2:44** What if something goes wrong? We make the sandbox gateway lose its next 3 replies. Finance approves.
+- **2:52** Retrying blindly could charge someone twice, so AXIOM checks the gateway's records to see what really happened.
+- **3:00** Result: 15 payments recovered, 5 declined by the bank, 3 lost replies resolved, and no one charged twice.
 
-## 3:05 · Verification and Intent Passport (`s09-verify`)
+## 3:09 · Proving the result (`s09-verify`)
 
-- **3:06** A finished workflow is not proof. An independent query checks the database against the goal.
-- **3:12** Every one of the 27 failed payments now has a known outcome: 15 recovered, 12 escalated to people.
-- **3:21** Every figure opens its records: these 15 payments add up exactly to the headline.
-- **3:27** The Intent Passport, signed with Ed25519, ties the objective to every step and approval. It verifies; a tampered copy fails.
+- **3:09** Did it actually work? AXIOM checks the data itself, not just whether the steps finished.
+- **3:15** All 27 failed payments now have a known outcome: 15 recovered, 12 sent to people for review.
+- **3:23** Can we check these numbers? Every figure opens its records, and these 15 add up exactly.
+- **3:30** The Intent Passport is a signed receipt of everything that happened. Change one number, and the check fails.
 
-## 3:38 · The official examples (`s10-examples`)
+## 3:41 · The three official examples (`s10-examples`)
 
-- **3:39** Now the three official examples, using what is selected. I need to compare these three products.
-- **3:49** Find why this payment failed: the selected payment, and its recorded failure reason.
-- **4:01** Prepare this report using last month's data: the report is built and its totals are verified against the database.
+- **3:41** The organizers gave three example requests. First: I need to compare these three products.
+- **3:52** Second: find why this payment failed. AXIOM uses the selected payment and shows its recorded reason.
+- **4:03** Third: prepare this report using last month's data. The totals are checked against the database.
 
-## 4:11 · Engineering evaluation (`s11-evaluation`)
+## 4:12 · Engineering evidence (`s11-engineering`)
 
-- **4:11** Every claim is measured. All 13 SNH-WD-05 requirements map to passing tests.
-- **4:19** 39 of 40 held-out objectives compile correctly, every clarification case asks first, and the planner matches a brute-force solver in all 387 cases.
-- **4:32** 93 of 93 authorization checks and 9 of 9 red-team challenges pass.
+- **4:13** For engineers: the compiler proposes, the planner optimizes, the policy engine authorizes, the executor acts, and the verifier checks the result.
+- **4:23** Every claim is tested. All 13 official requirements map to passing tests.
+- **4:29** 39 of 40 new phrasings were understood, and the planner matched a brute-force check in all 387 cases.
 
-## 4:39 · Closing: challenge AXIOM (`s12-close`)
+## 4:39 · Closing: try it yourself (`s12-close`)
 
-- **4:39** Don't take our word for it. Open AXIOM, challenge its decisions, and verify the results yourself.
-- **4:46** AXIOM OS. Stop navigating. Start accomplishing.
+- **4:40** So instead of learning how a website works, you tell AXIOM what you want. It does the work safely, and proves it.
+- **4:47** Don't take our word for it: try it yourself. AXIOM OS. Stop navigating. Start accomplishing.
