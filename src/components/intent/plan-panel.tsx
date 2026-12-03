@@ -27,6 +27,7 @@ const PlanGraph = dynamic(() => import("./plan-graph").then((m) => m.PlanGraph),
   loading: () => <div className="h-64 animate-pulse bg-muted/40" />,
 });
 import { cn } from "@/lib/utils";
+import { FACT_LABEL, type Fact } from "@/engine/types";
 
 type Plan = NonNullable<SubmitResult["plan"]>;
 
@@ -99,13 +100,40 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
   const engineMs = run?.steps.reduce((n, s) => n + (s.durationMs ?? 0), 0) ?? 0;
   const doneCount = run?.steps.filter((s) => s.status === "succeeded").length ?? 0;
 
+  // The goal already holds in the user's current view: the shortest valid workflow is no workflow.
+  if (plan.ok && plan.steps.length === 0)
+    return (
+      <section data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
+        <header className="border-b px-4 py-3">
+          <h2 className="text-sm font-medium">Objective already satisfied</h2>
+          <p className="text-xs text-muted-foreground">No actions needed · cost 0 · {plan.expanded} state{plan.expanded === 1 ? "" : "s"} explored</p>
+        </header>
+        <ul className="divide-y text-sm">
+          {plan.goalLabels.map((l) => (
+            <li key={l} className="flex items-center gap-2 px-4 py-2.5">
+              <span className="inline-flex size-5 items-center justify-center rounded-full bg-success-soft text-[11px] text-success" aria-hidden>
+                ✓
+              </span>
+              {l}
+              <span className="ml-auto text-xs text-muted-foreground">Already true in your current view</span>
+            </li>
+          ))}
+        </ul>
+        {plan.pruned.length > 0 && (
+          <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">
+            Not run: {plan.pruned.map((x) => `${x.title} (${x.reason.toLowerCase()})`).join(" · ")}
+          </p>
+        )}
+      </section>
+    );
+
   return (
     <section data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-medium">{compact ? "Execution log" : plan.ok ? "Planned workflow" : "Partial plan"}</h2>
           <p className="text-xs text-muted-foreground" title={`${COST_TIP} ${STATES_TIP}`}>
-            {plan.steps.length} steps · cost {plan.cost} · {plan.expanded} states explored · {plan.alternatives.length} alternative{plan.alternatives.length === 1 ? "" : "s"}
+            {plan.steps.length} step{plan.steps.length === 1 ? "" : "s"} · {writes ? `${writes} ${writes === 1 ? "changes" : "change"} data` : "read-only"}
           </p>
         </div>
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs" role="tablist" aria-label="Plan view">
@@ -158,7 +186,10 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
 
       {plan.initialFacts.length > 0 && (
         <p className="border-b px-4 py-2 text-xs text-muted-foreground">
-          Already known from your context: <span className="text-foreground">{plan.initialFacts.join(", ")}</span>
+          Already known from your context:{" "}
+          <span className="text-foreground" title={plan.initialFacts.join(", ")}>
+            {plan.initialFacts.map((f) => FACT_LABEL[f as Fact] ?? f).join(" · ")}
+          </span>
         </p>
       )}
 
@@ -185,8 +216,9 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Icon className="size-3.5 text-muted-foreground" />
-                  <span className="text-sm font-medium">{s.title}</span>
-                  <code className="font-mono text-[11px] text-muted-foreground">{s.capability}</code>
+                  <span className="text-sm font-medium" title={s.capability}>
+                    {s.title}
+                  </span>
                   {s.approval && <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info">approval gate</span>}
                   {s.kind === "write" && <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium">writes data</span>}
                   {run && status && (
@@ -258,7 +290,10 @@ function WhyThisPlan({ plan, open, setOpen }: { plan: Plan; open: boolean; setOp
             <li key={p.capability} className="flex gap-2">
               <Lock className="mt-0.5 size-3 shrink-0 text-destructive" aria-hidden />
               <span>
-                Your role can&apos;t run <span className="font-medium">{p.title}</span> <code className="font-mono text-[10px] text-muted-foreground">{p.capability}</code>
+                Your role can&apos;t run{" "}
+                <span className="font-medium" title={p.capability}>
+                  {p.title}
+                </span>
                 {handedOff && p.capability === "payments.retry" ? <> → handed to Finance as an approval request.</> : <span className="text-muted-foreground"> · {p.detail ?? p.reason}</span>}
               </span>
             </li>
@@ -267,7 +302,9 @@ function WhyThisPlan({ plan, open, setOpen }: { plan: Plan; open: boolean; setOp
             <li key={p.capability} className="flex gap-2">
               <CircleDashed className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden />
               <span>
-                <span className="font-medium">{p.title}</span> <code className="font-mono text-[10px] text-muted-foreground">{p.capability}</code>
+                <span className="font-medium" title={p.capability}>
+                  {p.title}
+                </span>
                 <span className="text-muted-foreground"> · {p.detail ?? p.reason}</span>
               </span>
             </li>

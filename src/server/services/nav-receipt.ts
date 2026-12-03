@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, dbReady, schema } from "@/server/db";
 import type { NavigationOutput } from "@/engine/runtime/navigate";
 import { REFINE_LEAD } from "@/engine/lexicon";
@@ -40,7 +40,7 @@ export async function getNavReceipt(userId: string, runId: string | undefined, p
     .innerJoin(schema.intentRequests, eq(schema.intentRequests.id, schema.workflowRuns.intentId))
     .where(and(eq(schema.workflowRuns.id, runId), eq(schema.workflowRuns.userId, userId)));
   if (!row) return null;
-  const [step] = await db.select().from(schema.workflowSteps).where(and(eq(schema.workflowSteps.runId, runId), eq(schema.workflowSteps.capability, "app.navigate")));
+  const [step] = await db.select().from(schema.workflowSteps).where(and(eq(schema.workflowSteps.runId, runId), inArray(schema.workflowSteps.capability, ["app.navigate", "app.refine_filters"])));
   const o = step?.output as { data?: NavigationOutput; verification?: { passed: boolean } } | null;
   const nav = o?.data;
   if (!nav || nav.page !== page) return null;

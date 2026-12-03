@@ -5,7 +5,8 @@ import { listOrders } from "@/server/services/orders";
 import { listPayments } from "@/server/services/payments";
 import { listProducts } from "@/server/services/products";
 import { rangeToDates } from "../compiler";
-import type { Implementation, RunCtx } from "./types";
+import type { Implementation } from "./types";
+import { navigationChanges, navigationTarget, type NavChanges } from "../nav-target";
 
 export type NavigationOutput = {
   page: string;
@@ -13,53 +14,22 @@ export type NavigationOutput = {
   label: string;
   filters: { key: string; label: string; value: string }[];
   total: number | null;
+  /** What this step changed relative to the view the user started from. */
+  changes?: NavChanges;
   preview: { id: string; primary: string; secondary: string; value?: string; href?: string }[];
 };
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
-/** Translates the compiled scope into the destination page's own URL parameters. */
-function destination(ctx: RunCtx) {
-  const s = ctx.intent.scope;
-  const q = new URLSearchParams();
-  const filters: NavigationOutput["filters"] = [];
-  const add = (key: string, value: string | number | undefined, label: string, shown?: string) => {
-    if (value === undefined || value === "") return;
-    q.set(key, String(value));
-    filters.push({ key, label, value: shown ?? String(value) });
-  };
-  if (s.range?.key) add("range", s.range.key, "Period", s.range.label);
-  else if (s.range?.from && s.range?.to) {
-    add("from", s.range.from, "From", new Date(s.range.from).toLocaleDateString("en-IN"));
-    add("to", s.range.to, "To", new Date(s.range.to).toLocaleDateString("en-IN"));
-  }
-  switch (s.page) {
-    case "orders":
-      add("status", s.orderStatus, "Status", s.orderStatus?.replace("_", " "));
-      add("city", s.city, "City");
-      add("min", s.minAmount, "Minimum total", s.minAmount ? inr(s.minAmount) : undefined);
-      break;
-    case "payments":
-      add("method", s.method, "Method", s.method === "upi" ? "UPI" : s.method);
-      add("city", s.city, "City");
-      add("min", s.minAmount, "Minimum amount", s.minAmount ? inr(s.minAmount) : undefined);
-      break;
-    case "products":
-      add("category", s.category, "Category");
-      add("q", s.productQuery, "Search");
-      add("max", s.maxPrice, "Maximum price", s.maxPrice ? inr(s.maxPrice) : undefined);
-      break;
-  }
-  return { qs: q.toString(), filters };
-}
-
-export const navigateImpl: Record<string, Implementation<NavigationOutput>> = {
-  "app.navigate": {
+const openView: Implementation<NavigationOutput> = {
     async run(ctx) {
       const s = ctx.intent.scope;
       const page = s.page ?? "overview";
       const range = s.range ? rangeToDates(s.range, ctx.now) : undefined;
-      const { qs, filters } = destination(ctx);
+      const target = navigationTarget(s);
+      const filters = target.filters;
+      const qs = new URLSearchParams(target.params).toString();
+      const changes = navigationChanges(target, ctx.appContext);
       const withQs = (base: string) => (qs ? `${base}?${qs}` : base);
       let out: NavigationOutput;
 
@@ -81,9 +51,12 @@ export const navigateImpl: Record<string, Implementation<NavigationOutput>> = {
         out = { page, href: `/${page === "overview" ? "overview" : page}`, label, filters: [], total: null, preview: [] };
       }
 
+      out.changes = changes;
       return {
         output: out,
-        summary: out.total == null ? `Opened ${out.label}` : `${out.label}${filters.length ? ` filtered by ${filters.map((f) => f.label.toLowerCase()).join(", ")}` : ""}: ${out.total.toLocaleString("en-IN")} result${out.total === 1 ? "" : "s"}`,
+        summary: !changes.openedPage
+          ? `Stayed on ${out.label}; ${[changes.set.length && `set ${changes.set.join(", ").toLowerCase()}`, changes.cleared.length && `cleared ${changes.cleared.join(", ")}`].filter(Boolean).join("; ") || "no change"}${out.total == null ? "" : `: ${out.total.toLocaleString("en-IN")} result${out.total === 1 ? "" : "s"}`}`
+          : out.total == null ? `Opened ${out.label}` : `${out.label}${filters.length ? ` filtered by ${filters.map((f) => f.label.toLowerCase()).join(", ")}` : ""}: ${out.total.toLocaleString("en-IN")} result${out.total === 1 ? "" : "s"}`,
         resourceType: page,
         resourceIds: out.preview.map((p) => p.id),
       };
@@ -96,5 +69,10 @@ export const navigateImpl: Record<string, Implementation<NavigationOutput>> = {
         detail: allowed ? `Destination ${o.href.split("?")[0]} is an allowed in-app route; preview consistent with ${o.total ?? "n/a"} results` : `Refused unexpected destination ${o.href}`,
       };
     },
-  },
+};
+
+export const navigateImpl: Record<string, Implementation<NavigationOutput>> = {
+  "app.navigate": openView,
+  // Same resolution and postcondition; the planner only chooses it when the user is already on the destination page.
+  "app.refine_filters": openView,
 };

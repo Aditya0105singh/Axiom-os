@@ -44,7 +44,7 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
 
   return (
     <div className="w-full">
-      <PageHeader title="Executions" description="Every workflow run: who asked, what was planned, what happened and what was verified." actions={<SearchBox base="/executions" params={clean} placeholder="Search objectives…" />} />
+      <PageHeader title="Executions" description="Workflow runs and their verified outcomes." actions={<SearchBox base="/executions" params={clean} placeholder="Search objectives…" />} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs
           label="Status"

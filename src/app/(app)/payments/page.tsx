@@ -67,7 +67,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Raw
             <span title={`${formatDateTime(range.from)} – ${formatDateTime(range.to)} (IST)`} className="cursor-help underline decoration-dotted underline-offset-2">
               {range.label}
             </span>{" "}
-            · every transaction, with retry eligibility computed by the same rule the engine uses.
+            · transaction status and retry eligibility.
           </>
         }
       />

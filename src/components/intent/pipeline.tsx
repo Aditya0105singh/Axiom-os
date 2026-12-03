@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 export type StageState = "idle" | "active" | "done" | "partial" | "waiting" | "blocked";
 
 const STAGES = [
-  { label: "Compile", hint: "Language → typed goal" },
+  { label: "Understand", hint: "Objective → typed goal" },
   { label: "Plan", hint: "Shortest valid workflow" },
-  { label: "Authorize", hint: "Role and policy checks" },
-  { label: "Execute", hint: "Real application state" },
-  { label: "Verify", hint: "Outcome vs database" },
+  { label: "Authorize", hint: "Role permissions" },
+  { label: "Execute", hint: "Permitted actions" },
+  { label: "Verify", hint: "Checked against data" },
 ];
 
 const ICON: Record<StageState, React.ReactNode> = {

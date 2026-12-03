@@ -26,6 +26,12 @@ const PIPELINE = [
 ];
 
 const FLAGSHIP = EXAMPLES[0].text;
+
+/** Greeting by the hour in India (the demo store's timezone), not the server's. */
+function greeting(now = new Date()) {
+  const h = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(now));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
 const plan = (q: string) => `/workspace?${new URLSearchParams({ q, from: "/home", go: "1" })}`;
 
 export default async function HomePage() {
@@ -36,17 +42,16 @@ export default async function HomePage() {
 
   return (
     <div className="w-full space-y-3">
-      <PageHeader title={`Hi ${first}`} description={`Say the goal, not the clicks. Plans follow what ${/^[AEIOU]/i.test(user.title) ? "an" : "a"} ${user.title} may do.`} />
+      <PageHeader title={`${greeting()}, ${first}`} description={`Commerce workspace · ${user.title}`} />
 
       <section
         data-req="① Intent interpretation"
         className="grid min-w-0 animate-in gap-5 rounded-[24px] bg-hero p-5 text-hero-foreground fade-in slide-in-from-bottom-2 fill-mode-both duration-500 sm:p-6 lg:grid-cols-[minmax(0,1fr)_300px]"
       >
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-hero-muted">Intent-native · not a chatbot · it changes the app for you</p>
-          <h2 className="mb-4 mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] sm:text-[30px]">What do you want to accomplish?</h2>
+          <h2 className="mb-4 text-[26px] font-semibold leading-tight tracking-[-0.02em] sm:text-[30px]">What do you want to accomplish?</h2>
           <HomeLauncher examples={EXAMPLES} />
-          <p className="mt-3 text-[11.5px] text-hero-muted">Nothing runs until you press Run. Unsupported requests are refused, never guessed.</p>
+          <p className="mt-3 text-[11.5px] text-hero-muted">You review the workflow before anything runs.</p>
         </div>
         <PipelineDisclosure>
           <ol className="space-y-1.5 px-4 pb-4" aria-label="What AXIOM does with your objective">
@@ -71,12 +76,14 @@ export default async function HomePage() {
       <div className="grid gap-3 lg:grid-cols-3">
         <section className="flex min-w-0 flex-col rounded-[20px] bg-card p-5" aria-labelledby="shortest">
           <h2 id="shortest" className="text-[15px] font-semibold">
-            The shortest path
+            Navigation efficiency
           </h2>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">Modelled path count, payment resolution: {resolve.task.toLowerCase()}. The conventional UI has no bulk retry, so this one is counted, not clicked.</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground" title={`Payment resolution: ${resolve.task.toLowerCase()}. The conventional UI has no bulk retry, so this path is modelled, not clicked.`}>
+            Payment resolution · modelled
+          </p>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-background p-3">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Usual website</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Traditional workflow</p>
               <p className="mt-1 text-[30px] font-semibold leading-none tabular">
                 <CountUp value={resolve.manual} />
               </p>
@@ -85,7 +92,7 @@ export default async function HomePage() {
             <div className="rounded-xl bg-hero p-3 text-hero-foreground">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-hero-muted">AXIOM</p>
               <p className="mt-1 text-[30px] font-semibold leading-none text-hero-accent tabular">{resolve.intent}</p>
-              <p className="mt-1 text-[11px] text-hero-muted">actions · 1 sentence</p>
+              <p className="mt-1 text-[11px] text-hero-muted">actions</p>
             </div>
           </div>
           <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Measured in the real UI</p>
@@ -103,9 +110,8 @@ export default async function HomePage() {
 
         <section className="flex min-w-0 flex-col rounded-[20px] bg-card p-5" aria-labelledby="exceptions">
           <h2 id="exceptions" className="text-[15px] font-semibold">
-            Today&apos;s exceptions
+            Needs attention
           </h2>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">Found in live data. One sentence resolves each.</p>
           <ul className="mt-3 space-y-2">
             <li className="rounded-xl bg-background p-3">
               <div className="flex items-start gap-3">
@@ -114,19 +120,19 @@ export default async function HomePage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-medium">
-                    {h.exceptions.failed} payments failed in 24 h · {formatCompactINR(h.exceptions.failedAmount)}
+                    {h.exceptions.failed} failed payments · last 24 h
                   </p>
                   <p className="text-[11.5px] text-muted-foreground">
-                    {h.exceptions.eligible} safe to retry{h.exceptions.topCause ? ` · top cause ${(FAILURE_LABEL[h.exceptions.topCause.code] ?? h.exceptions.topCause.code).toLowerCase()}` : ""}
+                    {h.exceptions.eligible} eligible for retry · {formatCompactINR(h.exceptions.failedAmount)} at risk{h.exceptions.topCause ? ` · top cause ${(FAILURE_LABEL[h.exceptions.topCause.code] ?? h.exceptions.topCause.code).toLowerCase()}` : ""}
                   </p>
                 </div>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <Link href={plan(FLAGSHIP)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/85">
-                  Resolve with one sentence <ArrowRight className="size-3.5" />
+                  Plan resolution <ArrowRight className="size-3.5" />
                 </Link>
                 <Link href="/payments?status=failed&range=24h" className={cn(pillOutline, "h-8 text-[12px]")}>
-                  See the {h.exceptions.failed}
+                  View payments
                 </Link>
               </div>
             </li>
@@ -136,8 +142,8 @@ export default async function HomePage() {
                   <Boxes className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium">{h.exceptions.shortages} products can&apos;t cover paid orders</p>
-                  <p className="text-[11.5px] text-muted-foreground">Restocks are drafted by the Operations Manager role</p>
+                  <p className="text-[13px] font-medium">{h.exceptions.shortages} stock shortages</p>
+                  <p className="text-[11.5px] text-muted-foreground">Paid orders waiting for stock · restocks need an Operations Manager</p>
                 </div>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2">
@@ -145,7 +151,7 @@ export default async function HomePage() {
                   Plan restock <ArrowRight className="size-3.5" />
                 </Link>
                 <Link href="/products?stock=short" className={cn(pillOutline, "h-8 text-[12px]")}>
-                  See the {h.exceptions.shortages}
+                  View products
                 </Link>
               </div>
             </li>
@@ -154,9 +160,8 @@ export default async function HomePage() {
 
         <section className="flex min-w-0 flex-col rounded-[20px] bg-card p-5" aria-labelledby="waiting">
           <h2 id="waiting" className="text-[15px] font-semibold">
-            Waiting for a person
+            Pending approvals
           </h2>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">Sensitive steps stop here until someone with the right role decides.</p>
           <ul className="mt-3 space-y-2">
             <li>
               <Link href="/approvals" className="flex items-center gap-3 rounded-xl bg-background p-3 transition-colors hover:bg-surface-row">
@@ -181,7 +186,7 @@ export default async function HomePage() {
                   <span className="block text-[13px] font-medium">
                     {h.waiting.tasks} open task{h.waiting.tasks === 1 ? "" : "s"} for your role
                   </span>
-                  <span className="block text-[11.5px] text-muted-foreground">Created when AXIOM escalates what it shouldn&apos;t do alone</span>
+                  <span className="block text-[11.5px] text-muted-foreground">Escalations and reviews</span>
                 </span>
                 <ArrowRight className="size-4 text-muted-foreground" />
               </Link>
@@ -194,7 +199,7 @@ export default async function HomePage() {
         <section className="min-w-0 rounded-[20px] bg-card p-5" aria-labelledby="recent" data-req="⑨ Action history">
           <div className="flex items-baseline justify-between gap-2">
             <h2 id="recent" className="text-[15px] font-semibold">
-              Your recent objectives
+              Recent objectives
             </h2>
             <Link href="/executions" className="text-[12px] font-medium text-brand-ink hover:underline">
               All executions
@@ -220,32 +225,38 @@ export default async function HomePage() {
               ))}
             </ul>
           ) : (
-            <p className="mt-3 rounded-xl bg-background px-4 py-6 text-center text-[13px] text-muted-foreground">Nothing yet. Pick one of the examples above to see AXIOM build and run a workflow.</p>
+            <p className="mt-3 rounded-xl bg-background px-4 py-6 text-center text-[13px] text-muted-foreground">No objectives yet. Describe one above to start.</p>
           )}
         </section>
 
         <section className="min-w-0 rounded-[20px] bg-card p-5" aria-labelledby="proof">
           <div className="flex items-baseline justify-between gap-2">
             <h2 id="proof" className="text-[15px] font-semibold">
-              Measured, not claimed
+              Engine performance
             </h2>
             <Link href="/evaluation" className="text-[12px] font-medium text-brand-ink hover:underline">
-              Evaluation Lab
+              Methodology
             </Link>
           </div>
           {h.proof ? (
-            <dl className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2">
               {[
-                { l: "Unseen phrasings", v: h.proof.holdout ? `${h.proof.holdout.passed}/${h.proof.holdout.total}` : "—" },
-                { l: "Red-team challenges", v: `${h.proof.challenges.passed}/${h.proof.challenges.total}` },
-                { l: "Permission checks", v: `${h.proof.permissions.passed}/${h.proof.permissions.checks}` },
+                {
+                  l: "Intent accuracy",
+                  v: h.proof.holdout ? `${Math.round((h.proof.holdout.passed / h.proof.holdout.total) * 100)}%` : "—",
+                  d: h.proof.holdout ? `${h.proof.holdout.passed} of ${h.proof.holdout.total} unseen` : "not run",
+                  href: "/evaluation?tab=results",
+                },
+                { l: "Challenge tests", v: `${h.proof.challenges.passed}/${h.proof.challenges.total}`, d: "recovery & security", href: "/evaluation?tab=challenges" },
+                { l: "Permission checks", v: `${h.proof.permissions.passed}/${h.proof.permissions.checks}`, d: "role × action × phase", href: "/evaluation?tab=results" },
               ].map((m) => (
-                <div key={m.l} className="rounded-xl bg-background p-3">
-                  <dt className="text-[10.5px] text-muted-foreground">{m.l}</dt>
-                  <dd className="mt-1 text-[18px] font-semibold tabular">{m.v}</dd>
-                </div>
+                <Link key={m.l} href={m.href} className="rounded-xl bg-background p-3 transition-colors hover:bg-surface-row">
+                  <p className="text-[10.5px] text-muted-foreground">{m.l}</p>
+                  <p className="mt-1 text-[18px] font-semibold tabular">{m.v}</p>
+                  <p className="text-[10.5px] text-muted-foreground">{m.d}</p>
+                </Link>
               ))}
-            </dl>
+            </div>
           ) : (
             <div className="mt-3 rounded-xl bg-background p-4 text-[12.5px] text-muted-foreground">
               <p>No benchmark has run on this deployment yet. Run it to measure intent understanding, permission checks and recovery on a throwaway sandbox.</p>

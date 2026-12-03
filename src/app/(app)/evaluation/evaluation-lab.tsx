@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 type State = Awaited<ReturnType<typeof benchmarkStateAction>>;
 type ChallengeMeta = { id: string; title: string; expected: string };
 
-export function EvaluationLab({ initial, challenges, sets, capabilities }: { initial: State; challenges: ChallengeMeta[]; sets: { set: string; n: number }[]; capabilities: number }) {
+export function EvaluationLab({ tab = "results", initial, challenges, sets, capabilities }: { tab?: string; initial: State; challenges: ChallengeMeta[]; sets: { set: string; n: number }[]; capabilities: number }) {
   const [state, setState] = useState(initial);
   const [starting, start] = useTransition();
   const latest = state.latest;
@@ -73,7 +73,7 @@ export function EvaluationLab({ initial, challenges, sets, capabilities }: { ini
         </button>
       </section>
 
-      <Tabs defaultValue="results">
+      <Tabs defaultValue={tab}>
         <TabsList>
           <TabsTrigger value="results">Results</TabsTrigger>
           <TabsTrigger value="challenges">Challenges</TabsTrigger>

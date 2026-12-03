@@ -52,7 +52,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Ra
     <div className="w-full">
       <PageHeader
         title="Approvals"
-        description="Every sensitive action waits here with an exact, side-effect-free preview. Decisions are permission-checked on the server and recorded in the audit trail."
+        description="Sensitive actions waiting for a decision, each with an exact preview."
       />
       {approvals.length === 0 ? (
         <EmptyState

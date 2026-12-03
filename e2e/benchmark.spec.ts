@@ -19,5 +19,5 @@ test("full benchmark completes and the landing page shows its numbers", async ({
   await expect(page.getByRole("button", { name: "Run full benchmark" })).toBeVisible({ timeout: 300_000 });
   await page.goto("/");
   await expect(page.getByText(/Latest benchmark run/)).toBeVisible();
-  await expect(page.getByText("Unseen phrasings understood").locator("..")).not.toContainText("—");
+  await expect(page.getByText("Intent accuracy").locator("..")).not.toContainText("—");
 });

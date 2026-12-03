@@ -32,7 +32,7 @@ export default async function ReportsPage() {
 
   return (
     <div className="w-full">
-      <PageHeader title="Reports" description="Reports produced by verified workflow runs. Each is a stored snapshot: it shows the numbers as generated, and links back to the execution that computed them." />
+      <PageHeader title="Reports" description="Stored snapshots from verified workflow runs." />
       <section className="mb-4 rounded-[20px] bg-card p-4">
         <p className="mb-2 flex items-center gap-1.5 text-sm font-medium">
           <Sparkles className="size-4 text-primary" /> Generate a report

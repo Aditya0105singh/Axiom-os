@@ -25,7 +25,7 @@ export function PipelineDisclosure({ children }: { children: React.ReactNode }) 
   return (
     <div className="self-start rounded-2xl bg-hero-panel">
       <button type="button" onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left text-[12px] font-medium">
-        What AXIOM does with it
+        How it works
         <ChevronDown className={`ml-auto size-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {open && children}

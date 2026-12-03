@@ -109,7 +109,7 @@ export default async function OverviewPage() {
 
   return (
     <div className="w-full space-y-4 [&>div:first-child]:mb-1">
-      <PageHeader title="Operations overview" description={`Demo Commerce · last 30 days, IST · signed in as ${user.title} · sandbox data re-anchored to now`} />
+      <PageHeader title="Operations overview" description={`Last 30 days · ${user.title}`} />
 
       <IntentLauncher
         suggestions={["Investigate failed payments in the last 24 hours", "Compare our top 3 best-selling headphones by revenue and rating", "Prepare last month's sales report and export it", "Which products can't fulfil paid orders?"]}

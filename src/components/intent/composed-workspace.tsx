@@ -106,7 +106,7 @@ export function ComposedWorkspace({
                   exit={{ opacity: 0, y: 4 }}
                   className={cn("rounded-full px-2 py-0.5 text-xs font-medium", PHASE[spec.phase][1])}
                 >
-                  {PHASE[spec.phase][0]}
+                  {spec.phase === "planned" && submitted.plan?.ok && submitted.plan.steps.length === 0 ? "Satisfied" : PHASE[spec.phase][0]}
                 </motion.span>
               </AnimatePresence>
             </div>

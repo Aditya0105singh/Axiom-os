@@ -26,7 +26,7 @@ export default async function StudioPage({ searchParams }: { searchParams: RawSe
         <EmptyState
           icon={WorkflowIcon}
           title="Nothing to visualise yet"
-          description="Intent Studio shows the real workflow AXIOM planned for an objective: every node is a registered capability, every edge a dependency."
+          description="The planned workflow. Select a step to inspect it."
           action={
             <Link href="/workspace" className="mt-2 inline-flex h-8 items-center rounded-lg bg-primary px-3 text-sm text-primary-foreground">
               Plan an objective

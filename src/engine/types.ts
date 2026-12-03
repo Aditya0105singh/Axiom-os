@@ -20,10 +20,33 @@ export const FACTS = [
   "inventory.stock_checked",
   "inventory.shortages_computed",
   "orders.resolved",
+  "app.on_target_page",
   "app.view_resolved",
   "restock.drafted",
 ] as const;
 export type Fact = (typeof FACTS)[number];
+
+/** Plain-language names for facts, for summaries. The ids stay visible in tooltips and technical views. */
+export const FACT_LABEL: Record<Fact, string> = {
+  "payments.failed_identified": "Failed payments identified",
+  "payments.failures_diagnosed": "Failure causes diagnosed",
+  "payments.eligibility_checked": "Retry eligibility checked",
+  "approval.retry_granted": "Retry approved",
+  "payments.retry_attempted": "Retries attempted",
+  "payments.outcome_verified": "Retry outcomes verified",
+  "payments.retry_delegated": "Retries handed to Finance",
+  "tasks.unresolved_escalated": "Unresolved cases escalated",
+  "products.resolved": "Products selected",
+  "comparison.ready": "Comparison ready",
+  "report.aggregated": "Report figures computed",
+  "report.exported": "Report exported",
+  "inventory.stock_checked": "Stock checked",
+  "inventory.shortages_computed": "Shortages computed",
+  "orders.resolved": "Orders found",
+  "app.on_target_page": "You're already on the destination page",
+  "app.view_resolved": "View already shows the requested filters",
+  "restock.drafted": "Restocks drafted",
+};
 
 export type CapabilityKind = "read" | "compute" | "validate" | "write" | "verify" | "approval" | "generate";
 export type Risk = "none" | "low" | "medium" | "high";

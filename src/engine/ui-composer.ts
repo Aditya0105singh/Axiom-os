@@ -80,6 +80,7 @@ const OUTPUT_COMPONENT: Record<string, { id: ComponentId; width: "full" | "half"
   "reports.aggregate": { id: "report_preview", width: "full" },
   "inventory.calculate_shortage": { id: "shortage_table", width: "full" },
   "app.navigate": { id: "navigation_card", width: "full" },
+  "app.refine_filters": { id: "navigation_card", width: "full" },
   "inventory.create_restock_draft": { id: "restock_drafts", width: "full" },
 };
 
@@ -177,7 +178,7 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
     const a = out("reports.aggregate") as { revenue?: number; orders?: number; aov?: number; refunds?: number } | undefined;
     if (a?.revenue != null) metrics.push({ label: "Revenue", value: compactInr(a.revenue), tone: "success" }, { label: "Orders", value: String(a.orders) }, { label: "Avg. order", value: compactInr(a.aov ?? 0) }, { label: "Refunds", value: String(a.refunds) });
   } else if (domain === "navigation") {
-    const n = out("app.navigate") as { label?: string; total?: number | null; filters?: unknown[] } | undefined;
+    const n = (out("app.navigate") ?? out("app.refine_filters")) as { label?: string; total?: number | null; filters?: unknown[] } | undefined;
     if (n?.label) metrics.push({ label: "Destination", value: n.label, tone: "info" }, { label: "Filters applied", value: String(n.filters?.length ?? 0) });
     if (n?.total != null) metrics.push({ label: "Matching records", value: n.total.toLocaleString("en-IN") });
   } else {
@@ -200,7 +201,7 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
     if (e?.viewUrl) actions.push({ label: "Open printable report", href: e.viewUrl }, { label: "Download CSV", href: e.csvUrl!, external: true });
     actions.push({ label: "Orders in this period", href: `/orders?range=${s.range?.key ?? "30d"}` });
   } else if (domain === "navigation") {
-    const n = out("app.navigate") as { href?: string; label?: string } | undefined;
+    const n = (out("app.navigate") ?? out("app.refine_filters")) as { href?: string; label?: string } | undefined;
     if (n?.href) actions.push({ label: `Open ${n.label}`, href: n.href });
   } else {
     actions.push({ label: "Products with shortages", href: `/products?stock=short${s.category ? `&category=${s.category}` : ""}` });
@@ -211,7 +212,9 @@ export function composeWorkspace(intent: CompiledIntent, plan: PlanResult & { id
 
   const subtitle =
     phase === "planned"
-      ? `${plan.steps.length} steps planned · review, then run`
+      ? plan.steps.length
+        ? "Workflow ready for review"
+        : "Already satisfied · no actions needed"
       : phase === "running"
         ? `Running · ${run!.steps.filter((s) => s.status === "succeeded").length} of ${run!.steps.length} steps done and verified so far`
         : phase === "awaiting_approval"

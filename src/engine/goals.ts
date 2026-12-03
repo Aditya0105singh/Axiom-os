@@ -1,5 +1,6 @@
 import type { AppContext, CompiledIntent } from "./intent";
 import type { Fact, Goal, GoalRequirement } from "./types";
+import { navigationChanges, navigationTarget } from "./nav-target";
 
 const req = (label: string, ...anyOf: Fact[]): GoalRequirement => ({ label, anyOf });
 
@@ -43,5 +44,14 @@ export function initialFacts(intent: CompiledIntent, ctx: AppContext): Fact[] {
   const isPayment = intent.goal === "investigate_payment_failures" || intent.goal === "resolve_payment_failures";
   if (isPayment && (intent.scope.paymentIds?.length || ctx.selection.some((s) => s.type === "payment"))) f.push("payments.failed_identified");
   if (intent.goal === "compare_products" && (intent.scope.productIds?.length ?? 0) >= 2) f.push("products.resolved");
+  if (intent.goal === "navigate") {
+    // Where the user already is decides the shortest path: a different page needs the full view opened, the same page
+    // only the differing filters, and an identical view nothing at all.
+    const c = navigationChanges(navigationTarget(intent.scope), ctx);
+    if (!c.openedPage) {
+      f.push("app.on_target_page");
+      if (!c.set.length && !c.cleared.length) f.push("app.view_resolved");
+    }
+  }
   return f;
 }

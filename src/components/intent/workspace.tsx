@@ -66,7 +66,7 @@ export function IntentWorkspace({
       setSubmitted(r.ok);
       // Navigation objectives are a single read-only step: run immediately, then open the view.
       const p = r.ok.plan;
-      if (p?.ok && p.steps.length === 1 && p.steps[0].capability === "app.navigate") {
+      if (p?.ok && p.steps.length === 1 && (p.steps[0].capability === "app.navigate" || p.steps[0].capability === "app.refine_filters")) {
         const run = await runPlanAction(p.id);
         if ("error" in run) return void toast.error(run.error);
         setRun(run.ok);
@@ -126,7 +126,7 @@ export function IntentWorkspace({
 
   return (
     <div className="w-full">
-      <PageHeader title="Intent workspace" description={`State an objective. AXIOM plans, checks permissions and previews before anything changes · acting as ${role}`} />
+      <PageHeader title="Intent workspace" description={`Describe an objective; review the workflow before it runs · ${role}`} />
       <div className="mb-5">
         <form
           onSubmit={(e) => {
@@ -166,7 +166,7 @@ export function IntentWorkspace({
               ) : (
                 <>
                   <span className="font-medium text-foreground/80">{role} · Sandbox</span>
-                  <span className="hidden sm:inline">· Enter builds the workflow · Shift+Enter for a new line</span>
+                  <span className="hidden sm:inline">· Enter to build · Shift+Enter for a new line</span>
                 </>
               )}
             </span>
@@ -249,7 +249,7 @@ function stageStates(s: SubmitResult | null, run: RunView | null, compiling: boo
   const c = s.compile.status;
   if (c !== "compiled") return [c === "clarification" ? "waiting" : "blocked", "idle", "idle", "idle", "idle"];
   const p = s.plan!;
-  const planState: StageState = p.steps.length ? (p.ok ? "done" : "partial") : "blocked";
+  const planState: StageState = p.ok ? "done" : p.steps.length ? "partial" : "blocked";
   const auth: StageState = p.pruned.some((x) => x.reason === "Not permitted") ? "partial" : "done";
   if (running) return ["done", planState, auth, "active", "idle"];
   if (!run) return ["done", planState, auth, "idle", "idle"];

@@ -11,7 +11,7 @@ async function signIn(page: Page, who: "Aarav Mehta" | "Priya Nair" | "Rohan Iye
 test("landing page is public and links to the demo", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Stop navigating.");
-  await expect(page.getByRole("link", { name: /Launch the demo/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Experience AXIOM/ }).first()).toBeVisible();
 });
 
 test("app pages require a session", async ({ page }) => {
@@ -24,7 +24,7 @@ test("sign-in lands on the intent-first Home with problem-statement examples", a
   await expect(page.getByRole("heading", { name: "What do you want to accomplish?" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "What do you want to accomplish?" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Compare our top 3 best-selling headphones/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "The shortest path" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Navigation efficiency" })).toBeVisible();
 });
 
 test("an objective typed on Home opens a planned workflow", async ({ page }) => {

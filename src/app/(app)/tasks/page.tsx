@@ -25,7 +25,7 @@ export default async function TasksPage({ searchParams }: { searchParams: RawSea
     <div className="w-full">
       <PageHeader
         title="Tasks"
-        description={`Follow-ups created by AXIOM workflows: payments that can't be retried, declines after retry, Finance handoffs. Showing ${mine ? `tasks for ${ROLE_LABEL[user.role]}` : "every role"}.`}
+        description={`Reviews and follow-ups from workflows · ${mine ? ROLE_LABEL[user.role] : "every role"}`}
       />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterTabs

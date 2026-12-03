@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: "Evaluation Lab" };
 // The benchmark runs in after() from a server action on this page; give it room on serverless.
 export const maxDuration = 300;
 
-export default async function EvaluationPage() {
+export default async function EvaluationPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   await requireUser();
   const state = await benchmarkState();
   const challenges = CHALLENGE_IDS.map((id) => ({ id, ...CHALLENGES[id] }));
@@ -19,10 +20,10 @@ export default async function EvaluationPage() {
   return (
     <div className="w-full">
       <PageHeader
-        title="Evaluation & Challenge Lab"
-        description="Test AXIOM yourself. Every number here is produced by code you can run; each database challenge runs in a throwaway copy of the data, so the demo data you are looking at stays untouched."
+        title="Evaluation Lab"
+        description="Reproducible tests of understanding, planning, execution and safety. Database challenges run on a throwaway copy of the data."
       />
-      <EvaluationLab initial={state} challenges={challenges} sets={sets} capabilities={CAPABILITIES.length} />
+      <EvaluationLab tab={tab === "challenges" || tab === "method" ? tab : "results"} initial={state} challenges={challenges} sets={sets} capabilities={CAPABILITIES.length} />
     </div>
   );
 }

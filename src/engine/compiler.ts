@@ -188,6 +188,23 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     return combined;
   }
 
+  // Substitution: "actually, change Pune to Jaipur" swaps one word of the objective the user just ran. Only a word
+  // that is literally in the previous objective can be replaced; the result is compiled from scratch like any other.
+  const swap = text.match(/^\s*(?:actually|no|wait)?[,\s]*(?:change|switch|replace|swap|make (?:it|that))\s+(?:the\s+)?(.{2,30}?)\s+(?:to|with|for|into)\s+(.{2,30}?)\s*[.!]?\s*$/i);
+  if (ctx.previous?.text && ctx.selection.length === 0 && swap) {
+    const from = swap[1].trim();
+    const at = ctx.previous.text.toLowerCase().indexOf(from.toLowerCase());
+    if (at >= 0) {
+      const swapped = ctx.previous.text.slice(0, at) + swap[2].trim() + ctx.previous.text.slice(at + from.length);
+      const combined = compile(swapped, { ...ctx, previous: undefined }, now);
+      if (combined.status === "compiled") {
+        combined.intent.trace.unshift({ slot: "context", value: `Edits: “${ctx.previous.text}” → “${swapped}”`, matched: swap[0].trim() });
+        combined.intent.summary = `${combined.intent.summary} (edited)`;
+      }
+      return combined;
+    }
+  }
+
   // Refinement: on a view AXIOM just opened, "only above ₹50,000" narrows that objective instead of starting a new
   // one. The refinement is appended to the previous objective and compiled normally; only navigation is refined.
   if (ctx.previous?.text && ctx.selection.length === 0 && subjectless && REFINE_LEAD.test(text) && REFINE_FILTER.test(text) && text.split(" ").length <= 8) {
@@ -533,6 +550,45 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     const maxPrice = priceCap(text, trace);
     const range = rangeFromText(text, now, trace);
     const minAmount = amount(text, trace);
+    // A place the store doesn't ship to must not be silently dropped (that would show every city's orders).
+    const place = !city && !/\b(?:all|any|every) cit(?:y|ies)\b/i.test(text) ? text.match(/\b(?:from|in|to)\s+([A-Z][a-z]{2,})\b/) : null;
+    const known = (word: string) =>
+      [PAGE_LEX, ORDER_STATUS_LEX, METHOD_LEX, CATEGORY_LEX, RANGE_LEX].some((lex) => lex.some((l) => l.re.test(word))) ||
+      /^(?:the|this|last|today|yesterday|january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|india|inr|rupees)$/i.test(word) ||
+      BRANDS.some((b) => b.toLowerCase() === word.toLowerCase());
+    if (place && !known(place[1]) && (!pageWord || pageWord.value === "orders" || pageWord.value === "payments")) {
+      return {
+        status: "clarification",
+        confidence: 0.4,
+        partial: { goal, outcomes: [...outcomes], scope, trace },
+        clarification: {
+          slot: "city",
+          question: `There are no orders from “${place[1]}” in this store. Which city did you mean?`,
+          options: [
+            ...CITY_LEX.slice(0, 6).map((c) => ({ label: c.value, append: ` (in ${c.value})` })),
+            { label: "All cities", append: " (all cities)", scopeChange: true },
+          ],
+        },
+      };
+    }
+    // There is no exact-amount filter; say so rather than drop the number and show every payment.
+    const exact = minAmount ? null : text.match(/\b(?:exactly|precisely|equal to|worth)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)\s*(k|l|lakh|lakhs|cr)?\b/i);
+    if (exact && !/\bany amount\b/i.test(text)) {
+      const label = `₹${exact[1]}${exact[2] ?? ""}`;
+      return {
+        status: "clarification",
+        confidence: 0.4,
+        partial: { goal, outcomes: [...outcomes], scope, trace },
+        clarification: {
+          slot: "amount",
+          question: `Views filter by a minimum amount, not an exact one. Show records at or above ${label}?`,
+          options: [
+            { label: `At least ${label}`, append: ` (at least ${exact[1]}${exact[2] ?? ""})` },
+            { label: "Any amount", append: " (any amount)", scopeChange: true },
+          ],
+        },
+      };
+    }
     let page: Scope["page"];
     if (orderNum && (!pageWord || pageWord.value === "orders")) {
       page = "order";

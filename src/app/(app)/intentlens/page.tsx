@@ -28,7 +28,7 @@ export default async function IntentLensPage({ searchParams }: { searchParams: R
         <EmptyState
           icon={TelescopeIcon}
           title="Try IntentLens on the flagship objective"
-          description="IntentLens re-plans one of your objectives under hypothetical conditions (gateway down, no approver, an amount cap, another role) and shows exactly what would change and why. It never writes data."
+          description="Compare workflows under different conditions. Simulation only: no records change."
           action={<TryFlagship />}
         />
       </div>

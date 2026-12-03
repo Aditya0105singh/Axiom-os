@@ -63,7 +63,7 @@ export const DOMAINS: DomainDef[] = [
     title: "Navigation",
     description: "Opens the right page with the right filters.",
     mission: "Turns a request like “delivered orders from Pune” into the filtered page, instead of a series of clicks.",
-    capabilities: ["app.navigate"],
+    capabilities: ["app.navigate", "app.refine_filters"],
     objective: "show delivered orders from Pune",
   },
 ];
@@ -86,6 +86,7 @@ export const SHORT_LABEL: Record<string, string> = {
   "inventory.calculate_shortage": "Spot shortages",
   "inventory.create_restock_draft": "Draft restocks",
   "app.navigate": "Open filtered views",
+  "app.refine_filters": "Adjust filters in place",
 };
 export const shortLabel = (c: CapabilityMeta) => SHORT_LABEL[c.id] ?? c.title;
 

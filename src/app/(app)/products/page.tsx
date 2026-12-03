@@ -39,7 +39,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Raw
     <>
       <PageHeader
         title="Products"
-        description="Catalog with all-time sales, return rate and live stock position."
+        description="Sales, returns and stock position."
         actions={<SearchBox base="/products" params={clean} placeholder="Search name, SKU, brand…" />}
       />
       {receipt ? <NavReceipt r={receipt} base="/products" params={params} /> : <ActiveFilters base="/products" params={clean} chips={chips} />}
