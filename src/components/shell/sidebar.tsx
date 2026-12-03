@@ -85,11 +85,15 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
         {expanded && (
           <span className="min-w-0">
             <span className="block text-sm font-semibold tracking-tight">AXIOM OS<span className="sr-only"> home</span></span>
-            {context && <span className="block truncate text-[11px] text-muted-foreground">{context}</span>}
+            {context && <span className="block text-[11px] leading-snug text-muted-foreground">{context}</span>}
           </span>
         )}
       </Link>
-      <nav aria-label="Main" className={cn("flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden pt-1", !expanded && "items-center")}>
+      <nav
+        aria-label="Main"
+        // Thin, quiet scrollbar: on short screens the list scrolls, without a heavy bar beside it.
+        className={cn("flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden pt-1 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--color-sidebar-border)_transparent]", !expanded && "items-center")}
+      >
         {items.map((group, gi) => (
           <Fragment key={group.section}>
             {expanded ? (
@@ -142,7 +146,24 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
           </Fragment>
         ))}
       </nav>
-      <div className={cn("mt-2 flex gap-2.5", expanded ? "flex-row items-center justify-between border-t border-sidebar-border pt-3" : "flex-col items-center")}>
+      {expanded && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <p tabIndex={0} className="mt-2 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11.5px] text-muted-foreground">
+              <span className={cn("size-2 shrink-0 rounded-full", engine.paused ? "bg-warning" : engine.gateway.mode === "off" ? "bg-success" : "bg-destructive")} aria-hidden />
+              <span className="min-w-0 truncate">
+                {engine.paused ? "Writes paused" : engine.gateway.mode === "off" ? "Engine running" : "Gateway fault injected"}
+              </span>
+            </p>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="text-left">
+            <p>{engine.compiler}</p>
+            <p>{gatewayLabel}</p>
+            <p>{engine.database === "embedded" ? "Embedded Postgres" : "Postgres"}</p>
+          </TooltipContent>
+        </Tooltip>
+      )}
+      <div className={cn("flex gap-2.5", expanded ? "flex-row items-center justify-between border-t border-sidebar-border pt-3" : "mt-2 flex-col items-center")}>
         <Tooltip>
           <TooltipTrigger asChild>
             <Link href="/settings" aria-label="Settings" aria-current={pathname.startsWith("/settings") ? "page" : undefined} className={cn(icon, pathname.startsWith("/settings") && "bg-sidebar-accent text-sidebar-accent-foreground")}>
@@ -159,6 +180,7 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
           </TooltipTrigger>
           <TooltipContent side={expanded ? "top" : "right"}>{expanded ? "Collapse to icons" : "Show labels"} · [</TooltipContent>
         </Tooltip>
+        {!expanded && (
         <Tooltip>
           <TooltipTrigger asChild>
             <span
@@ -177,6 +199,7 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
             <p>{engine.database === "embedded" ? "Embedded Postgres" : "Postgres"}</p>
           </TooltipContent>
         </Tooltip>
+        )}
         {footer}
       </div>
     </aside>

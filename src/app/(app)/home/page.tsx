@@ -10,7 +10,6 @@ import { pillOutline } from "@/components/app/pills";
 import { FAILURE_LABEL, formatCompactINR, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { HomeLauncher } from "./home-launcher";
-import { PipelineDisclosure } from "./pipeline-disclosure";
 import { MEASURED } from "@/engine/benchmark/measured";
 
 export const metadata: Metadata = { title: "Home" };
@@ -39,6 +38,8 @@ export default async function HomePage() {
   const h = await getHome(user);
   const first = user.name.split(" ")[0];
   const resolve = h.study.find((s) => s.id === "resolve")!;
+  // The headline is a task measured in the real UI; modelled counts are listed below it and labelled as such.
+  const measured = MEASURED.tasks.find((t) => t.id === "orders");
 
   return (
     <div className="w-full space-y-3">
@@ -46,31 +47,26 @@ export default async function HomePage() {
 
       <section
         data-req="① Intent interpretation"
-        className="grid min-w-0 animate-in gap-5 rounded-[24px] bg-hero p-5 text-hero-foreground fade-in slide-in-from-bottom-2 fill-mode-both duration-500 sm:p-6 lg:grid-cols-[minmax(0,1fr)_300px]"
+        className="min-w-0 animate-in rounded-[24px] bg-hero p-5 text-hero-foreground fade-in slide-in-from-bottom-2 fill-mode-both duration-500 sm:p-6"
       >
-        <div className="min-w-0">
-          <h2 className="mb-4 text-[26px] font-semibold leading-tight tracking-[-0.02em] sm:text-[30px]">What do you want to accomplish?</h2>
-          <HomeLauncher examples={EXAMPLES} />
-          <p className="mt-3 text-[11.5px] text-hero-muted">You review the workflow before anything runs.</p>
-        </div>
-        <PipelineDisclosure>
-          <ol className="space-y-1.5 px-4 pb-4" aria-label="What AXIOM does with your objective">
+        <h2 className="mb-4 text-[26px] font-semibold leading-tight tracking-[-0.02em] sm:text-[30px]">What do you want to accomplish?</h2>
+        <HomeLauncher examples={EXAMPLES} />
+        {/* What happens next, as one compact strip: the descriptions are tooltips, so the card stays short. */}
+        <ol className="mt-5 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-4 sm:grid-cols-3 xl:grid-cols-6" aria-label="What AXIOM does with your objective">
           {PIPELINE.map((s, i) => (
-            <li key={s.t} className="flex items-start gap-2.5">
-              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-white/10">
-                <s.icon className="size-3.5" />
+            <li key={s.t} title={s.d} className="flex min-w-0 items-center gap-2 rounded-xl bg-hero-panel px-2.5 py-2">
+              <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white/10">
+                <s.icon className="size-3.5" aria-hidden />
               </span>
-              <span className="min-w-0">
-                <span className="block text-[12px] font-medium">
-                  <span className="mr-1 font-mono text-[10px] text-hero-muted">{i + 1}</span>
-                  {s.t}
-                </span>
-                <span className="block text-[11px] text-hero-muted">{s.d}</span>
+              <span className="min-w-0 text-[11.5px] font-medium leading-tight">
+                <span className="mr-1 font-mono text-[10px] text-hero-muted">{i + 1}</span>
+                {s.t}
+                <span className="sr-only">: {s.d}</span>
               </span>
             </li>
           ))}
-          </ol>
-        </PipelineDisclosure>
+        </ol>
+        <p className="mt-3 text-[11.5px] text-hero-muted">You review the workflow before anything runs.</p>
       </section>
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -78,33 +74,49 @@ export default async function HomePage() {
           <h2 id="shortest" className="text-[15px] font-semibold">
             Navigation efficiency
           </h2>
-          <p className="mt-0.5 text-[12px] text-muted-foreground" title={`Payment resolution: ${resolve.task.toLowerCase()}. The conventional UI has no bulk retry, so this path is modelled, not clicked.`}>
-            Payment resolution · modelled
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-background p-3">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Traditional workflow</p>
-              <p className="mt-1 text-[30px] font-semibold leading-none tabular">
-                <CountUp value={resolve.manual} />
+          {measured?.manual ? (
+            <>
+              <p className="mt-0.5 text-[12px] text-muted-foreground" title="Measured with Playwright in the real UI">
+                Measured · {measured.task}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">clicks across pages</p>
-            </div>
-            <div className="rounded-xl bg-hero p-3 text-hero-foreground">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-hero-muted">AXIOM</p>
-              <p className="mt-1 text-[30px] font-semibold leading-none text-hero-accent tabular">{resolve.intent}</p>
-              <p className="mt-1 text-[11px] text-hero-muted">actions</p>
-            </div>
-          </div>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Measured in the real UI</p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-background p-3">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Traditional workflow</p>
+                  <p className="mt-1 text-[30px] font-semibold leading-none tabular">
+                    <CountUp value={measured.manual.actions} />
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">clicks and inputs</p>
+                </div>
+                <div className="rounded-xl bg-hero p-3 text-hero-foreground">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-hero-muted">AXIOM</p>
+                  <p className="mt-1 text-[30px] font-semibold leading-none text-hero-accent tabular">{measured.axiom.actions}</p>
+                  <p className="mt-1 text-[11px] text-hero-muted">actions</p>
+                </div>
+              </div>
+            </>
+          ) : null}
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Other tasks</p>
           <ul className="mt-1.5 space-y-1.5 text-[12px]">
-            {MEASURED.tasks.map((s) => (
-              <li key={s.id} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.task}</span>
-                <span className="shrink-0 tabular">
-                  {s.manual ? <span className="text-muted-foreground">{s.manual.actions}</span> : <span className="text-muted-foreground">no manual path</span>} → <span className="font-semibold">{s.axiom.actions}</span>
-                </span>
-              </li>
-            ))}
+            {MEASURED.tasks
+              .filter((s) => s.id !== measured?.id)
+              .map((s) => (
+                <li key={s.id} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground" title={s.task}>
+                    {s.task}
+                  </span>
+                  <span className="shrink-0 tabular">
+                    {s.manual ? <span className="text-muted-foreground">{s.manual.actions}</span> : <span className="text-muted-foreground">no manual path</span>} → <span className="font-semibold">{s.axiom.actions}</span>
+                  </span>
+                </li>
+              ))}
+            <li className="flex items-center gap-2" title={`${resolve.task}. The conventional UI has no bulk retry, so this path is counted from its steps, not clicked: 3 to filter, 3 per retry, 2 per escalation.`}>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                Resolve all failed payments <span className="text-[10.5px]">(modelled)</span>
+              </span>
+              <span className="shrink-0 tabular">
+                <span className="text-muted-foreground">{resolve.manual}</span> → <span className="font-semibold">{resolve.intent}</span>
+              </span>
+            </li>
           </ul>
         </section>
 
@@ -123,7 +135,7 @@ export default async function HomePage() {
                     {h.exceptions.failed} failed payments · last 24 h
                   </p>
                   <p className="text-[11.5px] text-muted-foreground">
-                    {h.exceptions.eligible} eligible for retry · {formatCompactINR(h.exceptions.failedAmount)} at risk{h.exceptions.topCause ? ` · top cause ${(FAILURE_LABEL[h.exceptions.topCause.code] ?? h.exceptions.topCause.code).toLowerCase()}` : ""}
+                    {formatCompactINR(h.exceptions.failedAmount)} at risk · {h.exceptions.eligible} eligible for retry{h.exceptions.topCause ? ` · top cause ${(FAILURE_LABEL[h.exceptions.topCause.code] ?? h.exceptions.topCause.code).toLowerCase()}` : ""}
                   </p>
                 </div>
               </div>
