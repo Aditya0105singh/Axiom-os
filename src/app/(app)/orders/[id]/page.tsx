@@ -63,18 +63,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <h2 className="border-b px-4 py-3 text-sm font-medium">Items</h2>
             <ul className="divide-y">
               {items.map((it) => (
-                <li key={it.id} className="flex items-center gap-4 px-4 py-3 text-sm">
-                  <div className="min-w-0 flex-1">
+                <li key={it.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                  <div className="min-w-0 flex-1 basis-[min(100%,14rem)]">
                     <p className="truncate font-medium">{it.name}</p>
                     <p className="text-xs text-muted-foreground">
                       {it.sku} · {it.category}
                       {it.returnedQty > 0 && <span className="ml-2 text-destructive">{it.returnedQty} returned</span>}
                     </p>
                   </div>
-                  <span className="tabular text-muted-foreground">
+                  <span className="tabular whitespace-nowrap text-muted-foreground">
                     {it.qty} × {formatINR(it.unitPrice, true)}
                   </span>
-                  <span className="w-28 text-right tabular">{formatINR(it.qty * it.unitPrice, true)}</span>
+                  <span className="ml-auto w-28 whitespace-nowrap text-right tabular">{formatINR(it.qty * it.unitPrice, true)}</span>
                 </li>
               ))}
             </ul>

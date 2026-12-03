@@ -121,8 +121,15 @@ export function ComposedWorkspace({
               </p>
             )}
           </div>
-          <button type="button" onClick={() => setInspect((v) => !v)} className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground">
-            <Braces className="size-3.5" /> {inspect ? "Hide" : "Inspect"} workspace spec
+          <button
+            type="button"
+            onClick={() => setInspect((v) => !v)}
+            aria-label={`${inspect ? "Hide" : "Inspect"} workspace spec`}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <Braces className="size-3.5" aria-hidden />
+            {/* Icon only on phones, so the title and status keep the width. */}
+            <span className="hidden sm:inline">{inspect ? "Hide" : "Inspect"} workspace spec</span>
           </button>
         </div>
 

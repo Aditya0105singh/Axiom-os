@@ -105,7 +105,7 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: R
                   <TableCell className="text-right tabular">{r.steps ?? "—"}</TableCell>
                   <TableCell className="text-right tabular">{r.verified ?? "—"}</TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground tabular">{r.status === "running" ? "running" : `${(r.durationMs / 1000).toFixed(1)} s`}</TableCell>
-                  <TableCell className="text-right text-xs text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-xs text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
                   <TableCell className="pr-4 text-right text-xs">
                     <span className="inline-flex gap-2">
                       {approvalOf(r.id) && (

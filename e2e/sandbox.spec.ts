@@ -15,8 +15,12 @@ async function runObjective(page: Page, text: string) {
   await page.goto("/workspace");
   await page.getByRole("textbox", { name: "Objective" }).fill(text);
   await page.getByRole("button", { name: /^Build workflow/ }).click();
-  await page.getByRole("button", { name: /Run plan|Run \(stops at approvals\)/ }).click();
-  await expect(page.getByText(/Run verified/).first()).toBeVisible({ timeout: 30_000 });
+  // A single-step navigation objective runs on its own; anything else waits for Run.
+  const run = page.getByRole("button", { name: /Run plan|Run \(stops at approvals\)/ });
+  const verified = page.getByText(/Run verified/).first();
+  await expect(run.or(verified).first()).toBeVisible({ timeout: 30_000 });
+  if (!(await verified.isVisible())) await run.click();
+  await expect(verified).toBeVisible({ timeout: 30_000 });
 }
 
 test("visitor B's reset leaves visitor A's runs untouched", async ({ browser }) => {

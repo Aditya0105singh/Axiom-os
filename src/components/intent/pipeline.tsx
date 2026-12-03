@@ -33,10 +33,15 @@ export function Pipeline({ stages }: { stages: StageState[] }) {
   return (
     <ol className="grid grid-cols-5 gap-1 rounded-2xl bg-card p-1" aria-label="Pipeline progress">
       {STAGES.map((s, i) => (
-        <li key={s.label} className={cn("flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 transition-all duration-300", TONE[stages[i]])} aria-label={`${s.label}: ${stages[i]}`}>
+        <li
+          key={s.label}
+          // Phones: icon above a smaller label so all five names fit; wider screens: icon beside label and hint.
+          className={cn("flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 transition-all duration-300 sm:flex-row sm:gap-2 sm:px-2.5 sm:py-2", TONE[stages[i]])}
+          aria-label={`${s.label}: ${stages[i]}`}
+        >
           <span className="shrink-0">{ICON[stages[i]]}</span>
-          <span className="min-w-0">
-            <span className="block truncate text-xs font-semibold">{s.label}</span>
+          <span className="min-w-0 max-w-full text-center sm:text-left">
+            <span className="block truncate text-[10.5px] font-semibold sm:text-xs">{s.label}</span>
             <span className="hidden truncate text-[11px] opacity-75 sm:block">{s.hint}</span>
           </span>
         </li>

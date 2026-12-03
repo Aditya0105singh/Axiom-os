@@ -100,7 +100,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: RawSe
                   </TableCell>
                   <TableCell className="text-right tabular">{o.items}</TableCell>
                   <TableCell className="text-right tabular">{formatINR(o.total)}</TableCell>
-                  <TableCell className="pr-4 text-right text-xs text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap pr-4 text-right text-xs text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

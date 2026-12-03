@@ -165,7 +165,7 @@ export function IntentWorkspace({
                 </>
               ) : (
                 <>
-                  <span className="font-medium text-foreground/80">{role} · Sandbox</span>
+                  <span className="truncate font-medium text-foreground/80">{role} · Sandbox</span>
                   <span className="hidden sm:inline">· Enter to build · Shift+Enter for a new line</span>
                 </>
               )}
@@ -174,10 +174,13 @@ export function IntentWorkspace({
               type="submit"
               disabled={compiling || !text.trim()}
               aria-busy={compiling || undefined}
+              aria-label={compiling ? "Building workflow…" : "Build workflow"}
               className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground transition-colors duration-150 hover:bg-[color-mix(in_oklch,var(--brand),black_8%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
               {compiling ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" aria-hidden />}
-              {compiling ? "Building workflow…" : "Build workflow"}
+              {/* Short label on phones so the role and context beside it stay readable. */}
+              <span className="sm:hidden">{compiling ? "Building…" : "Build"}</span>
+              <span className="hidden sm:inline">{compiling ? "Building workflow…" : "Build workflow"}</span>
             </button>
           </div>
         </form>

@@ -82,8 +82,9 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
   useEffect(() => {
     try {
       // Read after mount so server and first client render match.
+      // Phones always open on the list: a whole graph at phone width is too small to read.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (localStorage.getItem("axiom.planView") === "graph") setViewState("graph");
+      if (localStorage.getItem("axiom.planView") === "graph" && window.matchMedia("(min-width: 768px)").matches) setViewState("graph");
     } catch {}
   }, []);
   const setView = (v: "list" | "graph") => {
