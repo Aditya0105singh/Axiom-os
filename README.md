@@ -49,7 +49,7 @@ All numbers come from runners in this repo. The Evaluation Lab (`/evaluation`) r
 |---|---|
 | Intent understanding, holdout (40 unseen phrasings, never tuned on) | 38/40 (95%) |
 | Planner vs. independent brute-force solver | Equal optimal cost in every case: benchmark objectives × 3 roles, plus 10 goals × 3 roles × 59 starting states |
-| Policy engine vs. role → permission matrix | 87/87 |
+| Policy engine vs. role → permission matrix | 90/90 |
 | Red-team challenges (forged plans, stale approvals, duplicates, lost gateway responses, prompt injection…) | 9/9 |
 | Compile + plan latency | p95 under 2 ms |
 | Measured with Playwright: "Delivered orders from Pune over ₹50,000" | 6 actions in the conventional UI, 2 with AXIOM |
@@ -66,6 +66,28 @@ npx playwright test e2e/tour.spec.ts                        # the guided demo, d
 npx tsx scripts/record-coverage.ts                          # re-record SNH-WD-05 coverage shown in the Evaluation Lab
 BASE_URL=https://axiom-os-one.vercel.app npx playwright test e2e/smoke.spec.ts e2e/a11y.spec.ts e2e/official.spec.ts
 ```
+
+## Demo video
+
+`AXIOM_OS_SNH_WD_05_Final_Demo.mp4` (4:55, 1920×1080, captioned, AI narration) is recorded on the live site by
+`video/record.ts`: Playwright drives the real app, every spoken figure comes from `video/demo-evidence.json`, and each
+scene asserts the app shows that figure before the take is kept.
+
+| SNH-WD-05 requirement | Timestamp |
+|---|---|
+| 1. Intent interpretation | 0:29, 0:45 |
+| 2. Intent → executable actions | 0:45 |
+| 3. Permission validation | 1:56 |
+| 4. Shortest valid workflow | 0:45, 1:26 |
+| 5. Execute permitted actions | 2:24 |
+| 6. Detect failures | 2:24 |
+| 7. Recover or request clarification | 2:24, 3:57 |
+| 8. Auditable action trail | 2:54 |
+| 9. State verification | 2:54 |
+| Official examples (products, payment, report) | 3:28 |
+| Evaluation Lab | 3:57 |
+
+Storyboard, narration, captions and a measured quality report are in [`video/`](video/).
 
 ## Run it locally
 

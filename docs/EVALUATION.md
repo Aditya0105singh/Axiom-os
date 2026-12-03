@@ -11,7 +11,7 @@ First full run: 1 Dec 2026, 21.9 s, local dev server (Node 22). Numbers will be 
 | Intent understanding — holdout v1 (spent) | 36/40 (90%) | Scored once at **85%** before two safety fixes were taken from it; shown for transparency only |
 | Intent understanding — dev | 84/84 (100%) | Tuning set; regression guard |
 | Planner validity + optimality | **387/387** | Every compiled benchmark objective × 3 roles; plan replayed step by step, cost compared with an independent brute-force search over all subsets of permitted capabilities |
-| Policy checks | **87/87** | Policy engine vs the declared role → permission matrix, every role × capability and permission |
+| Policy checks | **90/90** | Policy engine vs the declared role → permission matrix, every role × capability and permission |
 | Challenges | **8/8** | Each in a fresh in-memory Postgres; expected behaviour stated first (below) |
 | Compile latency | p50 0.1 ms · p95 0.6 ms | Rules compiler over all 164 benchmark phrasings; planning p95 0.16 ms |
 
