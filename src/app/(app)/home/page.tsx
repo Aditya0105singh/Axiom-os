@@ -10,6 +10,7 @@ import { pillOutline } from "@/components/app/pills";
 import { FAILURE_LABEL, formatCompactINR, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { HomeLauncher } from "./home-launcher";
+import { TourHint } from "@/components/tour/tour-hint";
 import { MEASURED } from "@/engine/benchmark/measured";
 
 export const metadata: Metadata = { title: "Home" };
@@ -44,6 +45,7 @@ export default async function HomePage() {
   return (
     <div className="w-full space-y-3">
       <PageHeader title={`${greeting()}, ${first}`} description={`Commerce workspace · ${user.title}`} />
+      <TourHint />
 
       <section
         data-req="① Intent interpretation"

@@ -27,7 +27,8 @@ export class GatewayResponseLost extends Error {
   }
 }
 
-const SUCCESS_RATE: Record<string, number> = { gateway_timeout: 0.85, bank_unavailable: 0.75, insufficient_funds: 0.4 };
+/** Chance that a retry of each retryable failure is accepted; the outcome per payment is fixed by a hash. */
+export const SUCCESS_RATE: Record<string, number> = { gateway_timeout: 0.85, bank_unavailable: 0.75, insufficient_funds: 0.4 };
 
 function hash(s: string) {
   let h = 2166136261;

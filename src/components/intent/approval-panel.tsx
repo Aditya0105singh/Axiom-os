@@ -72,7 +72,7 @@ export function ApprovalPanel({
   const versioned = preview.items.filter((i) => Number.isInteger(i.version)).length;
 
   return (
-    <section data-req="④ Permission validation" aria-label="Approval summary" className="rounded-xl border border-info/40 bg-card">
+    <section data-tour="approval" data-req="④ Permission validation" aria-label="Approval summary" className="rounded-xl border border-info/40 bg-card">
       <header className="flex flex-wrap items-center gap-3 rounded-t-xl border-b bg-info-soft/50 px-4 py-3">
         <Hand className="size-4 text-info" aria-hidden />
         <h3 className="min-w-0 flex-1 text-sm font-medium">{kind === "retry_handoff" ? "Finance approval requested" : "Approval required before anything is charged"}</h3>
@@ -167,7 +167,7 @@ export function ApprovalPanel({
         </p>
       </details>
 
-      <div className="border-t">
+      <div className="border-t" data-tour="sandbox-controls">
         <button type="button" onClick={() => setSandboxOpen((o) => !o)} className="flex w-full items-center gap-1.5 px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground">
           <FlaskConical className="size-3.5" /> Sandbox controls
           <ChevronDown className={cn("ml-auto size-3.5 transition-transform", sandboxOpen && "rotate-180")} />
@@ -232,6 +232,7 @@ export function ApprovalPanel({
               type="button"
               disabled={pending}
               onClick={() => decide("approved")}
+              data-tour="approve"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/85 disabled:opacity-50"
             >
               {acting === "approved" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Approve · retry {preview.items.length}

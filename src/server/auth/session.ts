@@ -60,3 +60,63 @@ export async function ensureSandboxCookie(): Promise<string> {
   });
   return id;
 }
+
+/** The visitor's own sandbox, kept aside while a guided demo runs in a fresh one. */
+export const HOME_SANDBOX_COOKIE = "axiom_sbx_home";
+/** Marks the sandbox the guided demo created, so Exit knows what to discard and Restart what to replace. */
+export const DEMO_SANDBOX_COOKIE = "axiom_demo";
+/**
+ * Who the visitor was signed in as before the demo, restored on Exit. Not signed: it only ever names one of the
+ * seeded demo accounts (checked against the users table on restore), which any visitor can switch to anyway.
+ */
+const HOME_USER_COOKIE = "axiom_home_user";
+
+const sandboxCookieOpts = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 7,
+});
+
+export async function readSandboxCookies() {
+  const jar = await cookies();
+  return {
+    current: verifySandboxCookie(jar.get(SANDBOX_COOKIE)?.value),
+    home: verifySandboxCookie(jar.get(HOME_SANDBOX_COOKIE)?.value),
+    demo: verifySandboxCookie(jar.get(DEMO_SANDBOX_COOKIE)?.value),
+  };
+}
+
+/** Switches this browser to a brand-new demo sandbox, keeping its own sandbox aside. Returns both ids. */
+export async function enterDemoSandbox(): Promise<{ demo: string; previousDemo: string | null; home: string | null }> {
+  const jar = await cookies();
+  const { current, home, demo } = await readSandboxCookies();
+  const inDemo = !!demo && current === demo;
+  // Only the visitor's own sandbox is set aside; a demo being restarted is replaced, not kept.
+  const keep = inDemo ? home : current;
+  const id = newSandboxId();
+  if (keep) jar.set(HOME_SANDBOX_COOKIE, signSandboxId(keep), sandboxCookieOpts());
+  if (!inDemo) {
+    const who = await readSessionUserId();
+    if (who) jar.set(HOME_USER_COOKIE, who, sandboxCookieOpts());
+    else jar.delete(HOME_USER_COOKIE);
+  }
+  jar.set(SANDBOX_COOKIE, signSandboxId(id), sandboxCookieOpts());
+  jar.set(DEMO_SANDBOX_COOKIE, signSandboxId(id), sandboxCookieOpts());
+  return { demo: id, previousDemo: inDemo ? demo : null, home: keep };
+}
+
+/** Returns this browser to its own sandbox (a new one if it never had one). Returns the demo sandbox to discard. */
+export async function leaveDemoSandbox(): Promise<{ discard: string | null; restored: string; homeUser: string | null }> {
+  const jar = await cookies();
+  const homeUser = jar.get(HOME_USER_COOKIE)?.value ?? null;
+  const { current, home, demo } = await readSandboxCookies();
+  const inDemo = !!demo && current === demo;
+  const restored = home ?? (inDemo || !current ? newSandboxId() : current);
+  jar.set(SANDBOX_COOKIE, signSandboxId(restored), sandboxCookieOpts());
+  jar.delete(HOME_SANDBOX_COOKIE);
+  jar.delete(DEMO_SANDBOX_COOKIE);
+  jar.delete(HOME_USER_COOKIE);
+  return { discard: inDemo ? demo : null, restored, homeUser: homeUser && /^usr_[a-z_]{1,32}$/.test(homeUser) ? homeUser : null };
+}

@@ -23,7 +23,7 @@ const ROLE: Record<string, string> = { analyst: "Operations Analyst", ops_manage
 export function LifecyclePanel({ life, currentRunId, compact = false }: { life: Lifecycle; currentRunId?: string; compact?: boolean }) {
   const n = life.numbers;
   return (
-    <section data-req="⑥ State verification · objective lifecycle" className="rounded-[20px] bg-card" aria-label="Objective lifecycle">
+    <section data-tour="lifecycle" data-req="⑥ State verification · objective lifecycle" className="rounded-[20px] bg-card" aria-label="Objective lifecycle">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <h2 className="flex-1 text-sm font-medium">Objective lifecycle</h2>
         <PassportStatusPill status={life.status} />
@@ -31,20 +31,36 @@ export function LifecyclePanel({ life, currentRunId, compact = false }: { life: 
       <p className="px-4 pt-3 text-[13px] leading-relaxed">{life.summary}</p>
 
       {n && (
-        <dl className="mx-4 mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border sm:grid-cols-4">
+        <div className="mx-4 mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border sm:grid-cols-4">
           {[
-            ["Investigated", String(n.investigated), `${formatCompactINR(n.atRisk)} at risk`],
-            ["Eligible for retry", String(n.eligible), formatCompactINR(n.eligibleAmount)],
-            ["Recovered", n.attempted ? `${n.charged} of ${n.attempted}` : "—", n.attempted ? `${formatCompactINR(n.recovered)} charged` : "not retried yet"],
-            ["Still unresolved", String(n.stillUnresolved), `${n.review} review · ${n.declined} declined${n.attempted ? "" : ` · ${n.eligible} awaiting retry`}`],
-          ].map(([k, v, sub]) => (
-            <div key={k} className="bg-surface-row px-3 py-2.5">
-              <dt className="text-[11px] text-muted-foreground">{k}</dt>
-              <dd className="tabular text-lg font-semibold leading-tight">{v}</dd>
-              <dd className="text-[11px] text-muted-foreground">{sub}</dd>
-            </div>
+            ["Investigated", String(n.investigated), `${formatCompactINR(n.atRisk)} at risk`, "investigated"],
+            ["Eligible for retry", String(n.eligible), formatCompactINR(n.eligibleAmount), "eligible"],
+            ["Recovered", n.attempted ? `${n.charged} of ${n.attempted}` : "—", n.attempted ? `${formatCompactINR(n.recovered)} charged` : "not retried yet", "recovered"],
+            ["Still unresolved", String(n.stillUnresolved), `${n.review} review · ${n.declined} declined${n.attempted ? "" : ` · ${n.eligible} awaiting retry`}`, "unresolved"],
+          ].map(([k, v, sub, m]) => (
+            <Link
+              key={k}
+              href={`/executions/${life.rootRunId}/evidence?m=${m}`}
+              aria-label={`${k}: ${v}. Show the records`}
+              className="group bg-surface-row px-3 py-2.5 transition-colors hover:bg-muted"
+            >
+              <p className="text-[11px] text-muted-foreground">{k}</p>
+              <p className="tabular text-lg font-semibold leading-tight">{v}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {sub}
+                <span className="ml-1 text-brand-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Records →</span>
+              </p>
+            </Link>
           ))}
-        </dl>
+        </div>
+      )}
+      {n && (
+        <p className="mx-4 mt-1.5 text-[11px] text-muted-foreground">
+          Each figure opens the records behind it, as recorded at execution and as they are now.{" "}
+          <Link href={`/executions/${life.rootRunId}/evidence`} className="text-brand-ink hover:underline" data-tour="evidence-link">
+            Open evidence
+          </Link>
+        </p>
       )}
 
       <ol className={cn("space-y-0 px-4 py-3", compact && "pb-2")}>

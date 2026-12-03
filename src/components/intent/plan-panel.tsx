@@ -104,7 +104,7 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
   // The goal already holds in the user's current view: the shortest valid workflow is no workflow.
   if (plan.ok && plan.steps.length === 0)
     return (
-      <section data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
+      <section data-tour="zero-action" data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
         <header className="border-b px-4 py-3">
           <h2 className="text-sm font-medium">Objective already satisfied</h2>
           <p className="text-xs text-muted-foreground">No actions needed · cost 0 · {plan.expanded} state{plan.expanded === 1 ? "" : "s"} explored</p>
@@ -129,7 +129,7 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
     );
 
   return (
-    <section data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
+    <section data-tour="workflow" data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <div className="min-w-0 flex-1 basis-[min(100%,16rem)]">
           <h2 className="text-sm font-medium">{compact ? "Execution log" : plan.ok ? "Planned workflow" : "Partial plan"}</h2>
@@ -155,6 +155,7 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
           <button
             type="button"
             onClick={onRun}
+            data-tour="run"
             disabled={running || plan.steps.length === 0}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-50"
           >

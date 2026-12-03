@@ -1,5 +1,6 @@
 import { Faker, en_IN, en } from "@faker-js/faker";
 import type * as S from "../db/schema";
+import { SCENARIO, incidentCodes } from "./scenario";
 
 type Row<T extends { $inferInsert: unknown }> = T["$inferInsert"];
 
@@ -45,8 +46,11 @@ const pad = (n: number, w = 5) => String(n).padStart(w, "0");
  * Deterministic synthetic dataset. Every timestamp is an offset from `now`,
  * so "today" and "last month" always contain data regardless of when it runs.
  */
-export function generateDataset(now: Date, opts = { customers: 1500, products: 240, orders: 5000, days: 150 }): Dataset {
-  const f = new Faker({ locale: [en_IN, en], seed: 2026 });
+export function generateDataset(now: Date, opts: { customers: number; products: number; orders: number; days: number } = SCENARIO.size): Dataset {
+  const f = new Faker({ locale: [en_IN, en], seed: SCENARIO.seed });
+  // The incident is planted from the scenario definition; the background data keeps its own random stream.
+  const codes = incidentCodes();
+  const WINDOW = SCENARIO.incident.windowHours * 3_600_000;
   const DAY = 86_400_000;
   const at = (msAgo: number) => new Date(now.getTime() - msAgo);
 
@@ -112,10 +116,12 @@ export function generateDataset(now: Date, opts = { customers: 1500, products: 2
   for (let i = 0; i < opts.orders; i++) {
     // Story: steady, slowly growing volume, plus a payment-gateway incident in the last 24h
     // (~50 orders, most of them hitting gateway or bank errors).
-    const ageMs =
-      i < 50
-        ? f.number.int({ min: 60_000, max: DAY - 60_000 })
-        : Math.floor(Math.pow(f.number.float({ min: 0, max: 1 }), 1.15) * (opts.days - 1) * DAY) + DAY;
+    const inWindow = i < SCENARIO.incident.ordersInWindow;
+    const raw = inWindow
+      ? f.number.int({ min: 60_000, max: DAY - 60_000 })
+      : Math.floor(Math.pow(f.number.float({ min: 0, max: 1 }), 1.15) * (opts.days - 1) * DAY) + DAY;
+    // Incident orders sit 20 min to 12 h before the reference clock, so "last 24 hours" holds them for 12 hours.
+    const ageMs = inWindow ? 1_200_000 + Math.floor((raw / DAY) * (WINDOW - 1_200_000)) : raw;
     const createdAt = at(ageMs);
     const ageDays = ageMs / DAY;
 
@@ -134,8 +140,8 @@ export function generateDataset(now: Date, opts = { customers: 1500, products: 2
 
     // Payment outcome
     const failProb = ageDays < 1 ? 0.6 : 0.07;
-    const failed = f.datatype.boolean({ probability: failProb });
-    const failureCode = failed
+    const drawnFailed = f.datatype.boolean({ probability: failProb });
+    const drawnCode = drawnFailed
       ? f.helpers.weightedArrayElement([
           { value: "gateway_timeout" as const, weight: 4 },
           { value: "bank_unavailable" as const, weight: 3 },
@@ -145,6 +151,10 @@ export function generateDataset(now: Date, opts = { customers: 1500, products: 2
           { value: "fraud_suspected" as const, weight: 1 },
         ])
       : null;
+    // Inside the incident window the outcome is the scenario's, not the random draw (which is still consumed,
+    // so the background data is identical either way).
+    const failed = inWindow ? i < codes.length : drawnFailed;
+    const failureCode = inWindow ? (codes[i] ?? null) : drawnCode;
 
     let status: (typeof S.ORDER_STATUSES)[number];
     if (failed) status = ageDays < 2 ? "payment_failed" : "cancelled";
@@ -181,8 +191,15 @@ export function generateDataset(now: Date, opts = { customers: 1500, products: 2
       ]),
       status: failed ? "failed" : status === "refunded" ? "refunded" : "succeeded",
       failureCode,
-      retryCount: failed && f.datatype.boolean({ probability: 0.15 }) ? f.number.int({ min: 1, max: 3 }) : 0,
-      gatewayRef: failed ? null : `gw_${f.string.alphanumeric(12)}`,
+      retryCount: (() => {
+        // Draws follow the random outcome, so the stream (and all later data) doesn't depend on the scenario.
+        const r = drawnFailed && f.datatype.boolean({ probability: 0.15 }) ? f.number.int({ min: 1, max: 3 }) : 0;
+        return inWindow ? 0 : r; // incident payments haven't been retried yet
+      })(),
+      gatewayRef: (() => {
+        const drawn = drawnFailed ? null : `gw_${f.string.alphanumeric(12)}`;
+        return failed ? null : (drawn ?? `gw_inc${pad(i + 1, 8)}`);
+      })(),
       createdAt: at(Math.max(0, ageMs - f.number.int({ min: 5_000, max: 90_000 }))),
       updatedAt: at(Math.max(0, ageMs - f.number.int({ min: 5_000, max: 90_000 }))),
       version: 1,

@@ -90,7 +90,7 @@ export function ComposedWorkspace({
 
   return (
     <LayoutGroup>
-      <motion.section data-req="⑤ Execution on real state" layout transition={t} className="mb-4 rounded-[20px] bg-card">
+      <motion.section data-tour="execution" data-req="⑤ Execution on real state" layout transition={t} className="mb-4 rounded-[20px] bg-card">
         <div className="flex flex-wrap items-start gap-3 px-4 pt-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
             <Icon className="size-4.5" />

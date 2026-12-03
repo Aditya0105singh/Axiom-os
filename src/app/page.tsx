@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BadgeCheck, Check, Compass, FlaskConical, GitBranch, LayoutGrid, ListChecks, Lock, RotateCcw, ScrollText, Workflow, Zap } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check, FlaskConical, GitBranch, ListChecks, Lock, RotateCcw, ScrollText, Workflow } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MEASURED } from "@/engine/benchmark/measured";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -17,6 +17,8 @@ import { plan } from "@/engine/planner";
 import { navigationChanges, navigationTarget } from "@/engine/nav-target";
 import type { AppContext } from "@/engine/intent";
 import { AxiomWordmark } from "@/components/brand";
+import { EntryCards, TryExampleButton } from "@/components/tour/entry-cards";
+import { EXAMPLES as OFFICIAL } from "@/lib/tour/examples";
 import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -49,10 +51,20 @@ const EXAMPLES = [
   { id: "navigate", label: "Navigate", text: "Show delivered orders from Pune", steps: steps(["app.navigate"]) },
 ];
 
-const LEVELS = [
-  { n: "01", k: "Navigate", t: "Take me to the right place.", q: "Show delivered orders from Pune over ₹50,000", d: "Opens Orders with the three filters applied.", icon: Compass },
-  { n: "02", k: "Understand", t: "Give me what I need to decide.", q: "Compare our top 3 best-selling headphones by revenue and rating", d: "Builds a comparison workspace from live sales data.", icon: LayoutGrid },
-  { n: "03", k: "Execute", t: "Get it done, safely.", q: FLAGSHIP, d: "Plans, authorizes, runs and verifies, with approval before money moves.", icon: Zap },
+/** The problem statement's three examples, verbatim, with the context AXIOM resolves them from. */
+const OFFICIAL_EXAMPLES = [
+  { id: "compare" as const, from: "Products, three headphones ticked", does: "Resolves \u201cthese three\u201d from the selection and compares them on live sales, price, returns and rating." },
+  { id: "payment" as const, from: "Payments, one failed payment ticked", does: "Resolves \u201cthis payment\u201d and shows its recorded failure reason and whether a retry is allowed." },
+  { id: "report" as const, from: "Reports", does: "Builds the sales report for the previous calendar month (IST) and checks that categories add up to the total." },
+];
+
+const BEYOND = [
+  { t: "Every number has evidence", d: "Headline figures open the exact records behind them, as recorded at execution and as they are now." },
+  { t: "Signed Intent Passport", d: "Each objective ends in a receipt signed with Ed25519 that verifies offline." },
+  { t: "Failures injected on purpose", d: "Lost responses and outages are reconciled with the gateway ledger, never charged twice." },
+  { t: "Planner checked independently", d: "Plan costs match a brute-force reference solver for every modelled goal, role and starting view." },
+  { t: "Preview before execution", d: "IntentLens simulates a plan against current records with no writes." },
+  { t: "A private sandbox per visitor", d: "Resets and demos never touch anyone else\u2019s data." },
 ];
 
 const DIFFERENCE: [string, string, string, string][] = [
@@ -99,7 +111,6 @@ export default async function Landing() {
   const holdout2 = latest?.intents.find((s) => s.set === "holdout2");
   const challengesPassed = latest?.challenges.filter((c) => c.passed).length;
   const cta = user ? { href: "/home", label: "Open your workspace" } : { href: "/login", label: "Experience AXIOM" };
-  const tryHref = (q: string) => (user ? `/workspace?${new URLSearchParams({ q, go: "1" })}` : "/login");
   const pune = MEASURED.tasks.find((t) => t.id === "orders");
   const starts = startingPoints();
 
@@ -135,16 +146,8 @@ export default async function Landing() {
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed">
                 Tell the website what you want to do. AXIOM finds the steps, checks your permissions, performs the task and verifies the result.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link href={cta.href} className={cn(pill, "bg-primary text-primary-foreground hover:bg-primary/85")}>
-                  {cta.label} <ArrowRight className="size-4" />
-                </Link>
-                <a href="#how" className={cn(pill, "border hover:bg-muted")}>
-                  See how it works
-                </a>
-              </div>
-              <p className="mt-4 text-[12.5px] text-muted-foreground">Less navigation · permission-aware execution · verified outcomes</p>
-              <p className="mt-1 text-[12px] text-muted-foreground">Three demo roles, no sign-up. Synthetic commerce data; payments use a labelled sandbox gateway.</p>
+              <EntryCards />
+              <p className="mt-4 text-[12px] text-muted-foreground">Three demo roles, no sign-up. Synthetic commerce data; payments use a labelled sandbox gateway.</p>
             </div>
 
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-700" aria-label="Live example: one objective becomes a verified workflow">
@@ -262,22 +265,37 @@ export default async function Landing() {
             </section>
           )}
 
-          <section aria-labelledby="levels" className="px-5 pb-16 sm:px-8">
-            <h2 id="levels" className="text-[26px] font-semibold tracking-[-0.02em]">
-              One interface, three kinds of objective
+          <section aria-labelledby="challenge" className="px-5 pb-16 sm:px-8">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">SNH-WD-05 · WebIntentOS: Intent-Based Web Navigation</p>
+            <h2 id="challenge" className="mt-2 text-[26px] font-semibold tracking-[-0.02em]">
+              The challenge, and how AXIOM answers it
             </h2>
-            <ul className="mt-6 grid gap-3 md:grid-cols-3">
-              {LEVELS.map((l) => (
-                <li key={l.k} className="flex flex-col rounded-[20px] bg-card p-5">
-                  <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                    <l.icon className="size-3.5 text-brand-ink" aria-hidden /> Level {l.n} · {l.k}
-                  </p>
-                  <p className="mt-2 text-[16px] font-semibold">{l.t}</p>
-                  <p className="mt-3 rounded-xl bg-background px-3 py-2 text-[12.5px]">&ldquo;{l.q}&rdquo;</p>
-                  <p className="mt-2 flex-1 text-[12.5px] text-muted-foreground">{l.d}</p>
-                  <Link href={tryHref(l.q)} className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline">
-                    Try it <ArrowRight className="size-3.5" />
-                  </Link>
+            <div className="mt-6 grid gap-3 md:grid-cols-2">
+              <div className="rounded-[20px] bg-card p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">The challenge</p>
+                <p className="mt-2 text-[14px] leading-relaxed">
+                  Websites make people translate a goal into menus, filters and forms. The challenge asks for a system that understands the intent behind a request, turns it into
+                  permitted actions, builds the workflow, carries it out, handles failures and proves the result.
+                </p>
+              </div>
+              <div className="rounded-[20px] bg-hero p-5 text-hero-foreground">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-hero-muted">AXIOM&apos;s answer</p>
+                <p className="mt-2 text-[14px] leading-relaxed">
+                  A compiler turns the sentence into a typed goal. A planner finds the shortest valid workflow from where the user is. Deterministic code then authorizes, executes,
+                  verifies and records every step.
+                </p>
+              </div>
+            </div>
+
+            <h3 className="mt-10 text-[17px] font-semibold">The three official examples</h3>
+            <p className="mt-1 text-[13px] text-muted-foreground">Each one depends on context. &ldquo;Try this objective&rdquo; sets that context up from your own sandbox, then opens the workspace.</p>
+            <ul className="mt-4 grid gap-3 md:grid-cols-3">
+              {OFFICIAL_EXAMPLES.map((e) => (
+                <li key={e.id} className="flex flex-col rounded-[20px] bg-card p-5">
+                  <p className="text-[16px] font-semibold leading-snug">&ldquo;{OFFICIAL[e.id]}&rdquo;</p>
+                  <p className="mt-2 text-[11.5px] text-muted-foreground">Starting from: {e.from}</p>
+                  <p className="mt-3 flex-1 text-[12.5px] text-muted-foreground">{e.does}</p>
+                  <TryExampleButton id={e.id} />
                 </li>
               ))}
             </ul>
@@ -373,10 +391,19 @@ export default async function Landing() {
 
           <section aria-labelledby="vision" className="px-5 pb-16 sm:px-8">
             <h2 id="vision" className="text-[26px] font-semibold tracking-[-0.02em]">
-              Commerce is the demonstration, not the limit
+              Beyond the challenge
             </h2>
-            <p className="mt-2 max-w-2xl text-[13px] text-muted-foreground">The planner works over registered actions. A new domain means registering its actions, permissions and checks; the search itself doesn&apos;t change.</p>
-            <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {BEYOND.map((b) => (
+                <li key={b.t} className="rounded-[20px] bg-card p-5">
+                  <p className="text-[14px] font-semibold">{b.t}</p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{b.d}</p>
+                </li>
+              ))}
+            </ul>
+            <h3 className="mt-10 text-[17px] font-semibold">Commerce is the demonstration, not the limit</h3>
+            <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">The planner works over registered actions. A new domain means registering its actions, permissions and checks; the search itself doesn&apos;t change.</p>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {VISION.map((v) => (
                 <li key={v.t} className={cn("rounded-[20px] p-5", v.now ? "bg-hero text-hero-foreground" : "border border-dashed")}>
                   <p className="text-[15px] font-semibold">{v.t}</p>

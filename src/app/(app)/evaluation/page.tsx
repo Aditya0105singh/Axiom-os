@@ -6,6 +6,7 @@ import { INTENT_CASES } from "@/engine/benchmark/intent-cases";
 import { CAPABILITIES } from "@/engine/registry";
 import { PageHeader } from "@/components/app/page-header";
 import { EvaluationLab } from "./evaluation-lab";
+import { Coverage } from "./coverage";
 
 export const metadata: Metadata = { title: "Evaluation Lab" };
 // The benchmark runs in after() from a server action on this page; give it room on serverless.
@@ -23,6 +24,7 @@ export default async function EvaluationPage({ searchParams }: { searchParams: P
         title="Evaluation Lab"
         description="Reproducible tests of understanding, planning, execution and safety. Database challenges run on a throwaway copy of the data."
       />
+      <Coverage />
       <EvaluationLab tab={tab === "challenges" || tab === "method" ? tab : "results"} initial={state} challenges={challenges} sets={sets} capabilities={CAPABILITIES.length} />
     </div>
   );

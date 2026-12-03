@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as S from "../db/schema";
 import { generateDataset } from "./generate";
+import { SCENARIO } from "./scenario";
 
 type DB = PostgresJsDatabase<typeof S>;
 
@@ -57,6 +58,7 @@ export async function resetAndSeed(db: DB, now = new Date(), size?: SeedSize) {
     await insertChunked(t, S.payments, d.payments);
     await tx.insert(S.demoSettings).values([
       { key: "seeded_at", value: now.toISOString() },
+      { key: "scenario_version", value: SCENARIO.version },
       { key: "gateway_fault", value: { mode: "off" } },
       // A benchmark that was mid-run when the data was reset is reported as interrupted, not left "running".
       ...kept.filter((k) => k.key !== "benchmark_status" || (k.value as { state?: string })?.state !== "running"),

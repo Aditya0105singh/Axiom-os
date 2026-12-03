@@ -203,6 +203,14 @@
 }
 @layer base {
   /* Presenter mode (demo video): label every element that satisfies a problem-statement requirement. */
+  /* Guided tour: the real element the current step is about. Lime ring with a dark hairline so it reads on light surfaces. */
+  [data-tour].tour-target {
+    outline: 2px solid var(--hero-accent) !important;
+    outline-offset: 4px !important;
+    box-shadow: 0 0 0 1px rgba(23, 23, 23, 0.55), 0 0 0 9px rgba(196, 232, 107, 0.22) !important;
+    scroll-margin: 96px 0 220px;
+    transition: outline-color 200ms, box-shadow 200ms;
+  }
   html[data-present] [data-req].req-active {
     position: relative;
     outline: 2px dashed var(--brand-ink);

@@ -157,7 +157,7 @@ export function ReadingPanel({ result, onClarify, onSuggest }: { result: SubmitR
 
   const i = c.intent;
   return (
-    <section data-req="① Intent interpretation" className="h-fit rounded-[20px] bg-card">
+    <section data-tour="interpretation" data-req="① Intent interpretation" className="h-fit rounded-[20px] bg-card">
       <div className="border-b p-4">
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">How AXIOM read this</p>
         <p className="text-sm leading-relaxed">{i.summary}</p>

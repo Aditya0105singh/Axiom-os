@@ -62,7 +62,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           {d.lifecycle && (d.lifecycle.runs.length > 1 || d.lifecycle.approval || d.lifecycle.numbers) && <LifecyclePanel life={d.lifecycle} currentRunId={d.run.id} />}
-          <section id="passport" data-req="⑥ State verification · Intent Passport" className="scroll-mt-20 rounded-[20px] bg-card">
+          <section id="passport" data-tour="passport" data-req="⑥ State verification · Intent Passport" className="scroll-mt-20 rounded-[20px] bg-card">
             <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <ScrollText className="size-4 text-primary" />
               <h2 className="flex-1 text-sm font-medium">Intent Passport</h2>

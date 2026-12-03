@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 /** Automated accessibility checks (axe-core, WCAG 2.1 A/AA rules). Fails on serious or critical violations. */
-const PAGES = ["/home", "/workspace", "/approvals", "/payments", "/orders", "/audit", "/settings", "/overview", "/executions", "/evaluation"];
+const PAGES = ["/home", "/workspace", "/approvals", "/payments", "/orders", "/audit", "/settings", "/overview", "/executions", "/evaluation", "/data", "/demo/summary"];
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");

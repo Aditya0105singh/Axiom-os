@@ -1,6 +1,7 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { count, eq } from "drizzle-orm";
-import { Bell, CircleHelp } from "lucide-react";
+import { Bell } from "lucide-react";
 import { requireUser } from "@/server/auth/current-user";
 import { db, schema } from "@/server/db";
 import { usingPglite } from "@/server/db/client";
@@ -13,6 +14,8 @@ import { CommandPalette } from "@/components/shell/command-palette";
 import { UserMenu } from "@/components/shell/user-menu";
 import { MobileTabBar } from "@/components/shell/mobile-nav";
 import { AxiomMark } from "@/components/brand";
+import { GuidedTour } from "@/components/tour/guided-tour";
+import { HelpPanel } from "@/components/shell/help-panel";
 
 /*
  * Desktop header geometry (matches the reference): breadcrumb on its own small line at the top-left; the
@@ -62,9 +65,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   </span>
                 )}
               </Link>
-              <Link href="/" aria-label="How AXIOM works" className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85">
-                <CircleHelp className="size-4" />
-              </Link>
+              <HelpPanel />
               <span className="md:hidden">
                 <UserMenu user={user} compact />
               </span>
@@ -73,6 +74,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           {paused && <div className="px-4 pb-2 md:hidden">{paused}</div>}
           <main className="flex-1 px-4 pb-28 pt-2 md:px-7 md:pb-8 md:pt-[46px]">{children}</main>
           <MobileTabBar pending={pending} />
+          <Suspense fallback={null}>
+            <GuidedTour />
+          </Suspense>
         </div>
       </div>
     </div>

@@ -136,6 +136,15 @@ export async function dropIdleSandboxes(idleMs = 24 * 3_600_000) {
   return old.map((o) => o.id);
 }
 
+/** Removes one sandbox now (a finished guided demo). Its data is discarded; nobody else's is touched. */
+export async function dropSandbox(id: string) {
+  const h = sandboxes.get(id);
+  sandboxes.delete(id);
+  if (h?.db) await closeDb(h.db);
+  await dropSandboxSchema(shared(), id);
+  await sharedDb.delete(schema.sandboxes).where(eq(schema.sandboxes.id, id));
+}
+
 /**
  * Runs `fn` against a fresh, in-memory sandbox database (migrated, then prepared by `prepare`).
  * Every engine call inside `fn` uses it; the shared demo database is never touched.

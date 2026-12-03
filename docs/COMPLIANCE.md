@@ -23,6 +23,8 @@ Video timestamps are added after the demo video is recorded. Until then the colu
 | 7 | Recover, or request clarification | Ledger reconciliation + backoff (`runtime/retry.ts`); escalation tasks; clarification in `compiler.ts` | `flows.test.ts` › recovers from a lost response without charging twice; `phase-c.test.ts` › resumes an interrupted run exactly once; `edge-cases.test.ts` | Pass: 0 double charges; unknown cities, exact amounts and ambiguous objectives ask instead of guessing | Clarification card with options; Approvals; Tasks | — | Never blindly retries a financial action after an ambiguous timeout: reconciles first |
 | 8 | Auditable action trail | `server/services/audit.ts`; Ed25519-signed Intent Passport (`passport-key.ts`) | `passport-contract.test.ts` › tampered receipt rejected, offline verification; `security.test.ts` › audit CSV permissions | Pass | Activity log (filter + CSV); Executions › Intent Passport | — | Legacy HMAC receipts verify only on the server |
 | 9 | Verify application state | Per-capability `verify()` against DB/gateway; navigation receipt reads filters back from the page URL (`nav-receipt.ts`) | `report-totals.test.ts`; `lifecycle.test.ts`; `e2e/official.spec.ts` (URL params + every visible row checked) | Pass | "Completed and verified against the database"; "Opened by AXIOM · verified" | — | Navigation verification covers route and filters in the URL plus rendered rows, not pixel-level UI |
+| — | Guided demo on real state | `src/lib/tour/scenario.ts` (single definition), `components/tour/*`, demo sandbox in `server/auth/session.ts` | `e2e/tour.spec.ts` (desktop and phone) | Pass: 15 charged, 5 declined, 3 recovered from lost responses; summary 9/9 from recorded state | Landing › Guided demo; Help panel | — | The visitor performs the run, role switch, fault and approval; the tour never does |
+| — | Numbers backed by records | `server/services/evidence.ts`, `server/seed/expected.ts` | `src/server/seed/scenario.test.ts` | Pass: every figure reconciles with its records; seeded data matches the scenario | Executions › evidence; Data & methodology | — | Evidence covers payment objectives |
 | — | Not simply a chatbot | Adaptive workspace composed from a typed spec (`ui-composer.ts`); intent enters through a command bar | `ui-composer.test.ts`; `e2e/smoke.spec.ts` | Pass | No chat bubbles: results are changed app state and views | — | — |
 
 ## Execution safety
@@ -68,4 +70,8 @@ Video timestamps are added after the demo video is recorded. Until then the colu
 |---|---|---|---|
 | 3 Dec 2026 | localhost | Vitest (all unit + integration) | all passed |
 | 3 Dec 2026 | localhost | Playwright official (6), smoke (15), a11y (14), sandbox (1) | all passed |
+| 3 Dec 2026 | localhost | Playwright tour (2), a11y (16) | all passed |
 | 3 Dec 2026 | https://axiom-os-one.vercel.app | Playwright official, smoke, a11y | recorded after deploy |
+
+The Evaluation Lab's coverage section reads `src/engine/benchmark/coverage.json`, written by `scripts/record-coverage.ts`
+with the date, commit and per-requirement test results.

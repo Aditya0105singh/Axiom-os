@@ -36,7 +36,7 @@ export function WhatIfPanel({ planId, paymentGoal }: { planId: string; paymentGo
   const toggle = (k: "gatewayDown" | "noApprover") => run({ ...s, [k]: !s[k] || undefined });
 
   return (
-    <section className="rounded-[20px] bg-card">
+    <section data-tour="whatif" className="rounded-[20px] bg-card">
       <header className="flex items-center gap-2 border-b px-4 py-3">
         <FlaskConical className="size-4 text-primary" />
         <h2 className="flex-1 text-sm font-medium">What if…</h2>

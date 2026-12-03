@@ -129,6 +129,7 @@ export function IntentWorkspace({
       <PageHeader title="Intent workspace" description={`Describe an objective; review the workflow before it runs · ${role}`} />
       <div className="mb-5">
         <form
+          data-tour="objective"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
