@@ -75,17 +75,18 @@ scene asserts the app shows that figure before the take is kept. Payments run ag
 
 | SNH-WD-05 requirement | Timestamp |
 |---|---|
-| 1. Intent interpretation | 0:00, 0:40, 1:01 |
-| 2. Intent → executable actions | 1:01 |
-| 3. Permission validation (incl. a rejected bypass request) | 2:03, 2:19 |
-| 4. Shortest valid workflow (incl. zero-action case) | 0:00, 1:01, 1:35 |
-| 5. Execute permitted actions | 2:44 |
-| 6. Detect failures | 2:44 |
-| 7. Recover or request clarification | 2:03 (clarification), 2:44 (recovery) |
-| 8. Auditable action trail | 3:09 |
-| 9. State verification | 3:09 |
-| Official examples (products, payment, report) | 3:41 |
-| Evaluation Lab | 4:12 |
+| 1. Intent interpretation | 0:00, 0:37, 0:57 |
+| 2. Intent → executable actions | 0:57 |
+| 3. Permission validation (incl. a rejected bypass request) | 1:53, 2:09 |
+| 4. Shortest valid workflow (incl. zero-action case) | 0:00, 0:57, 1:27 |
+| 5. Execute permitted actions | 2:33 |
+| 6. Detect failures | 2:33 |
+| 7. Recover or request clarification | 1:53 (clarification), 2:33 (recovery) |
+| 8. Auditable action trail | 2:57 |
+| 9. State verification | 2:57 |
+| Official examples (products, payment, report) | 3:28 |
+| The complete app: dashboard, orders, tasks, phone (light and dark) | 4:00 |
+| Evaluation Lab | 4:16 |
 
 Storyboard, narration, captions and a measured quality report are in [`video/`](video/).
 

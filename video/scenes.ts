@@ -3,7 +3,7 @@
  * Every figure spoken or shown comes from the Demo Evidence Manifest (video/demo-evidence.json, built by
  * video/build-manifest.ts), and each scene asserts the app shows that figure before the take is kept.
  */
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -77,6 +77,90 @@ async function ask(c: Ctx, text: string) {
 }
 
 const REASONS = ["Gateway timeout", "Bank unavailable", "Card declined", "Insufficient funds", "Fraud suspected", "Expired card"];
+
+/** Takes real screenshots of the live app with phone emulation, for the showcase's phone shot. */
+async function phoneShots(browser: Browser, base: string) {
+  const out = path.join(__dirname, "out", "tmp");
+  let guide = { gx: 0.5, gy: 0.2 };
+  for (const scheme of ["light", "dark"] as const) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-IN", timezoneId: "Asia/Kolkata" });
+    // The app defaults to light and remembers the user's choice (next-themes, key "theme").
+    await ctx.addInitScript((t) => localStorage.setItem("theme", t), scheme);
+    const page = await ctx.newPage();
+    await signIn(page, base);
+    if (scheme === "dark") await page.goto(`${base}/overview`);
+    await expect(page.getByRole("heading", { name: scheme === "light" ? "What do you want to accomplish?" : "Operations overview" }).first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    if (scheme === "light") {
+      const b = (await page.getByRole("button", { name: "Start guided demo" }).first().boundingBox())!;
+      guide = { gx: (b.x + b.width / 2) / 390, gy: (b.y + b.height / 2) / 844 };
+    }
+    await page.screenshot({ path: path.join(out, `phone-${scheme}.png`) });
+    await ctx.close();
+  }
+  return guide;
+}
+
+/** A short montage of the rest of the app: real pages, real clicks, one small title each. */
+const SHOWCASE: Scene = {
+  id: "s10b-showcase",
+  title: "The complete application",
+  reqs: [],
+  lines: [
+    { text: "AXIOM is also a complete operations app: a live dashboard with stock alerts, order records, and the review tasks it created.", say: "Axiom is also a complete operations app. A live dashboard with stock alerts, order records, and the review tasks it created." },
+    { text: "It works on a phone, in light or dark, with a guided demo for first-time visitors." },
+  ],
+  setup: async (page, base) => {
+    observed.phoneGuide = JSON.stringify(await phoneShots(page.context().browser()!, base));
+    if (!/\/(home|overview|workspace|reports)/.test(page.url())) await signIn(page, base);
+    // Recorded on its own, this scene needs the review tasks the payment objective creates: run it first (off camera).
+    await page.goto(`${base}/tasks?mine=0`);
+    if (await page.getByText("No open tasks").isVisible()) {
+      await page.goto(`${base}/workspace?q=${encodeURIComponent(TOUR_OBJECTIVE)}`);
+      await expect(page.getByText("Why this plan").first()).toBeVisible({ timeout: 60_000 });
+      await page.locator('[data-tour="run"]').click();
+      await expect(page.getByText("Objective awaiting Finance approval")).toBeVisible({ timeout: 90_000 });
+    }
+    await page.goto(`${base}/overview`);
+    await expect(page.getByRole("heading", { name: "Revenue, last 30 days" })).toBeVisible({ timeout: 30_000 });
+    await set(page, { card: null, stage: -1, chip: "" });
+  },
+  run: async (c) => {
+    const p = c.page;
+    await c.chip("Operations overview");
+    await c.line(0);
+    await c.point(p.getByRole("heading", { name: "Revenue, last 30 days" }), { hover: 200 });
+    await c.chip("Overview · stock alerts");
+    await c.point(p.getByText("Stock exceptions").first(), { hover: 500 });
+    await c.chip("Orders · order record");
+    const order = p.locator('main a[href^="/orders/"]').first();
+    await expect(order).toBeVisible({ timeout: 30_000 });
+    await c.point(order, { click: true, hover: 150 });
+    await p.waitForURL(/\/orders\/[^/?]+$/, { timeout: 30_000 });
+    await expect(p.getByRole("heading").first()).toBeVisible();
+    await c.point({ x: 760, y: 330 }, { hover: 120 });
+    await c.point(p.getByRole("link", { name: "Tasks", exact: true }).first(), { click: true });
+    await p.waitForURL(/\/tasks/);
+    await c.chip("Tasks · review queue");
+    await expect(p.getByRole("heading", { name: "Tasks" }).first()).toBeVisible();
+    await c.point(p.getByRole("button", { name: /^Assigned/ }), { click: true, hover: 100 });
+    await c.point(p.getByRole("menuitem", { name: /^Every role/ }), { click: true, hover: 100 });
+    await p.waitForURL(/\/tasks\?.*mine=0/, { timeout: 30_000 });
+    await expect(p.getByText("No open tasks")).toHaveCount(0);
+    const task = p.locator("main li").first();
+    await expect(task).toBeVisible({ timeout: 30_000 });
+    observed.showcaseTasks = (await p.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 160);
+    await c.point(task, { hover: 250 });
+    const g = JSON.parse(String(observed.phoneGuide)) as { gx: number; gy: number };
+    await p.goto(`${file("phones.html")}?gx=${g.gx.toFixed(4)}&gy=${g.gy.toFixed(4)}`);
+    await set(p, { card: null, stage: -1 });
+    await c.chip("On a phone · light and dark");
+    await c.line(1);
+    await c.point(p.locator("#guide"), { hover: 900 });
+    await c.point(p.locator("#dark"), { hover: 300 });
+  },
+  tail: 0.3,
+};
 
 export const SCENES: Scene[] = [
   {
@@ -153,8 +237,8 @@ export const SCENES: Scene[] = [
     title: "The official challenge and how AXIOM works",
     reqs: [],
     lines: [
-      { text: "That is AXIOM OS, our answer to SNH-WD-05: state an objective, and the app does the work on real data.", say: "That is Axiom O S, our answer to S N H, W D zero five. State an objective, and the app does the work, on real data." },
-      { text: "It works in five steps: you say what you want, it plans the steps, checks what you are allowed to do, does the work, and proves the result." },
+      { text: "That is AXIOM OS, our answer to SNH-WD-05: state an objective, and the app does the work.", say: "That is Axiom O S, our answer to S N H, W D zero five. State an objective, and the app does the work." },
+      { text: "Five steps: you say what you want, and it plans, checks permission, does the work, and proves the result." },
     ],
     setup: async (page) => {
       await page.goto(file("title.html"));
@@ -178,7 +262,7 @@ export const SCENES: Scene[] = [
         ],
       });
     },
-    tail: 0.7,
+    tail: 0.4,
   },
   {
     id: "s03-story",
@@ -230,7 +314,7 @@ export const SCENES: Scene[] = [
     reqs: ["Intent interpretation", "Convert intent into actions", "Workflow construction"],
     lines: [
       { text: "First, what does the user want? AXIOM turns the sentence into a clear list: a time window and four tasks.", say: "First, what does the user want? Axiom turns the sentence into a clear list: a time window, and four tasks." },
-      { text: `How will it do them? It picks the most efficient valid sequence of actions, using uniform-cost search: ${PL.steps} steps.`, say: `How will it do them? It picks the most efficient valid sequence of actions, using uniform-cost search. ${w(PL.steps)} steps.` },
+      { text: `How will it do them? It picks the shortest valid sequence of actions: ${PL.steps} steps.`, say: `How will it do them? It picks the shortest valid sequence of actions. ${w(PL.steps)} steps.` },
       { text: "This analyst isn't allowed to retry payments, so AXIOM plans to hand that step to Finance.", say: "This analyst isn't allowed to retry payments, so Axiom plans to hand that step to Finance." },
       { text: "Intent Studio shows every planned action before anything runs." },
     ],
@@ -252,10 +336,10 @@ export const SCENES: Scene[] = [
       await steps.scrollIntoViewIfNeeded();
       await c.point(steps, { hover: 500 });
       await c.zoom(steps, 1.15);
-      await c.at(6);
+      await c.at(4.6);
       await c.zoom(null);
       await c.line(2);
-      await c.point(p.getByText(/lacks payments\.retry/).first(), { hover: 900 });
+      await c.point(p.getByText(/lacks payments\.retry/).first(), { hover: 500 });
       await c.line(3);
       await c.chip("How will it do it? · Intent Studio");
       await c.point(p.getByRole("link", { name: "Intent Studio" }).last(), { click: true });
@@ -263,7 +347,7 @@ export const SCENES: Scene[] = [
       observed.planId = new URL(p.url()).searchParams.get("plan")!;
       const node = p.getByText("Hand retries to Finance").first();
       await expect(node).toBeVisible({ timeout: 30_000 });
-      await p.waitForTimeout(600);
+      await p.waitForTimeout(300);
       await c.point(node, { click: true, hover: 300 });
       const inspector = p.getByRole("complementary", { name: "Node inspector" });
       await expect(inspector).toBeVisible();
@@ -271,9 +355,9 @@ export const SCENES: Scene[] = [
       const requires = inspector.getByText("Requires").first();
       await expect(requires).toBeVisible();
       observed.studioPermission = (await inspector.getByRole("tabpanel").innerText()).replace(/\s+/g, " ").slice(0, 160);
-      await c.point(requires, { hover: 1600 });
+      await c.point(requires, { hover: 900 });
       await c.point(p.getByRole("button", { name: "Close inspector" }), { click: true, hover: 200 });
-      await c.point({ x: 640, y: 380 }, { hover: 1200 });
+      await c.point({ x: 640, y: 380 }, { hover: 300 });
     },
   },
   {
@@ -284,7 +368,7 @@ export const SCENES: Scene[] = [
       { text: "AXIOM also skips work already done: from a partly filtered page, it adds only the missing filter.", say: "Axiom also skips work already done. From a partly filtered page, it adds only the missing filter." },
       { text: "If the page already shows the answer, it does nothing at all." },
       { text: "What if conditions change? Before anything runs, IntentLens shows what would happen." },
-      { text: "With no approver, the retries can't happen: the plan is only partly achievable, and no data is touched." },
+      { text: "With no approver, the plan is only partly achievable, and no data is touched." },
     ],
     setup: async (page, base) => {
       await page.goto(`${base}/orders?status=delivered`);
@@ -309,7 +393,7 @@ export const SCENES: Scene[] = [
       await c.point(zero, { hover: 300 });
       await c.zoom(zero, 1.35);
       await c.at(3.4);
-      await p.waitForTimeout(1300);
+      await p.waitForTimeout(800);
       await c.zoom(null);
       await p.goto(`${origin(p)}/intentlens?plan=${observed.planId}`);
       await c.line(2);
@@ -328,7 +412,7 @@ export const SCENES: Scene[] = [
       observed.lensWrites = await writes.innerText();
       await c.point(writes, { hover: 300 });
       await c.zoom(writes, 1.3);
-      await c.at(6.5);
+      await c.at(5.2);
       await c.zoom(null);
     },
   },
@@ -370,7 +454,7 @@ export const SCENES: Scene[] = [
       observed.refusal = (await why.innerText()).slice(0, 200);
       await c.point(p.getByText("Rejected", { exact: true }).first(), { hover: 200 });
       await c.zoom(why, 1.25);
-      await c.point(why, { hover: 1600 });
+      await c.point(why, { hover: 900 });
       await c.zoom(null);
     },
   },
@@ -399,7 +483,7 @@ export const SCENES: Scene[] = [
       const waiting = p.getByText("Objective awaiting Finance approval");
       await expect(waiting).toBeVisible({ timeout: 90_000 });
       observed.runHref = (await p.locator('a[href^="/executions/run_"]').first().getAttribute("href"))!;
-      await c.point(waiting, { hover: 700 });
+      await c.point(waiting, { hover: 300 });
       await switchRole(c, "Finance Manager");
       await p.goto(`${origin(p)}/approvals`);
       const approve = p.locator('[data-tour="approve"]');
@@ -418,7 +502,7 @@ export const SCENES: Scene[] = [
     reqs: ["Execute permitted actions", "Detect failures", "Recover or request clarification"],
     lines: [
       { text: `What if something goes wrong? We make the sandbox gateway lose its next ${P.lostResponsesInjected} replies. Finance approves.`, say: `What if something goes wrong? We make the sandbox gateway lose its next ${w(P.lostResponsesInjected)} replies. Finance approves.` },
-      { text: "Retrying blindly could charge someone twice, so AXIOM checks the gateway's records to see what really happened.", say: "Retrying blindly could charge someone twice, so Axiom checks the gateway's records, to see what really happened." },
+      { text: "Retrying blindly could charge someone twice, so AXIOM first checks the gateway's records.", say: "Retrying blindly could charge someone twice, so Axiom first checks the gateway's records." },
       { text: `Result: ${P.recovered} payments recovered, ${P.declinedOnRetry} declined by the bank, ${P.lostResponsesInjected} lost replies resolved, and no one charged twice.`, say: `The result: ${w(P.recovered)} payments recovered, ${w(P.declinedOnRetry)} declined by the bank, ${w(P.lostResponsesInjected)} lost replies resolved, and no one charged twice.` },
     ],
     run: async (c) => {
@@ -498,7 +582,7 @@ export const SCENES: Scene[] = [
         note: "Simulated gateway · synthetic data · read back from the database after execution",
       });
       await c.at(4.5);
-      await p.waitForTimeout(1500);
+      await p.waitForTimeout(800);
       await c.card(null);
       await c.line(2);
       await c.chip("Can we check the numbers? · Evidence");
@@ -521,13 +605,13 @@ export const SCENES: Scene[] = [
       await c.point(passport.getByRole("button", { name: /Verify receipt/ }), { click: true, hover: 300 });
       await expect(passport.getByRole("status")).toContainText("Ed25519 signature valid", { timeout: 30_000 });
       observed.passport = await passport.getByRole("status").innerText();
-      await p.waitForTimeout(1000);
+      await p.waitForTimeout(500);
       await c.point(passport.getByRole("button", { name: /Try a tampered copy/ }), { click: true, hover: 300 });
       await expect(passport.getByRole("status")).toContainText(/Tampered copy/, { timeout: 30_000 });
       observed.tampered = await passport.getByRole("status").innerText();
       await c.point(passport.getByRole("status"), { hover: 300 });
       await c.zoom(passport.getByRole("status"), 1.25);
-      await p.waitForTimeout(2400);
+      await p.waitForTimeout(1400);
       await c.zoom(null);
     },
   },
@@ -537,7 +621,7 @@ export const SCENES: Scene[] = [
     reqs: ["Official examples with context"],
     lines: [
       { text: "The organizers gave three example requests. First: I need to compare these three products." },
-      { text: "Second: find why this payment failed. AXIOM uses the selected payment and shows its recorded reason.", say: "Second: find why this payment failed. Axiom uses the selected payment, and shows its recorded reason." },
+      { text: "Second: find why this payment failed. AXIOM shows the selected payment's recorded reason.", say: "Second: find why this payment failed. Axiom shows the selected payment's recorded reason." },
       { text: "Third: prepare this report using last month's data. The totals are checked against the database." },
     ],
     setup: async (page, base) => {
@@ -562,8 +646,8 @@ export const SCENES: Scene[] = [
       for (const n of names) await expect(p.getByText(n).first()).toBeVisible({ timeout: 30_000 });
       await c.point(p.getByText(names[0]).first(), { hover: 300 });
       await c.point(p.getByText(names[2]).first(), { hover: 300 });
-      await p.goto(`${origin(p)}/payments?status=failed`);
       await c.line(1);
+      await p.goto(`${origin(p)}/payments?status=failed`);
       await c.chip("Official examples · 2 of 3");
       const box = p.getByRole("checkbox", { name: /^Select (?!all)/ }).first();
       const rowText = await p.getByRole("row").filter({ has: p.getByRole("checkbox", { name: /^Select (?!all)/ }) }).first().innerText();
@@ -579,10 +663,10 @@ export const SCENES: Scene[] = [
       observed.paymentReason = `${id}: ${reason}`;
       await c.point(why, { hover: 300 });
       await c.zoom(why, 1.25);
-      await p.waitForTimeout(700);
+      await p.waitForTimeout(500);
       await c.zoom(null);
-      await p.goto(`${origin(p)}/reports`);
       await c.line(2);
+      await p.goto(`${origin(p)}/reports`);
       await c.chip("Official examples · 3 of 3");
       await palette(c, "Prepare this report using last month's data.");
       await p.waitForURL(/\/workspace/, { timeout: 30_000 });
@@ -596,10 +680,11 @@ export const SCENES: Scene[] = [
       await c.point(report, { hover: 300 });
       await c.point(sums, { hover: 200 });
       await c.zoom(sums, 1.3);
-      await p.waitForTimeout(1000);
+      await p.waitForTimeout(600);
       await c.zoom(null);
     },
   },
+  SHOWCASE,
   {
     id: "s11-engineering",
     title: "Engineering evidence",
@@ -611,6 +696,10 @@ export const SCENES: Scene[] = [
     ],
     setup: async (page, base) => {
       await page.goto(`${base}/evaluation`);
+      if (page.url().includes("/login")) {
+        await signIn(page, base);
+        await page.goto(`${base}/evaluation`);
+      }
       await expect(page.locator("#coverage")).toBeVisible();
       await set(page, { stage: -1 });
     },
@@ -624,7 +713,7 @@ export const SCENES: Scene[] = [
       const cov = p.locator("#coverage");
       const verified = cov.getByText(`${M.coverage.verified} of ${M.coverage.total} verified`).first();
       await expect(verified).toBeVisible();
-      await c.point(verified, { hover: 700 });
+      await c.point(verified, { hover: 300 });
       await c.point(cov.getByText("Recover, or request clarification").first(), { hover: 400 });
       const res = p.getByText("Intent · Holdout v2").first();
       await res.scrollIntoViewIfNeeded();
@@ -645,8 +734,7 @@ export const SCENES: Scene[] = [
       });
       await c.at(7);
       await c.card(null);
-      await c.point(res, { hover: 300 });
-      await c.point(p.getByText("Clarification", { exact: true }).first(), { hover: 900 });
+      await c.point(res, { hover: 200 });
     },
   },
   {
@@ -654,7 +742,7 @@ export const SCENES: Scene[] = [
     title: "Closing: try it yourself",
     reqs: [],
     lines: [
-      { text: "So instead of learning how a website works, you tell AXIOM what you want. It does the work safely, and proves it.", say: "So instead of learning how a website works, you tell Axiom what you want. It does the work safely, and proves it." },
+      { text: "Instead of learning a website, you tell AXIOM what you want. It does the work safely, and proves it.", say: "Instead of learning a website, you tell Axiom what you want. It does the work safely, and proves it." },
       { text: "Don't take our word for it: try it yourself. AXIOM OS. Stop navigating. Start accomplishing.", say: "Don't take our word for it. Try it yourself. Axiom O S. Stop navigating. Start accomplishing." },
     ],
     setup: async (page) => {
@@ -667,6 +755,6 @@ export const SCENES: Scene[] = [
       await c.line(0);
       await c.line(1);
     },
-    tail: 2.4,
+    tail: 1.5,
   },
 ];
