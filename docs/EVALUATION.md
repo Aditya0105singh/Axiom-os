@@ -7,7 +7,7 @@ First full run: 1 Dec 2026, 21.9 s, local dev server (Node 22). Numbers will be 
 
 | Suite | Result | How it is measured |
 |---|---|---|
-| Intent understanding — **holdout v2** | **38/40 (95%)** | 40 phrasings written before Phase D, never used for tuning, scored for the first time in this run |
+| Intent understanding — **holdout v2** | **38/40 (95%)** first scoring · 39/40 now | 40 phrasings written before Phase D and scored once at 38/40. H2-040 ("retry everything") was then fixed to ask which payments instead of refusing; no other case was tuned |
 | Intent understanding — holdout v1 (spent) | 36/40 (90%) | Scored once at **85%** before two safety fixes were taken from it; shown for transparency only |
 | Intent understanding — dev | 84/84 (100%) | Tuning set; regression guard |
 | Planner validity + optimality | **387/387** | Every compiled benchmark objective × 3 roles; plan replayed step by step, cost compared with an independent brute-force search over all subsets of permitted capabilities |

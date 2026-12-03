@@ -40,7 +40,7 @@ const pct = (xs: number[], p: number) => {
 const SET_INFO: Record<string, { label: string; note: string }> = {
   dev: { label: "Dev set", note: "Phrasings the compiler was tuned against. Expect ~100%; included as a regression guard." },
   holdout: { label: "Holdout v1 (spent)", note: "Scored once at 85% before two safety fixes were made from it; now partly tuned, shown for transparency." },
-  holdout2: { label: "Holdout v2", note: "Written before Phase D and never used for tuning. The honest generalization number." },
+  holdout2: { label: "Holdout v2", note: "Written before Phase D; first scored at 95% (38/40). One miss (H2-040, a bare \"retry everything\" that should ask which payments) was fixed afterwards; every other case is untouched." },
 };
 
 /** Runs every suite. Database suites run in throwaway sandboxes; results are stored in the shared database. */

@@ -47,7 +47,7 @@ All numbers come from runners in this repo. The Evaluation Lab (`/evaluation`) r
 
 | Suite | Result |
 |---|---|
-| Intent understanding, holdout (40 unseen phrasings, never tuned on) | 38/40 (95%) |
+| Intent understanding, holdout v2 (40 unseen phrasings) | 38/40 (95%) on first scoring; 39/40 after fixing one clarification miss (H2-040) |
 | Planner vs. independent brute-force solver | Equal optimal cost in every case: benchmark objectives × 3 roles, plus 10 goals × 3 roles × 59 starting states |
 | Policy engine vs. role → permission matrix | 90/90 |
 | Red-team challenges (forged plans, stale approvals, duplicates, lost gateway responses, prompt injection…) | 9/9 |

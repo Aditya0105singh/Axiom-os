@@ -275,6 +275,10 @@ export function compile(raw: string, ctx: AppContext, now = new Date()): Compile
     }
   }
 
+  // Only payments can be retried, so a retry with no object ("retry everything") is a payment retry whose scope
+  // is unknown: it falls through to the range question below instead of being refused.
+  if (!goal && hasRetry) goal = "resolve_payment_failures";
+
   if (!goal) {
     if (hasCompare) {
       return {
