@@ -17,13 +17,14 @@ const out = path.join(root, ".coverage-run");
 mkdirSync(out, { recursive: true });
 const vitestJson = path.join(out, "vitest.json");
 const pwJson = path.join(out, "playwright.json");
+// Relative paths for the child commands: the shell would split an absolute path that contains spaces.
 const rel = (p: string) => path.relative(root, p).split(path.sep).join("/");
 
 type Result = { runner: "vitest" | "playwright"; file: string; name: string; passed: boolean };
 const results: Result[] = [];
 
 console.log("Running Vitest…");
-spawnSync("npx", ["vitest", "run", "--maxWorkers=1", "--reporter=json", `--outputFile=${vitestJson}`], { cwd: root, stdio: "inherit", shell: true });
+spawnSync("npx", ["vitest", "run", "--maxWorkers=1", "--reporter=json", "--outputFile=.coverage-run/vitest.json"], { cwd: root, stdio: "inherit", shell: true });
 const v = JSON.parse(readFileSync(vitestJson, "utf8")) as { testResults: { name: string; assertionResults: { fullName: string; status: string }[] }[] };
 for (const f of v.testResults) for (const a of f.assertionResults) results.push({ runner: "vitest", file: rel(f.name), name: a.fullName, passed: a.status === "passed" });
 
