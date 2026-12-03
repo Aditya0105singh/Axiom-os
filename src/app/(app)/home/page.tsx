@@ -49,7 +49,7 @@ export default async function HomePage() {
 
       <section
         data-req="① Intent interpretation"
-        className="min-w-0 animate-in rounded-[24px] bg-hero p-5 text-hero-foreground fade-in slide-in-from-bottom-2 fill-mode-both duration-500 sm:p-6"
+        className="hero-glow min-w-0 animate-in rounded-[24px] bg-hero p-5 ring-1 ring-white/5 dark:neon-soft text-hero-foreground fade-in slide-in-from-bottom-2 fill-mode-both duration-500 sm:p-6"
       >
         <h2 className="mb-4 text-[26px] font-semibold leading-tight tracking-[-0.02em] sm:text-[30px]">What do you want to accomplish?</h2>
         <HomeLauncher examples={EXAMPLES} />

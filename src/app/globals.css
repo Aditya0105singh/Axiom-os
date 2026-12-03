@@ -132,57 +132,75 @@
 }
 
 .dark {
-  --backdrop: #0a0b0a;
-  --background: #101110;
-  --foreground: #f4f4f0;
-  --card: #181a19;
-  --card-foreground: #f4f4f0;
-  --surface-row: #232522;
-  --popover: #232522;
-  --popover-foreground: #f4f4f0;
-  --primary: #f4f4f0;
-  --primary-foreground: #171717;
+  /* Near-black graphite surfaces, one step apart, with the lime brand as the primary action colour. */
+  --backdrop: #050605;
+  --background: #0b0c0b;
+  --foreground: #f2f3ee;
+  --card: #131512;
+  --card-foreground: #f2f3ee;
+  --surface-row: #171916;
+  --popover: #181a17;
+  --popover-foreground: #f2f3ee;
+  --primary: #c4e86b;
+  --primary-foreground: #10130a;
   --brand: #c4e86b;
-  --brand-foreground: #171717;
-  --brand-soft: #283016;
-  --brand-ink: #c4e86b;
-  --secondary: #232522;
-  --secondary-foreground: #f4f4f0;
-  --muted: #232522;
-  --muted-foreground: #92968d;
-  --secondary-text: #b4b8b0;
-  --accent: #232522;
-  --accent-foreground: #f4f4f0;
-  --destructive: #ffaaa4;
-  --border: #343731;
-  --input: #686c64;
+  --brand-foreground: #10130a;
+  --brand-soft: #1f2812;
+  --brand-ink: #cdf07a;
+  --secondary: #1c1f1b;
+  --secondary-foreground: #f2f3ee;
+  --muted: #1c1f1b;
+  --muted-foreground: #9a9e95;
+  --secondary-text: #b8bcb3;
+  --accent: #1c1f1b;
+  --accent-foreground: #f2f3ee;
+  --destructive: #ff9f98;
+  --border: #272a25;
+  --input: #5f645b;
   --ring: #c4e86b;
-  --success: #a3d9a5;
-  --success-soft: #183322;
+  --success: #9fe0a7;
+  --success-soft: #13291a;
   --warning: #f5c76a;
-  --warning-soft: #382b15;
-  --danger-soft: #3a2020;
+  --warning-soft: #2e2412;
+  --danger-soft: #331b1b;
   --info: #a8c7ff;
-  --info-soft: #1d2a44;
-  --hero: #232522;
+  --info-soft: #17233a;
+  --hero: #0f110e;
   --hero-foreground: #ffffff;
-  --hero-muted: #a6aaa2;
-  --hero-panel: #2c2f2b;
-  --hero-accent: #c4e86b;
-  --chart-1: #f4f4f0;
+  --hero-muted: #a3a79e;
+  --hero-panel: #1a1d18;
+  --hero-accent: #cdf07a;
+  --chart-1: #f2f3ee;
   --chart-2: #c4e86b;
-  --chart-3: #a3d9a5;
+  --chart-3: #9fe0a7;
   --chart-4: #f5c76a;
-  --chart-5: #6b6f67;
-  --sidebar: #141514;
-  --sidebar-foreground: #b4b8b0;
-  --sidebar-primary: #f4f4f0;
-  --sidebar-primary-foreground: #171717;
-  --sidebar-accent: #232522;
-  --sidebar-accent-foreground: #f4f4f0;
-  --sidebar-border: #232522;
+  --chart-5: #62665d;
+  --sidebar: #0e0f0d;
+  --sidebar-foreground: #b8bcb3;
+  --sidebar-primary: #c4e86b;
+  --sidebar-primary-foreground: #10130a;
+  --sidebar-accent: #1a1d18;
+  --sidebar-accent-foreground: #f2f3ee;
+  --sidebar-border: #1d201b;
   --sidebar-ring: #c4e86b;
-  --canvas-dot: #2e312c;
+  --canvas-dot: #262924;
+}
+
+/* Neon lime accents: used sparingly for the brand moments (primary action, live state, active nav, hero). */
+@utility neon-glow {
+  box-shadow: 0 0 0 1px rgb(196 232 107 / 0.45), 0 0 22px -4px rgb(196 232 107 / 0.55);
+}
+@utility neon-soft {
+  box-shadow: 0 0 0 1px rgb(196 232 107 / 0.18), 0 12px 40px -18px rgb(196 232 107 / 0.35);
+}
+@utility neon-text {
+  text-shadow: 0 0 22px rgb(196 232 107 / 0.45);
+}
+@utility neon-dot {
+  box-shadow: 0 0 0 3px rgb(196 232 107 / 0.18), 0 0 10px 1px rgb(196 232 107 / 0.7);
+}
+@utility hero-glow {
+  background-image: radial-gradient(120% 80% at 100% 0%, rgb(196 232 107 / 0.16), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgb(196 232 107 / 0.07), transparent 60%);
 }
 
 @layer base {

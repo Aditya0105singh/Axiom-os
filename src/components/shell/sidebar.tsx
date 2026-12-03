@@ -68,7 +68,7 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
       "relative flex items-center rounded-[11px] transition-colors",
       expanded ? "h-8 w-full gap-3 px-2.5 text-[13px] font-medium" : "size-10 justify-center",
       "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-      active && "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-0.5 before:w-0.5 before:rounded-full before:bg-brand",
+      active && "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-0.5 before:w-[3px] before:rounded-full before:bg-brand before:shadow-[0_0_10px_1px_rgba(196,232,107,0.75)]",
     );
 
   return (
@@ -150,7 +150,7 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
         <Tooltip>
           <TooltipTrigger asChild>
             <p tabIndex={0} className="mt-2 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11.5px] text-muted-foreground">
-              <span className={cn("size-2 shrink-0 rounded-full", engine.paused ? "bg-warning" : engine.gateway.mode === "off" ? "bg-success" : "bg-destructive")} aria-hidden />
+              <span className={cn("size-2 shrink-0 rounded-full", engine.paused ? "bg-warning" : engine.gateway.mode === "off" ? "animate-pulse bg-brand neon-dot" : "bg-destructive")} aria-hidden />
               <span className="min-w-0 truncate">
                 {engine.paused ? "Writes paused" : engine.gateway.mode === "off" ? "Engine running" : "Gateway fault injected"}
               </span>

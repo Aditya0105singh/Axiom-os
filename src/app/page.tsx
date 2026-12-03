@@ -141,7 +141,7 @@ export default async function Landing() {
               <h1 className="text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[64px]">
                 Stop navigating.
                 <br />
-                <span className="text-muted-foreground">Start accomplishing.</span>
+                <span className="text-brand-ink dark:neon-text">Start accomplishing.</span>
               </h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed">
                 Tell the website what you want to do. AXIOM finds the steps, checks your permissions, performs the task and verifies the result.
@@ -166,7 +166,7 @@ export default async function Landing() {
                   <TabsContent key={e.id} value={e.id} className="space-y-2.5">
                     <div className="rounded-[18px] bg-hero p-5 text-hero-foreground">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-hero-muted">You type</p>
-                      <p className="mt-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] text-[#171717]">&ldquo;{e.text}&rdquo;</p>
+                      <p className="mt-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] text-[#171717] dark:bg-[#171a15] dark:text-foreground dark:ring-1 dark:ring-brand/25">&ldquo;{e.text}&rdquo;</p>
                       {e.id === "payments" && (
                         <dl className="mt-4 grid grid-cols-3 gap-3">
                           {[
