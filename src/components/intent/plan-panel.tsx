@@ -130,7 +130,7 @@ export function PlanPanel({ plan, run, running, onRun, compact = false }: { plan
   return (
     <section data-req="②③ Actions → shortest workflow" className="rounded-[20px] bg-card">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[min(100%,16rem)]">
           <h2 className="text-sm font-medium">{compact ? "Execution log" : plan.ok ? "Planned workflow" : "Partial plan"}</h2>
           <p className="text-xs text-muted-foreground" title={`${COST_TIP} ${STATES_TIP}`}>
             {plan.steps.length} step{plan.steps.length === 1 ? "" : "s"} · {writes ? `${writes} ${writes === 1 ? "changes" : "change"} data` : "read-only"}

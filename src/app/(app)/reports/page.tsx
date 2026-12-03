@@ -57,7 +57,7 @@ export default async function ReportsPage() {
             return (
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <FileText className="size-4 text-muted-foreground" aria-hidden />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-[min(100%,16rem)]">
                   <p className="flex flex-wrap items-center gap-2">
                     <Link href={`/reports/${r.id}`} className="font-medium hover:underline">
                       {r.title}

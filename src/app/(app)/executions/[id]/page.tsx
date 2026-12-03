@@ -37,7 +37,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
     alternatives: ((d.plan.alternatives as { alternatives?: unknown[] })?.alternatives ?? []) as never,
     pruned: ((d.plan.alternatives as { pruned?: unknown[] })?.pruned ?? []) as never,
   };
-  const graphRun = { steps: d.steps.map((s) => ({ capability: s.capability, status: s.status, output: (s.output as { data?: unknown } | null)?.data ?? null })) };
+  const graphRun = { steps: d.steps.map((s) => ({ capability: s.capability, status: s.status, output: (s.output as { data?: unknown } | null)?.data ?? null, verification: (s.output as { verification?: { passed: boolean } } | null)?.verification ?? null })) };
 
   return (
     <div className="w-full">

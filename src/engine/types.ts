@@ -107,6 +107,11 @@ export type PlanResult =
       pruned: PrunedAction[];
       /** Requirements no permitted sequence can satisfy, with the reason. */
       unmet: { label: string; reason: string }[];
+      /**
+       * The search stopped at its state budget before finding a complete plan. That is "not found within the
+       * budget", not "proven unreachable"; the unmet list says so instead of blaming a missing capability.
+       */
+      budgetExhausted?: boolean;
     };
 
 export type Actor = { id: string; role: Role; name: string };

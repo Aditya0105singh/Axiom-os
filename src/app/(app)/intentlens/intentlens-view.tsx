@@ -54,7 +54,7 @@ export function IntentLensView({ data, baseline, role, recent }: { data: StudioD
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[min(100%,24rem)]">
           <p className="text-xs font-medium text-muted-foreground">IntentLens · what would AXIOM do if…</p>
           <h1 className="mt-0.5 text-lg font-semibold leading-snug">{data.objective}</h1>
           <p className="mt-1 text-[11.5px] text-muted-foreground">

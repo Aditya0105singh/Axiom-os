@@ -52,7 +52,7 @@ export default async function TasksPage({ searchParams }: { searchParams: RawSea
           <ul className="divide-y">
             {rows.map((t) => (
               <li key={t.id} className="flex flex-wrap items-start gap-3 px-4 py-3 text-sm">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-[min(100%,16rem)]">
                   <p className="font-medium">{t.title}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {t.kind.replace("_", " ")} · for {ROLE_LABEL[t.assigneeRole as Role] ?? t.assigneeRole} · by {t.creator} · {formatRelative(t.createdAt)}

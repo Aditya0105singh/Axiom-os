@@ -8,7 +8,8 @@ const factsOf = (m: number) => FACTS.filter((f) => (m & BIT.get(f)!) !== 0);
 
 type Node = { state: number; cost: number; path: CapabilityMeta[] };
 
-const MAX_EXPANSIONS = 5000;
+/** State-expansion budget per search. The modelled state space is far smaller (see the reference-solver test). */
+export const MAX_EXPANSIONS = 5000;
 const MAX_ALTERNATIVES = 3;
 
 /** Facts that could matter for this goal: goal facts plus, transitively, the preconditions of their producers. */
@@ -76,13 +77,13 @@ class Heap {
 }
 
 /** Uniform-cost search over abstract fact states. Returns goal-reaching paths in cost order. */
-function search(goal: Goal, start: number, actions: CapabilityMeta[], limit: number) {
+function search(goal: Goal, start: number, actions: CapabilityMeta[], limit: number, budget = MAX_EXPANSIONS) {
   const heap = new Heap();
   heap.push({ state: start, cost: 0, path: [] });
   const best = new Map<number, number>();
   const found: Node[] = [];
   let expanded = 0;
-  while (heap.size && expanded < MAX_EXPANSIONS) {
+  while (heap.size && expanded < budget) {
     const n = heap.pop()!;
     if ((best.get(n.state) ?? Infinity) < n.cost) continue;
     if (satisfied(goal, n.state)) {
@@ -104,7 +105,8 @@ function search(goal: Goal, start: number, actions: CapabilityMeta[], limit: num
       }
     }
   }
-  return { found, expanded };
+  // Stopped with work left and nothing found: the budget ran out, which proves nothing about reachability.
+  return { found, expanded, exhausted: expanded >= budget && heap.size > 0 && found.length === 0 };
 }
 
 /**
@@ -160,7 +162,7 @@ export function plan(
   actor: Actor,
   initial: Fact[] = [],
   pool: CapabilityMeta[] = CAPABILITIES,
-  opts: { unavailable?: { capability: string; reason: string }[] } = {},
+  opts: { unavailable?: { capability: string; reason: string }[]; maxExpansions?: number } = {},
 ): PlanResult {
   const pruned: PrunedAction[] = [];
   // Scenario constraints (IntentLens): capabilities that exist but can't be used under the hypothetical conditions.
@@ -183,7 +185,8 @@ export function plan(
   }
 
   const start = mask(initial);
-  const { found, expanded } = search(goal, start, candidates, MAX_ALTERNATIVES + 1);
+  const budget = opts.maxExpansions ?? MAX_EXPANSIONS;
+  const { found, expanded, exhausted } = search(goal, start, candidates, MAX_ALTERNATIVES + 1, budget);
 
   if (found.length) {
     const [best, ...rest] = found;
@@ -247,7 +250,11 @@ export function plan(
     });
     return false;
   });
-  const partial = reachable.length ? search({ requirements: reachable }, start, candidates, 1) : { found: [], expanded: 0 };
+  if (exhausted && unmet.length === 0) {
+    // Every requirement is reachable by fixpoint, yet the search ran out of budget first.
+    unmet.push({ label: "Complete workflow", reason: `Search stopped at its budget of ${budget.toLocaleString("en-IN")} states before finding a plan; the objective is not proven unreachable` });
+  }
+  const partial = reachable.length && !exhausted ? search({ requirements: reachable }, start, candidates, 1, budget) : { found: [], expanded: 0 };
   const p = partial.found[0];
   return {
     ok: false,
@@ -259,5 +266,6 @@ export function plan(
     alternatives: [],
     pruned,
     unmet,
+    ...(exhausted ? { budgetExhausted: true } : {}),
   };
 }
