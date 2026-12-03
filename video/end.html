@@ -8,7 +8,7 @@ html,body{margin:0;height:100%;background:#f7f7f4;color:#171717;font-family:Geis
 h1{margin:34px 0 0;font-weight:600;font-size:76px;letter-spacing:-.03em;opacity:0;animation:in .9s .35s cubic-bezier(.2,.7,.2,1) forwards}
 h1 span{font-weight:400;color:#8a8a84}
 p{margin:14px 0 0;font-size:28px;color:#55554f;opacity:0;animation:in .9s .6s cubic-bezier(.2,.7,.2,1) forwards}
-.meta{position:absolute;bottom:150px;left:0;right:0;display:flex;justify-content:center;gap:14px;font:500 15px/1 Geist,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#6b6b66;opacity:0;animation:in .9s 1s ease forwards}
+.meta{position:absolute;bottom:96px;left:0;right:0;display:flex;justify-content:center;gap:14px;font:500 15px/1 Geist,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#6b6b66;opacity:0;animation:in .9s 1s ease forwards}
 .meta b{width:6px;height:6px;border-radius:50%;background:#9fc24a;align-self:center}
 @keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .q{margin:30px 0 0;font-size:40px;font-weight:600;letter-spacing:-.02em;text-align:center;line-height:1.25;opacity:0;animation:in .9s .2s cubic-bezier(.2,.7,.2,1) forwards}
@@ -17,8 +17,24 @@ p{margin:14px 0 0;font-size:28px;color:#55554f;opacity:0;animation:in .9s .6s cu
 .links dt{color:#8a8a84;font-weight:500;text-align:right}
 .links dd{margin:0;font-weight:500}
 .small{width:72px;height:72px;opacity:0;animation:in .9s 0s ease forwards}
+.grid{display:grid;grid-template-columns:auto auto;gap:64px;align-items:center;margin-top:40px;opacity:0;animation:in .9s .5s ease forwards}
+.k{font-size:15px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#7a9a2e}
+.t{margin:12px 0 0;font-size:56px;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:14px;font-size:22px;font-weight:500}
+ul li{display:flex;align-items:center;gap:12px}
+ul li:before{content:"";width:8px;height:8px;border-radius:50%;background:#9fc24a;box-shadow:0 0 0 3px rgba(159,194,74,.2)}
+.url{margin-top:26px;font-size:26px;font-weight:600}
+.src{margin-top:6px;font-size:17px;color:#6b6b66}
+.qr{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px;border-radius:20px;background:#fff;box-shadow:0 10px 40px -16px rgba(0,0,0,.25);font-size:14px;color:#6b6b66}
+.qr svg{display:block}
 </style></head>
-<body><div class="wrap"><svg class="small" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#171717"/><polygon points="16,62 50,79 50,87 16,70" fill="#a3a39c"/><polygon points="50,79 84,62 84,70 50,87" fill="#6b6b66"/><polygon points="50,45 84,62 50,79 16,62" fill="#f2f2ee"/><polygon points="25,47 50,59.5 50,67.5 25,55" fill="#a3a39c"/><polygon points="50,59.5 75,47 75,55 50,67.5" fill="#6b6b66"/><polygon points="50,34.5 75,47 50,59.5 25,47" fill="#f2f2ee"/><polygon points="34,32 50,40 50,48 34,40" fill="#9fc24a"/><polygon points="50,40 66,32 66,40 50,48" fill="#7a9a2e"/><polygon points="50,24 66,32 50,40 34,32" fill="#c4e86b"/></svg>
-<div class="q">Users shouldn't have to learn how websites work.<br><span>Websites should understand what users want.</span></div>
-<dl class="links"><dt>Live demo</dt><dd>axiom-os-one.vercel.app</dd><dt>Guided demo</dt><dd>Help (?) · Start guided demo</dd><dt>Source</dt><dd>github.com/Aditya0105singh/Axiom-os</dd></dl></div>
+<body><div class="wrap">
+<svg class="small" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#171717"/><polygon points="16,62 50,79 50,87 16,70" fill="#a3a39c"/><polygon points="50,79 84,62 84,70 50,87" fill="#6b6b66"/><polygon points="50,45 84,62 50,79 16,62" fill="#f2f2ee"/><polygon points="25,47 50,59.5 50,67.5 25,55" fill="#a3a39c"/><polygon points="50,59.5 75,47 75,55 50,67.5" fill="#6b6b66"/><polygon points="50,34.5 75,47 50,59.5 25,47" fill="#f2f2ee"/><polygon points="34,32 50,40 50,48 34,40" fill="#9fc24a"/><polygon points="50,40 66,32 66,40 50,48" fill="#7a9a2e"/><polygon points="50,24 66,32 50,40 34,32" fill="#c4e86b"/></svg>
+<div class="q" style="margin-top:26px"><div class="k">Don't just watch the demo</div><div class="t">Challenge AXIOM yourself.</div></div>
+<div class="grid">
+<div><ul><li>Enter your own objective</li><li>Change the conditions in IntentLens</li><li>Challenge its permissions</li><li>Verify every result</li></ul>
+<div class="url">axiom-os-one.vercel.app</div><div class="src">Guided demo on the home page · source: github.com/Aditya0105singh/Axiom-os</div></div>
+<div class="qr"><svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 33 33" class="segno"><g><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#171717" d="M2 2.5h7m2 0h3m1 0h2m1 0h4m2 0h7m-29 1h1m5 0h1m1 0h1m2 0h1m4 0h2m2 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m2 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m4 0h5m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m4 0h6m2 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m3 0h1m6 0h3m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-20 1h1m3 0h1m3 0h1m2 0h1m-20 1h3m1 0h2m2 0h1m1 0h1m4 0h3m7 0h2m-27 1h2m1 0h1m5 0h4m1 0h1m1 0h10m1 0h1m-29 1h2m1 0h1m2 0h2m2 0h3m1 0h1m1 0h1m1 0h1m3 0h4m1 0h1m-27 1h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h1m4 0h3m2 0h1m4 0h1m-29 1h2m3 0h2m2 0h1m2 0h1m4 0h1m2 0h2m1 0h1m2 0h3m-28 1h1m1 0h1m3 0h2m2 0h2m1 0h2m1 0h1m1 0h1m2 0h2m1 0h2m1 0h1m-27 1h1m2 0h3m2 0h1m1 0h1m3 0h1m2 0h7m1 0h2m-28 1h2m1 0h1m4 0h1m2 0h3m9 0h2m-26 1h5m1 0h1m1 0h3m3 0h2m2 0h1m1 0h2m2 0h2m1 0h2m-28 1h5m3 0h4m1 0h1m1 0h3m1 0h2m1 0h1m2 0h1m-27 1h1m5 0h2m4 0h1m2 0h1m4 0h1m1 0h1m3 0h1m-23 1h1m3 0h6m3 0h6m1 0h5m-28 1h2m2 0h6m1 0h1m4 0h1m1 0h9m-20 1h1m2 0h1m2 0h1m1 0h1m1 0h1m1 0h1m3 0h2m1 0h2m-29 1h7m5 0h1m3 0h2m1 0h2m1 0h1m1 0h1m1 0h1m-27 1h1m5 0h1m1 0h3m2 0h3m4 0h1m3 0h1m2 0h1m-28 1h1m1 0h3m1 0h1m10 0h1m2 0h8m-28 1h1m1 0h3m1 0h1m1 0h1m1 0h4m4 0h2m4 0h4m-28 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h1m1 0h1m2 0h1m4 0h1m-29 1h1m5 0h1m1 0h1m1 0h1m2 0h3m4 0h2m2 0h1m2 0h1m-28 1h7m11 0h3m1 0h2m3 0h1"/></g></svg>
+<span>Scan to open the live app</span></div>
+</div></div>
 <div class="meta"><span>AXIOM OS</span><b></b><span>SNH-WD-05 · WebIntentOS</span><b></b><span>Solo entry · SNH'26</span></div></body></html>

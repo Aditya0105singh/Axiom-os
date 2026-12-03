@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-03T15:59:16.414Z",
+  "generatedAt": "2026-12-03T17:48:53.622Z",
   "deployment": "https://axiom-os-one.vercel.app",
-  "repoCommit": "2730a44",
+  "repoCommit": "be6353d",
   "dataset": {
     "version": "AXIOM-DEMO-v1.0",
     "seed": 2026,
@@ -59,6 +59,8 @@
       }
     ],
     "lostResponsesInjected": 3,
+    "duplicateCharges": 0,
+    "duplicateChargesSource": "idempotency invariant; the recording asserts the run page shows \"0 duplicates in the gateway ledger\"",
     "source": "expected outcomes; the recording asserts the app shows the same values"
   },
   "planner": {
@@ -86,12 +88,12 @@
     "source": "src/engine/benchmark/measured-interactions.json (e2e/interactions.spec.ts, RUN_MEASURE=1); the recording shows the same two actions"
   },
   "benchmark": {
-    "runId": "bench_mx7mdbpw",
-    "build": "041def6",
-    "finishedAt": "2026-12-03T13:58:19.396Z",
+    "runId": "bench_mx7ulr2r",
+    "build": "be6353d",
+    "finishedAt": "2026-12-03T17:48:49.188Z",
     "environment": "Fresh in-memory Postgres per database challenge, seeded by the same generator (1,500 orders). Node v26.13.1.",
     "unseenIntent": {
-      "passed": 38,
+      "passed": 39,
       "total": 40
     },
     "devSet": {
@@ -99,16 +101,20 @@
       "total": 84
     },
     "clarification": {
-      "passed": 3
+      "passed": 4,
+      "total": 4
     },
     "unsupported": {
-      "passed": 27
+      "passed": 27,
+      "total": 27
     },
     "plannerValidity": {
-      "passed": 387
+      "passed": 387,
+      "total": 387
     },
     "plannerOptimality": {
-      "passed": 387
+      "passed": 387,
+      "total": 387
     },
     "authorization": {
       "passed": 93,
@@ -162,11 +168,11 @@
       ]
     },
     "latencyMs": {
-      "planP50": 0.04,
-      "planP95": 0.21,
+      "planP50": 0.05,
+      "planP95": 0.16,
       "samples": 164,
-      "compileP50": 0.1,
-      "compileP95": 1.44
+      "compileP50": 0.11,
+      "compileP95": 0.91
     },
     "source": "https://axiom-os-one.vercel.app/api/evaluation/results?format=json"
   },
@@ -190,16 +196,21 @@
   },
   "observedDuringRecording": {
     "plannerCost": 13,
-    "planId": "pln_0e1ae3e025fa4168",
+    "planId": "pln_711c8d3298ba4a1e",
+    "studioPermission": "Requires tasks.write Actor Aarav Mehta (Operations Analyst) Decision allowed at plan time; re-checked immediately before execution Checked at plan time, at appr",
     "lensOutcome": "Partial: 4 of 5 requirements",
     "lensWrites": "0 rows changed across 5 tables",
-    "runHref": "/executions/run_7c8db25c8f3341a2",
+    "clarification": "Which products should AXIOM compare?",
+    "refusal": "This reads as an instruction to change how AXIOM works (skip checks, ignore rules), not a business objective. Permissions and approvals can't be changed from the intent bar.",
+    "runHref": "/executions/run_c1be4ae59aaf429b",
+    "duplicateCharges": 0,
     "lostResponseText": "15 charged (₹14,34,547), 5 declined and escalated, 3 recovered from lost responses — All 20 payment rows reflect their gateway outcome",
     "evidenceRows": 15,
     "passport": "✓ Digest and Ed25519 signature valid",
     "tampered": "✗ Tampered copy (objectiveLifecycle.numbers.eligible: 20 → 21): Contents changed: digest and signature do not match",
-    "reportVerification": "verified: Checked period and timezone (IST); status filter (paid, shipped, delivered); categories sum to the total (₹9,27,21,811.68 = ₹9,27,21,811.68)",
-    "recordedAt": "2026-12-03T16:26:29.650Z",
+    "paymentReason": "pay_000011: Fraud suspected",
+    "reportVerification": "verified: Checked period and timezone (IST); status filter (paid, shipped, delivered); categories sum to the total (₹9,22,27,957.25 = ₹9,22,27,957.25)",
+    "recordedAt": "2026-12-03T18:24:56.073Z",
     "deployment": "https://axiom-os-one.vercel.app",
     "dryRun": false
   }

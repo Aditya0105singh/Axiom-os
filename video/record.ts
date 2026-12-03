@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { chunk } from "./captions";
 import { SCENES, VOICE, observed, type Scene } from "./scenes";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -27,10 +28,16 @@ const DRY = !!process.env.DRY; // walk the scenes and run every assertion, witho
 
 const only = process.argv.slice(2);
 const scenes = only.length ? SCENES.filter((s) => only.includes(s.id)) : SCENES;
+const scenesToRun = scenes;
 
 // ---------- narration ----------
 type Line = { id: string; say: string; text: string };
 const lines: Line[] = scenes.flatMap((s) => s.lines.map((l, i) => ({ id: `${s.id}-${i}`, say: l.say ?? l.text, text: l.text })));
+// A missing manifest value must stop the recording, never reach a caption or the narrator.
+for (const l of lines) {
+  const bad = /\b(undefined|null|NaN)\b|\[object |\$\{/.exec(`${l.text} ${l.say}`);
+  if (bad) throw new Error(`${l.id}: placeholder "${bad[0]}" in narration: ${l.text}`);
+}
 const audioDir = path.join(OUT, "audio");
 mkdirSync(audioDir, { recursive: true });
 const hashFile = path.join(audioDir, "hashes.json");
@@ -80,6 +87,8 @@ async function startCapture(page: Page, dir: string) {
 }
 
 // ---------- helpers given to scenes ----------
+type Item = { value: string; label: string; accent?: boolean };
+export type Card = { kicker: string; title?: string; items?: Item[]; cols?: { head?: string; accent?: boolean; items: Item[] }[]; body?: string; foot?: string; note?: string; wide?: boolean; full?: boolean };
 export type Ctx = {
   page: Page;
   /** Wait until `sec` seconds into the current narration line. */
@@ -89,7 +98,11 @@ export type Ctx = {
   type: (text: string) => Promise<void>;
   zoom: (target: Locator | null, scale?: number) => Promise<void>;
   chip: (text: string) => Promise<void>;
-  card: (card: { kicker: string; items?: { value: string; label: string; accent?: boolean }[]; body?: string; foot?: string; wide?: boolean } | null) => Promise<void>;
+  card: (card: Card | null) => Promise<void>;
+  /** Highlight a stage of the objective lifecycle indicator (Understand … Audit); -1 hides it. */
+  stage: (i: number) => Promise<void>;
+  /** Show a keyboard shortcut hint ("Ctrl K"); "" hides it. */
+  key: (keys: string) => Promise<void>;
   line: (i: number) => Promise<void>;
 };
 
@@ -99,7 +112,7 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 async function recordScene(page: Page, scene: Scene) {
   const dir = path.join(OUT, "frames", scene.id);
   await scene.setup?.(page, BASE_URL);
-  await page.evaluate(() => (window as unknown as { __axv?: { set: (p: object) => void } }).__axv?.set({ cap: "", card: null }));
+  await page.evaluate(() => (window as unknown as { __axv?: { set: (p: object) => void } }).__axv?.set({ cap: "", card: null, key: "" }));
   const cap = DRY ? { t0: Date.now() / 1000, stop: async () => [] as Frame[] } : await startCapture(page, dir);
   const events: { id: string; start: number; dur: number }[] = [];
   let lineStart = 0;
@@ -150,7 +163,7 @@ async function recordScene(page: Page, scene: Scene) {
     type: async (text) => {
       for (const ch of text) {
         await page.keyboard.type(ch);
-        await sleep(38 + Math.random() * 30);
+        await sleep(22 + Math.random() * 18);
       }
     },
     zoom: async (target, scale = 1.25) => {
@@ -162,6 +175,8 @@ async function recordScene(page: Page, scene: Scene) {
     },
     chip: (text) => set({ chip: text }) as Promise<void>,
     card: (c) => set({ card: c }) as Promise<void>,
+    stage: (i) => set({ stage: i }) as Promise<void>,
+    key: (k) => set({ key: k }) as Promise<void>,
     line: async (i) => {
       const l = scene.lines[i];
       const id = `${scene.id}-${i}`;
@@ -205,25 +220,6 @@ ${text}`);
   return { frames, events, duration: end, t0: cap.t0 };
 }
 
-function chunk(text: string): string[] {
-  const parts = text.match(/[^.!?]+[.!?]+["”]?|[^.!?]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
-  const out: string[] = [];
-  for (const p of parts) {
-    if (p.length <= 96) out.push(p);
-    else {
-      const words = p.split(" ");
-      let cur = "";
-      for (const w of words) {
-        if ((cur + " " + w).trim().length > 84 && cur) {
-          out.push(cur);
-          cur = w;
-        } else cur = (cur + " " + w).trim();
-      }
-      if (cur) out.push(cur);
-    }
-  }
-  return out;
-}
 
 function srtTime(s: number) {
   const ms = Math.round(s * 1000);
@@ -259,7 +255,7 @@ function encodeScene(id: string, r: Awaited<ReturnType<typeof recordScene>>) {
   args.push(
     "-filter_complex", `[0:v]scale=1920:1080:flags=lanczos:in_range=full:out_range=tv,fps=${FPS},format=yuv420p[v];${mix}`,
     "-map", "[v]", "-map", "[aout]", "-t", r.duration.toFixed(3),
-    "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-threads", "2", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", String(FPS),
+    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-threads", "2", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", String(FPS),
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
     path.join(dir, `${id}.mp4`),
   );
@@ -268,6 +264,7 @@ function encodeScene(id: string, r: Awaited<ReturnType<typeof recordScene>>) {
 }
 
 async function main() {
+  if (process.env.ASSEMBLE) return assemble();
   const browser = await chromium.launch({ channel: process.env.PW_CHANNEL ?? "msedge", headless: process.env.HEADED ? false : true });
   const context = await browser.newContext({ baseURL: BASE_URL, viewport: { width: 1536, height: 864 }, deviceScaleFactor: 1.25, colorScheme: "light", locale: "en-IN", timezoneId: "Asia/Kolkata" });
   await context.addInitScript({ path: path.join(__dirname, "overlay.js") });
@@ -295,11 +292,29 @@ async function main() {
   manifest.observedDuringRecording = { ...manifest.observedDuringRecording, ...observed, recordedAt: new Date().toISOString(), deployment: BASE_URL, dryRun: DRY };
   writeFileSync(mf, JSON.stringify(manifest, null, 2) + "\n");
   if (DRY) return void console.log("Dry run passed.");
+  join(timeline, offset);
+}
 
+/**
+ * ASSEMBLE=1: rebuild the final video and captions from the encoded scenes in video/out/scenes (each saved with its
+ * line timings), without recording. Used after re-recording a single scene.
+ */
+function assemble() {
+  let offset = 0;
+  const timeline: { scene: string; offset: number; events: { id: string; start: number; dur: number }[]; duration: number }[] = [];
+  for (const s of SCENES) {
+    const r = JSON.parse(readFileSync(path.join(OUT, "scenes", `${s.id}.json`), "utf8"));
+    timeline.push({ scene: s.id, offset, events: r.events, duration: r.duration });
+    offset += r.duration;
+  }
+  join(timeline, offset, SCENES, "AXIOM_OS_SNH_WD_05_Final_Demo.mp4");
+}
+
+function join(timeline: { scene: string; offset: number; events: { id: string; start: number; dur: number }[]; duration: number }[], offset: number, scenes = scenesToRun, forced?: string) {
   // Join scenes (same codecs) and write captions.srt from the logged line times.
   const concat = path.join(OUT, "scenes", "list.txt");
   writeFileSync(concat, scenes.map((s) => `file '${path.join(OUT, "scenes", `${s.id}.mp4`).replace(/\\/g, "/")}'`).join("\n"));
-  const name = process.env.OUT_NAME ?? (only.length ? `sample-${only.join("-")}.mp4` : "AXIOM_OS_SNH_WD_05_Final_Demo.mp4");
+  const name = forced ?? process.env.OUT_NAME ?? (only.length ? `sample-${only.join("-")}.mp4` : "AXIOM_OS_SNH_WD_05_Final_Demo.mp4");
   const final = path.join(OUT, name);
   execFileSync(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", concat, "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", final], { stdio: "inherit" });
 

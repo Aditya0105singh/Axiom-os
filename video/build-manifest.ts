@@ -59,7 +59,11 @@ async function main() {
   await browser.close();
 
   const e = expectedOutcomes(new Date());
-  const cat = (id: string) => bench.categories.find((c: { id: string }) => c.id === id);
+  const cat = (id: string) => {
+    const c = bench.categories.find((c: { id: string }) => c.id === id);
+    if (!c) throw new Error(`benchmark category ${id} missing`);
+    return { ...c, total: c.total ?? c.n };
+  };
   const set = (id: string) => bench.intents.find((c: { set: string }) => c.set === id);
   const orders = measured.tasks.find((t) => t.id === "orders")!;
   let commit = "unknown";
@@ -92,6 +96,8 @@ async function main() {
       reviewTasks: e.reviewTasks,
       byCause: e.byCode,
       lostResponsesInjected: 3,
+      duplicateCharges: 0,
+      duplicateChargesSource: "idempotency invariant; the recording asserts the run page shows \"0 duplicates in the gateway ledger\"",
       source: "expected outcomes; the recording asserts the app shows the same values",
     },
     planner: { objective: TOUR_OBJECTIVE, role: "Operations Analyst", ...analystPlan, source: `read from ${BASE_URL}/workspace as a fresh visitor` },
@@ -116,7 +122,7 @@ async function main() {
       unsupported: { passed: cat("unsupported").passed, total: cat("unsupported").total },
       plannerValidity: { passed: cat("planner_valid").passed, total: cat("planner_valid").total },
       plannerOptimality: { passed: cat("planner_optimal").passed, total: cat("planner_optimal").total },
-      authorization: { passed: cat("authorization").passed, total: cat("authorization").total ?? cat("authorization").n, note: "role matrix plus forged-plan checks; the Evaluation Lab tile the video shows" },
+      authorization: { passed: cat("authorization").passed, total: cat("authorization").total, note: "role matrix plus forged-plan checks; the Evaluation Lab tile the video shows" },
       permissions: bench.permissions,
       challenges: { passed: bench.challenges.filter((c: { passed: boolean }) => c.passed).length, total: bench.challenges.length, list: bench.challenges.map((c: { title: string; passed: boolean }) => ({ title: c.title, passed: c.passed })) },
       latencyMs: bench.latency,
