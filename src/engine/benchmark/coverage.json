@@ -1,7 +1,108 @@
 {
-  "recordedAt": null,
-  "commit": null,
-  "environment": null,
-  "suites": null,
-  "requirements": []
+  "recordedAt": "2026-12-03T05:08:20.179Z",
+  "commit": "7fe8c3c",
+  "environment": "http://localhost:3000",
+  "suites": {
+    "vitest": {
+      "total": 195,
+      "passed": 195
+    },
+    "playwright": {
+      "total": 9,
+      "passed": 9
+    }
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "tests": 41,
+      "passed": 41,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R1a",
+      "tests": 3,
+      "passed": 3,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R2",
+      "tests": 15,
+      "passed": 15,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R3",
+      "tests": 10,
+      "passed": 10,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R4",
+      "tests": 21,
+      "passed": 21,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R4a",
+      "tests": 8,
+      "passed": 8,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R5",
+      "tests": 12,
+      "passed": 12,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R6",
+      "tests": 14,
+      "passed": 14,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R7",
+      "tests": 19,
+      "passed": 19,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R8",
+      "tests": 8,
+      "passed": 8,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R9",
+      "tests": 15,
+      "passed": 15,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R10",
+      "tests": 2,
+      "passed": 2,
+      "verified": true,
+      "failing": []
+    },
+    {
+      "id": "R11",
+      "tests": 1,
+      "passed": 1,
+      "verified": true,
+      "failing": []
+    }
+  ]
 }
