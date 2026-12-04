@@ -101,7 +101,7 @@ export default async function OverviewPage() {
 
   const series = o.series;
   const metrics = [
-    { label: "Revenue · 24h", value: formatINR(k.revenueToday), delta: k.revenueTodayDelta, hint: "vs previous 24 h", spark: series.map((s) => s.revenue), href: "/orders?range=24h" },
+    { label: "Revenue · 24h", value: formatINR(k.revenueToday), delta: null, hint: "paid, shipped and delivered orders", spark: series.map((s) => s.revenue), href: "/orders?range=24h" },
     { label: "Orders · 24h", value: formatNumber(k.ordersToday), delta: null, hint: `${formatCompactINR(k.revenue7d)} revenue in 7 days`, spark: series.map((s) => s.orders), href: "/orders?range=24h" },
     { label: "Failed payments · 24h", value: formatNumber(k.failedToday), delta: null, hint: `${formatCompactINR(k.failedTodayAmount)} at risk`, spark: series.map((s) => s.failed), href: "/payments?status=failed&range=24h", tone: "danger" as const },
     { label: "Stock exceptions", value: formatNumber(k.shortages), delta: null, hint: "short against paid orders", spark: [], href: "/products?stock=short", tone: k.shortages ? ("warning" as const) : undefined },
