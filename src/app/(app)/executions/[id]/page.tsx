@@ -149,7 +149,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
               </details>
             </div>
             <footer className="flex flex-wrap items-center gap-3 border-t px-4 py-2.5 text-xs">
-              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={`sha256 ${passport.integrity.digest} · signed ${passport.integrity.signature.algorithm} (${passport.integrity.signature.keyId})`}>
+              <span className="min-w-[16rem] flex-1 font-mono text-[11px] text-muted-foreground" title={`sha256 ${passport.integrity.digest} · signed ${passport.integrity.signature.algorithm} (${passport.integrity.signature.keyId})`}>
                 sha256 {passport.integrity.digest.slice(0, 16)}… · Signed with AXIOM&apos;s Ed25519 key; anyone can verify it with the{" "}
                 <a href="/.well-known/axiom-passport.pub" className="text-brand-ink hover:underline">
                   public key
@@ -172,12 +172,13 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
                   <details className="group">
                     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
                       <span className="grid size-5 place-items-center">{STEP_ICON[w.status] ?? STEP_ICON.pending}</span>
-                      <span className="w-48 truncate font-medium">{w.title}</span>
-                      <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+                      {/* On a phone the bar is dropped so the title, time and result stay on one line. */}
+                      <span className="min-w-0 flex-1 truncate font-medium sm:w-48 sm:flex-none">{w.title}</span>
+                      <span className="hidden h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted sm:block">
                         <span className={cn("block h-full rounded-full", w.status === "succeeded" ? "bg-success" : w.status === "failed" || w.status === "blocked" ? "bg-destructive" : "bg-muted-foreground/40")} style={{ width: `${Math.max(2, ((w.durationMs ?? 0) / maxMs) * 100)}%` }} />
                       </span>
                       <span className="w-16 text-right font-mono text-xs text-muted-foreground">{w.durationMs != null ? `${w.durationMs} ms` : w.status}</span>
-                      <span className={cn("w-24 text-right text-xs", w.verification === "passed" ? "text-success" : w.verification === "failed" ? "text-destructive" : "text-muted-foreground")}>
+                      <span className={cn("w-14 text-right text-xs sm:w-24", w.verification === "passed" ? "text-success" : w.verification === "failed" ? "text-destructive" : "text-muted-foreground")}>
                         {w.verification === "not applicable" ? "—" : w.verification}
                       </span>
                     </summary>

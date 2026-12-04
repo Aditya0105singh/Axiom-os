@@ -137,7 +137,8 @@ export function ComposedWorkspace({
           {spec.metrics.map((m) => (
             <motion.div key={m.label} layout initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 rounded-xl bg-surface-row px-3.5 py-2.5">
               <dt className="truncate text-[11px] text-muted-foreground">{m.label}</dt>
-              <dd className={cn("mt-0.5 truncate text-[18px] font-medium tracking-tight tabular", m.tone && TONE[m.tone])} title={m.value}>
+              {/* Long values (product names) get a smaller size and two lines instead of being cut after a word. */}
+              <dd className={cn("mt-0.5 line-clamp-2 font-medium leading-tight tracking-tight tabular", m.value.length > 14 ? "text-[14px]" : "text-[18px]", m.tone && TONE[m.tone])} title={m.value}>
                 {m.value}
               </dd>
             </motion.div>

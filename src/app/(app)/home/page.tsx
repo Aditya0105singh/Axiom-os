@@ -253,7 +253,8 @@ export default async function HomePage() {
             </Link>
           </div>
           {h.proof ? (
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-3 grid-rows-[auto_auto_auto] gap-x-2">
+              {/* Subgrid rows: when one label wraps, the numbers in all three tiles stay on the same line. */}
               {[
                 {
                   l: "Intent accuracy",
@@ -264,9 +265,9 @@ export default async function HomePage() {
                 { l: "Challenge tests", v: `${h.proof.challenges.passed}/${h.proof.challenges.total}`, d: "recovery & security", href: "/evaluation?tab=challenges" },
                 { l: "Permission checks", v: `${h.proof.permissions.passed}/${h.proof.permissions.checks}`, d: "role × action × phase", href: "/evaluation?tab=results" },
               ].map((m) => (
-                <Link key={m.l} href={m.href} className="rounded-xl bg-background p-3 transition-colors hover:bg-surface-row">
+                <Link key={m.l} href={m.href} className="row-span-3 grid grid-rows-subgrid gap-0 rounded-xl bg-background p-3 transition-colors hover:bg-surface-row">
                   <p className="text-[10.5px] text-muted-foreground">{m.l}</p>
-                  <p className="mt-1 text-[18px] font-semibold tabular">{m.v}</p>
+                  <p className="mt-1 self-end text-[18px] font-semibold tabular">{m.v}</p>
                   <p className="text-[10.5px] text-muted-foreground">{m.d}</p>
                 </Link>
               ))}

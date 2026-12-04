@@ -69,8 +69,10 @@ export default async function DemoSummaryPage() {
   const done = milestones.filter((m) => m.ok).length;
 
   return (
-    <div className="w-full max-w-3xl space-y-3">
+    <div className="w-full">
+      {/* The header spans the full width like every other page; only the content is kept narrow. */}
       <PageHeader title="Demo summary" description={`${done} of ${milestones.length} verified in this demo sandbox · read from recorded state`} />
+      <div className="max-w-3xl space-y-3">
       <section className="rounded-[20px] bg-card">
         <ul className="divide-y">
           {milestones.map((m) => (
@@ -96,6 +98,7 @@ export default async function DemoSummaryPage() {
           Data & methodology
         </Link>
       </p>
+      </div>
     </div>
   );
 }

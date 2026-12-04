@@ -131,7 +131,7 @@ export default async function OverviewPage() {
                   {Math.abs(m.delta * 100).toFixed(1)}%
                 </span>
               )}
-              <span className="truncate">{m.hint}</span>
+              <span className="leading-snug">{m.hint}</span>
             </dd>
             </dl>
           </Link>
@@ -166,7 +166,7 @@ export default async function OverviewPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{q.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{q.detail}</p>
+                    <p className="line-clamp-2 text-xs text-muted-foreground">{q.detail}</p>
                     <span className="sr-only">Severity {q.severity}</span>
                   </div>
                   {q.view && (
@@ -210,8 +210,11 @@ export default async function OverviewPage() {
               <li key={r.id}>
                 <Link href={`/orders/${r.number}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/40">
                   <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">#{r.number}</span>
-                  <span className="min-w-0 flex-1 truncate">{r.customerName}</span>
-                  <OrderStatus status={r.status} />
+                  {/* On a phone the status sits under the name, so the name is not squeezed to a few letters. */}
+                  <span className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="w-full min-w-0 truncate sm:flex-1">{r.customerName}</span>
+                    <OrderStatus status={r.status} />
+                  </span>
                   <span className="w-24 shrink-0 text-right tabular">{formatINR(r.total)}</span>
                 </Link>
               </li>

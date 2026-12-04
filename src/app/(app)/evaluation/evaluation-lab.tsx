@@ -149,8 +149,8 @@ function Results({ latest, sets, capabilities }: { latest: BenchmarkSummary; set
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="px-4 py-2 font-medium">Task</th>
-                <th className="py-2 text-right font-medium">Conventional UI</th>
-                <th className="py-2 text-right font-medium">AXIOM</th>
+                <th className="whitespace-nowrap py-2 pl-3 text-right font-medium">Conventional UI</th>
+                <th className="whitespace-nowrap py-2 pl-3 text-right font-medium">AXIOM</th>
                 <th className="px-4 py-2 font-medium">Note</th>
               </tr>
             </thead>
@@ -165,7 +165,7 @@ function Results({ latest, sets, capabilities }: { latest: BenchmarkSummary; set
                       <p className="text-[11px] text-muted-foreground">Outcome checked: {t.axiom.outcome}</p>
                     </details>
                   </td>
-                  <td className="py-2.5 text-right tabular">
+                  <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular">
                     {t.manual ? (
                       <>
                         {t.manual.actions} <span className="text-[11px] text-muted-foreground">· {(t.manual.ms / 1000).toFixed(1)} s</span>
@@ -174,7 +174,7 @@ function Results({ latest, sets, capabilities }: { latest: BenchmarkSummary; set
                       <span className="text-xs text-muted-foreground">no path</span>
                     )}
                   </td>
-                  <td className={cn("py-2.5 text-right font-semibold tabular", t.manual && t.axiom.actions < t.manual.actions && "text-success")}>
+                  <td className={cn("whitespace-nowrap py-2.5 pl-3 text-right font-semibold tabular", t.manual && t.axiom.actions < t.manual.actions && "text-success")}>
                     {t.axiom.actions} <span className="text-[11px] font-normal text-muted-foreground">· {(t.axiom.ms / 1000).toFixed(1)} s</span>
                   </td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.note}</td>
@@ -196,9 +196,9 @@ function Results({ latest, sets, capabilities }: { latest: BenchmarkSummary; set
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="px-4 py-2 font-medium">Task</th>
-                <th className="py-2 text-right font-medium">Conventional UI</th>
-                <th className="py-2 text-right font-medium">AXIOM</th>
-                <th className="py-2 text-right font-medium">Backend steps</th>
+                <th className="whitespace-nowrap py-2 pl-3 text-right font-medium">Conventional UI</th>
+                <th className="whitespace-nowrap py-2 pl-3 text-right font-medium">AXIOM</th>
+                <th className="whitespace-nowrap py-2 pl-3 text-right font-medium">Backend steps</th>
                 <th className="px-4 py-2 font-medium">Note</th>
               </tr>
             </thead>
@@ -215,8 +215,8 @@ function Results({ latest, sets, capabilities }: { latest: BenchmarkSummary; set
                       <p className="text-[11px] text-muted-foreground">AXIOM: {t.intentPath.join(" → ")}</p>
                     </details>
                   </td>
-                  <td className="py-2.5 text-right tabular">{t.manual}</td>
-                  <td className={cn("py-2.5 text-right font-semibold tabular", t.intent < t.manual && "text-success")}>{t.intent}</td>
+                  <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular">{t.manual}</td>
+                  <td className={cn("whitespace-nowrap py-2.5 pl-3 text-right font-semibold tabular", t.intent < t.manual && "text-success")}>{t.intent}</td>
                   <td className="py-2.5 text-right text-muted-foreground tabular">{t.backendSteps}</td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.note}</td>
                 </tr>

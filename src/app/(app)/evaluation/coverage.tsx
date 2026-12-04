@@ -21,7 +21,7 @@ export function Coverage() {
     <section id="coverage" data-tour="coverage" className="mb-4 scroll-mt-24 rounded-[20px] bg-card">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-4 py-3">
         <h2 className="text-sm font-medium">SNH-WD-05 coverage</h2>
-        <p className="min-w-0 flex-1 text-[12px] text-muted-foreground">
+        <p className="order-last min-w-0 basis-full text-[12px] text-muted-foreground md:order-none md:flex-1 md:basis-0">
           {r.recordedAt ? (
             <>
               {verified} of {COVERAGE_MAP.length} verified in the last recorded run · {formatDateTime(r.recordedAt)} · commit <span className="font-mono">{r.commit}</span> · {r.environment}

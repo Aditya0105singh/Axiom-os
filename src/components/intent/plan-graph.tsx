@@ -19,7 +19,7 @@ export function PlanGraph({ plan, run }: { plan: Plan; run: RunView | null }) {
         edges={g.edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.12 }}
+        fitViewOptions={{ padding: 0.25 }}
         nodesConnectable={false}
         elementsSelectable={false}
         panOnScroll

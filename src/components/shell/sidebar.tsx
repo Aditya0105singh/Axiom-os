@@ -66,7 +66,7 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
   const row = (active: boolean) =>
     cn(
       "relative flex items-center rounded-[11px] transition-colors",
-      expanded ? "h-8 w-full gap-3 px-2.5 text-[13px] font-medium" : "size-10 justify-center",
+      expanded ? "h-8 w-full gap-3 px-2.5 text-[13px] font-medium [@media(max-height:820px)]:h-7" : "size-10 justify-center [@media(max-height:820px)]:size-9",
       "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       active && "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-0.5 before:w-[3px] before:rounded-full before:bg-brand before:shadow-[0_0_10px_1px_rgba(196,232,107,0.75)]",
     );
@@ -80,7 +80,7 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
         expanded ? "w-[224px] items-stretch px-3" : "w-[60px] items-center",
       )}
     >
-      <Link href="/home" aria-label={expanded ? undefined : "AXIOM OS home"} className={cn("mb-4 flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50", expanded && "px-1")}>
+      <Link href="/home" aria-label={expanded ? undefined : "AXIOM OS home"} className={cn("mb-4 flex items-center gap-2.5 rounded-xl [@media(max-height:820px)]:mb-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50", expanded && "px-1")}>
         <AxiomMark className="size-10 shrink-0" />
         {expanded && (
           <span className="min-w-0">
@@ -91,17 +91,17 @@ export function Sidebar({ badges = {}, engine, footer, context }: { badges?: Par
       </Link>
       <nav
         aria-label="Main"
-        // Thin, quiet scrollbar: on short screens the list scrolls, without a heavy bar beside it.
-        className={cn("flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden pt-1 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--color-sidebar-border)_transparent]", !expanded && "items-center")}
+        // Thin, quiet scrollbar. Short screens get tighter rows and a visible bar, since the list may scroll there.
+        className={cn("flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden pt-1 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--color-sidebar-border)_transparent] [@media(max-height:820px)]:gap-0.5 [@media(max-height:820px)]:[scrollbar-color:var(--color-sidebar-border)_transparent]", !expanded && "items-center")}
       >
         {items.map((group, gi) => (
           <Fragment key={group.section}>
             {expanded ? (
-              <span className={cn("px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground", gi > 0 && "pt-2")} aria-hidden>
+              <span className={cn("px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground", gi > 0 && "pt-2 [@media(max-height:820px)]:pt-1")} aria-hidden>
                 {group.section}
               </span>
             ) : (
-              gi > 0 && <span className="my-2.5 h-px w-8 shrink-0 bg-sidebar-border" aria-hidden />
+              gi > 0 && <span className="my-2.5 [@media(max-height:820px)]:my-1.5 h-px w-8 shrink-0 bg-sidebar-border" aria-hidden />
             )}
             <ul className={cn("flex flex-col", expanded ? "gap-0.5" : "items-center gap-1")} aria-label={group.section}>
               {group.items.map((item) => {
