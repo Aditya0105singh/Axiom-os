@@ -69,9 +69,9 @@ BASE_URL=https://axiom-os-one.vercel.app npx playwright test e2e/smoke.spec.ts e
 
 ## Demo video
 
-`AXIOM_OS_SNH_WD_05_Final_Demo.mp4` (4:57, 1920×1080, captioned, AI narration) is recorded on the live site by
-`video/record.ts`: Playwright drives the real app, every spoken figure comes from `video/demo-evidence.json`, and each
-scene asserts the app shows that figure before the take is kept. Payments run against the simulated sandbox gateway.
+`AXIOM_OS_SNH_WD_05_Final_Demo.mp4` (4:57, 1920×1080, captioned, AI narration) was recorded on the live site with
+Playwright driving the real app; each scene checked that the app showed every spoken figure before the take was kept.
+Payments run against the simulated sandbox gateway.
 
 | SNH-WD-05 requirement | Timestamp |
 |---|---|
@@ -87,8 +87,6 @@ scene asserts the app shows that figure before the take is kept. Payments run ag
 | Official examples (products, payment, report) | 3:28 |
 | The complete app: dashboard, orders, tasks, phone (light and dark) | 4:00 |
 | Evaluation Lab | 4:16 |
-
-Storyboard, narration, captions and a measured quality report are in [`video/`](video/).
 
 ## Run it locally
 

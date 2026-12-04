@@ -4,7 +4,7 @@ Every row links an official requirement to the code that implements it, the auto
 observed result and where to see it in the app. "Observed" means the test passed in the run recorded at the
 bottom. Nothing here is claimed without a passing test.
 
-Video timestamps refer to `AXIOM_OS_SNH_WD_05_Final_Demo.mp4` (4:57); see `video/requirement-timestamps.md`.
+Video timestamps refer to `AXIOM_OS_SNH_WD_05_Final_Demo.mp4` (4:57).
 
 ## Problem statement requirements
 
