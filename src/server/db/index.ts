@@ -8,7 +8,7 @@ import { currentSandboxId } from "./sandbox-id";
 
 export type DB = PostgresJsDatabase<typeof schema>;
 
-type SandboxHandle = { db?: DB; ready: Promise<void>; lastUsed: number; seenWritten: number };
+type SandboxHandle = { db?: DB; ready: Promise<void>; lastUsed: number; seenWritten: number; /** when its data was last seeded */ lastReset: number };
 const g = globalThis as unknown as { __axiomDb?: DB; __axiomReady?: Promise<void>; __axiomSandboxes?: Map<string, SandboxHandle> };
 const isolated = new AsyncLocalStorage<DB>();
 const sandboxes = (g.__axiomSandboxes ??= new Map());
@@ -80,6 +80,11 @@ async function evictIfNeeded() {
 export function ensureSandbox(id: string): Promise<void> {
   const existing = sandboxes.get(id);
   if (existing) {
+    if (existing.db && isStale(existing.lastReset, existing.lastUsed)) {
+      const db = existing.db;
+      existing.lastReset = Date.now();
+      existing.ready = existing.ready.then(() => refreshSandbox(id, db));
+    }
     existing.lastUsed = Date.now();
     if (existing.db && Date.now() - existing.seenWritten > 60_000) {
       existing.seenWritten = Date.now();
@@ -87,14 +92,15 @@ export function ensureSandbox(id: string): Promise<void> {
     }
     return existing.ready;
   }
-  const h: SandboxHandle = { ready: Promise.resolve(), lastUsed: Date.now(), seenWritten: Date.now() };
+  const h: SandboxHandle = { ready: Promise.resolve(), lastUsed: Date.now(), seenWritten: Date.now(), lastReset: Date.now() };
   h.ready = (async () => {
     const now = new Date();
     const [row] = await sharedDb.select().from(schema.sandboxes).where(eq(schema.sandboxes.id, id));
     const { db: sdb, seeded } = await createSandboxDb(shared(), id);
     // On Postgres a known sandbox keeps its data across server instances; PGlite sandboxes live in memory only
     // (cloned from an already-seeded template).
-    const needsSeed = usingPglite() || !row;
+    // A returning visitor whose data has drifted out of "the last 24 hours" gets a fresh scenario (see isStale).
+    const needsSeed = usingPglite() || !row || isStale(row.lastResetAt.getTime(), row.lastSeenAt.getTime());
     if (needsSeed && !seeded) {
       const { resetAndSeed } = await import("../seed/load");
       await resetAndSeed(sdb, now);
@@ -103,6 +109,7 @@ export function ensureSandbox(id: string): Promise<void> {
       .insert(schema.sandboxes)
       .values({ id, createdAt: now, lastResetAt: now, lastSeenAt: now })
       .onConflictDoUpdate({ target: schema.sandboxes.id, set: needsSeed ? { lastResetAt: now, lastSeenAt: now } : { lastSeenAt: now } });
+    h.lastReset = needsSeed || !row ? now.getTime() : row.lastResetAt.getTime();
     h.db = sdb;
     await evictIfNeeded();
   })().catch((e) => {
@@ -113,11 +120,31 @@ export function ensureSandbox(id: string): Promise<void> {
   return h.ready;
 }
 
+/**
+ * Sandbox data is anchored to the moment it was seeded and does not move with the clock, so after a few hours the
+ * "last 24 hours" incident and the day's figures drift out of their windows. A sandbox is re-seeded when its data is
+ * older than STALE_MS, but only once its visitor has been away for IDLE_MS, so nobody loses work mid-session.
+ */
+const STALE_MS = 6 * 3_600_000;
+const IDLE_MS = 20 * 60_000;
+export function isStale(lastReset: number, lastUsed: number, now = Date.now()) {
+  return now - lastReset > STALE_MS && now - lastUsed > IDLE_MS;
+}
+
+async function refreshSandbox(id: string, db: NonNullable<SandboxHandle["db"]>) {
+  const { resetAndSeed } = await import("../seed/load");
+  const now = new Date();
+  await resetAndSeed(db, now);
+  await sharedDb.update(schema.sandboxes).set({ lastResetAt: now, lastSeenAt: now }).where(eq(schema.sandboxes.id, id));
+}
+
 /** Restores one sandbox's data, timestamps re-anchored to now. Other visitors are untouched. */
 export async function resetSandbox(id: string) {
   await ensureSandbox(id);
   const { resetAndSeed } = await import("../seed/load");
-  const r = await resetAndSeed(sandboxes.get(id)!.db!);
+  const h = sandboxes.get(id)!;
+  const r = await resetAndSeed(h.db!);
+  h.lastReset = Date.now();
   await sharedDb.update(schema.sandboxes).set({ lastResetAt: new Date(), lastSeenAt: new Date() }).where(eq(schema.sandboxes.id, id));
   return r;
 }

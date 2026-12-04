@@ -19,13 +19,13 @@ async function revenueBetween(from: Date, to: Date) {
 export async function getOverview(now = new Date()) {
   const today = resolveRange("today", now);
   const last24 = resolveRange("24h", now);
-  const yesterdayFrom = new Date(today.from.getTime() - DAY);
   const sevenFrom = new Date(now.getTime() - 7 * DAY);
   const prevSevenFrom = new Date(now.getTime() - 14 * DAY);
 
+  // Rolling 24-hour windows, not the calendar day: just after midnight IST "today" would read ₹0 for any visitor.
   const [todayRev, yRev, week, prevWeek, failedToday, shortages, series, failures, recent, split] = await Promise.all([
-    revenueBetween(today.from, now),
-    revenueBetween(yesterdayFrom, new Date(now.getTime() - DAY)),
+    revenueBetween(last24.from, now),
+    revenueBetween(new Date(last24.from.getTime() - DAY), last24.from),
     revenueBetween(sevenFrom, now),
     revenueBetween(prevSevenFrom, sevenFrom),
     db

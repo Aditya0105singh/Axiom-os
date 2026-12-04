@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { count, eq } from "drizzle-orm";
-import { db, dbReady, ensureSandbox, resetSandbox, schema, sharedDb, SandboxNotReadyError } from "@/server/db";
+import { db, dbReady, ensureSandbox, isStale, resetSandbox, schema, sharedDb, SandboxNotReadyError } from "@/server/db";
 import { newSandboxId, runInSandbox, signSandboxId, verifySandboxCookie } from "./sandbox-id";
 import type { CurrentUser } from "@/server/auth/current-user";
 import { decideApproval, getRun, startRun, submitObjective } from "@/engine/pipeline";
@@ -69,5 +69,19 @@ describe("visitor sandboxes", () => {
   it("keeps the registry in the shared database", async () => {
     const rows = await sharedDb.select().from(schema.sandboxes);
     expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining([A, B]));
+  });
+});
+
+describe("stale sandbox refresh", () => {
+  const H = 3_600_000;
+  const now = Date.UTC(2026, 11, 5, 12);
+  it("re-seeds data older than 6 h once the visitor has been away 20 min", () => {
+    expect(isStale(now - 7 * H, now - 30 * 60_000, now)).toBe(true);
+  });
+  it("never re-seeds while the visitor is active, however old the data", () => {
+    expect(isStale(now - 20 * H, now - 60_000, now)).toBe(false);
+  });
+  it("keeps recent data even after a long absence", () => {
+    expect(isStale(now - 2 * H, now - 2 * H, now)).toBe(false);
   });
 });
