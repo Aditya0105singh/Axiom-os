@@ -70,7 +70,7 @@ Not accepted:
 - BoardUI as a primary library: React Aria + its own `init` tokens would fight shadcn/Radix. Reference only.
 - Wensity / Aceternity Pro blocks in a **public repo**: Aceternity's license forbids redistributing source
   files, and a public GitHub repo is redistribution. Use only MIT/free items in committed code.
-- Landing page with Aceternity + Wensity + Vitrum: landing page is ≤ half a day (BUILD_PLAN). One hero on login.
+- Landing page with Aceternity + Wensity + Vitrum: landing page is ≤ half a day. One hero on login.
 - New features named in that pass (IntentLens, Intent Passport, Counterfactual simulator, Judge Challenge Mode)
   are **not in scope** unless they map to an existing gate. Most are renamings of planned screens:
   IntentLens ≈ plan graph, Counterfactual simulator ≈ pre-execution simulation, Judge Challenge Mode ≈ red-team panel

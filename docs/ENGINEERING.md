@@ -81,7 +81,3 @@ admin role, hash-chained audit, PDF engine (use print CSS), Docker, microservice
 7. Dynamic workspace renders from spec for all three flagship workflows.
 8. Benchmark runner produces real results shown in Evaluation Lab.
 9. Deck, ≤5 min video, public repo, live URL, submission form — done by 5 Dec.
-
-## Workflow for coding sessions
-Work one milestone at a time from `docs/BUILD_PLAN.md`. Run tests before moving on. Do not break
-working features. Keep this file and the plan updated when decisions change.
