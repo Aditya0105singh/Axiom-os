@@ -83,7 +83,16 @@ export function ensureSandbox(id: string): Promise<void> {
     if (existing.db && isStale(existing.lastReset, existing.lastUsed)) {
       const db = existing.db;
       existing.lastReset = Date.now();
-      existing.ready = existing.ready.then(() => refreshSandbox(id, db));
+      // This server's view of "idle" may be out of date (the visitor may be active on another instance), so the
+      // shared record decides: refresh only if it, too, says the data is old and the visitor has been away.
+      existing.ready = existing.ready.then(async () => {
+        const [row] = await sharedDb.select().from(schema.sandboxes).where(eq(schema.sandboxes.id, id));
+        if (row && !isStale(row.lastResetAt.getTime(), row.lastSeenAt.getTime())) {
+          existing.lastReset = row.lastResetAt.getTime();
+          return;
+        }
+        await refreshSandbox(id, db);
+      });
     }
     existing.lastUsed = Date.now();
     if (existing.db && Date.now() - existing.seenWritten > 60_000) {
