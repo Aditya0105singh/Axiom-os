@@ -54,3 +54,6 @@ next-env.d.ts
 
 # written by `next dev` for coding agents; not part of the project
 /AGENTS.md
+
+# crash dumps from Git for Windows tools
+*.stackdump
