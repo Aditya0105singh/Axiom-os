@@ -19,9 +19,9 @@ export function PlanGraph({ plan, run }: { plan: Plan; run: RunView | null }) {
         edges={g.edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.25 }}
-        // Fit again once the nodes are measured: the first fit can run before their real width is known, leaving them flush with the card edges.
-        onInit={(flow) => setTimeout(() => flow.fitView({ padding: 0.25 }), 60)}
+        fitViewOptions={{ padding: "28px" }}
+        // Padding in pixels: a bare number is read as pixels here, so 0.25 left the nodes flush with the card edges. Refit once nodes are measured.
+        onInit={(flow) => setTimeout(() => flow.fitView({ padding: "28px" }), 60)}
         nodesConnectable={false}
         elementsSelectable={false}
         panOnScroll

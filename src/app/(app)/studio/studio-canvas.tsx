@@ -85,7 +85,7 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
   useEffect(() => {
     // Fit only once React Flow has measured every node; otherwise it fits a partial graph.
     if (!measured) return;
-    const t = setTimeout(() => flow.fitView({ padding: 0.2, duration: 200 }), 30);
+    const t = setTimeout(() => flow.fitView({ padding: "48px", duration: 200 }), 30);
     return () => clearTimeout(t);
   }, [selected, flow, view, measured, graph.nodes.length]);
 
@@ -183,7 +183,7 @@ function Studio({ initial, recent }: { initial: StudioData; recent: { id: string
             onNodeClick={onNode}
             onPaneClick={() => setSelected(null)}
             fitView
-            fitViewOptions={{ padding: 0.2 }}
+            fitViewOptions={{ padding: "48px" }}
             nodesConnectable={false}
             nodesDraggable={false}
             minZoom={0.3}
