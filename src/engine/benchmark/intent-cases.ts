@@ -2,8 +2,8 @@ import type { GoalKind, Outcome } from "../intent";
 
 /**
  * Intent benchmark. `dev` cases may be used while improving the compiler.
- * `holdout` (v1) was written before Phase A tuning and scored once (85%); two safety misses were then fixed, so it is
- * spent and reported separately. `holdout2` was written on 1 Dec before Phase D and is only ever scored.
+ * `holdout` (v1) was written before the first round of compiler tuning and scored once (85%); two safety misses were then fixed, so it is
+ * spent and reported separately. `holdout2` was written on 1 Dec, before the final round of compiler changes, and is only ever scored.
  */
 export type IntentExpect = {
   status?: "compiled" | "clarification" | "unsupported" | "rejected";

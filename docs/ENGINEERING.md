@@ -1,83 +1,65 @@
-# AXIOM OS — Project Contract
+# AXIOM OS — Engineering principles
 
-Original solo submission for SpectoV National Hackathon 2026 (SNH'26), Web Development track,
+AXIOM OS is an intent-native commerce operations app, built for SNH'26 (Web Development track),
 problem statement **SNH-WD-05 — WebIntentOS: Intent-Based Web Navigation**.
-Build window: 1–6 Dec 2026. Self-imposed submission target: **5 Dec 2026** (6 Dec is buffer only).
 
-## What we are building
-An intent-native commerce operations app. A user states an objective; AXIOM compiles it into a
-typed goal, plans the shortest valid workflow over registered capabilities, checks permissions,
-previews changes, executes against real database state, verifies the outcome and records an audit trail.
-The workspace UI recomposes itself around the objective.
+A user states an objective. AXIOM compiles it into a typed goal, plans the shortest valid workflow over registered
+capabilities, checks permissions, previews changes, executes against real database state, verifies the outcome and
+records an audit trail. The workspace recomposes itself around the objective.
 
-**It must not be a chatbot overlay.** No chat bubbles. Intent enters through a command bar (Ctrl/Cmd+K)
-and the result is a changed application state and workspace, not a text reply.
+**It is not a chatbot overlay.** Intent enters through a command bar (Ctrl/Cmd+K) or the Home intent box, and the
+result is a changed application state and a composed workspace, not a text reply.
 
-**Winning point:** the compiler only *proposes*. Deterministic code plans, authorizes, executes and verifies,
-and we prove it with a reproducible benchmark and red-team suite.
+**Core principle:** the compiler only *proposes*. Deterministic code plans, authorizes, executes and verifies, and a
+reproducible benchmark and red-team suite measure it.
 
-## Official requirements → must all work (non-negotiable)
+## Official requirements
 1. Intent interpretation  2. Intent → executable actions  3. Permission validation
 4. Workflow construction (shortest valid)  5. Execute permitted actions  6. Detect failures
 7. Recover or request clarification  8. Auditable action trail  9. State verification
 
+Where each one is implemented and tested: [COMPLIANCE.md](COMPLIANCE.md).
+
 ## Stack (single deploy, TypeScript only)
-- Next.js (App Router) + TypeScript, deployed on Vercel. API = Next.js route handlers / server actions.
-- PostgreSQL on Neon (postgres-js) + Drizzle ORM + drizzle-kit migrations. Local dev: in-memory PGlite that
-  migrates and seeds itself on first request (`dbReady()`); never open one on-disk PGlite from several processes.
-- Next.js 16: read `node_modules/next/dist/docs/` before using an API. Cache Components are off. Middleware is `src/proxy.ts`.
-- `src/app/globals.css`: put custom rules inside `@layer base { … }`. Top-level unlayered rules (e.g. `html[data-x] …`,
-  `body:has(…)`) are silently dropped from the compiled CSS in this Tailwind v4 + Turbopack setup.
-- Zod for every schema (intents, capability inputs, UI specs, API bodies).
-- Tailwind v4 + shadcn/ui (Radix) + **Arc UI free (MIT)** as the only component libraries; see `docs/UI_STACK.md`.
-  Do not install Kobra (free tier is personal-use only) or mix React Aria / Base UI design systems.
-- TanStack Query, TanStack Table, Zustand, @xyflow/react (React Flow), Recharts, Motion.
-- Auth: signed httpOnly cookie session (jose) with seeded demo users. No third-party auth provider.
-- Intent compiler: deterministic rule/lexicon compiler (chrono-node for dates) behind an `IntentProvider`
-  interface. An LLM provider may be added later behind the same interface; the rule compiler stays as fallback.
-- Tests: Vitest (unit/integration), Playwright (e2e). Seed data: @faker-js/faker with a fixed seed.
+- Next.js (App Router) + TypeScript, deployed on Vercel. The API is Next.js route handlers and server actions.
+  Middleware is `src/proxy.ts`.
+- PostgreSQL on Neon (postgres-js) + Drizzle ORM + drizzle-kit migrations. Local development uses an in-memory
+  PGlite database that migrates and seeds itself on the first request (`dbReady()`).
+- Zod for every schema (intents, capability inputs, workspace specs, API bodies).
+- Tailwind CSS v4 + shadcn/ui (Radix). Custom CSS rules in `src/app/globals.css` live inside `@layer base { … }`.
+- TanStack Query, TanStack Table, Zustand, React Flow (@xyflow/react), Recharts, Motion.
+- Auth: signed httpOnly cookie sessions (jose) with seeded demo users. No third-party auth provider.
+- Intent compiler: deterministic rule and lexicon compiler (chrono-node for dates) behind an `IntentProvider`
+  interface. An optional language-model fallback can sit behind the same interface; the rules always run first.
+- Tests: Vitest (unit and integration), Playwright (end-to-end). Seed data: @faker-js/faker with a fixed seed.
 
 ## Architecture rules
-- Modular monolith. Engine lives in `src/engine/`: context, compiler, registry, planner, policy,
-  simulator, executor, verifier, recovery, ui-composer, audit.
-- Manual UI and intent execution call **the same** service functions in `src/server/services/`.
-- Authorization comes from the server session only. Never trust client-sent role or user id.
-- Policy is checked at plan time, approval time and again immediately before each write.
-- Capabilities declare: id, input schema, preconditions, effects (abstract facts), postconditions,
-  permission, risk, approvalRequired, idempotent, cost, uiComponents. Predicates are typed functions, never eval'd strings.
-- Planner = uniform-cost search over abstract fact states. Optimality is claimed only within the modeled
-  state space, registered actions and cost function. UI must show alternatives considered / pruned.
-- Writes use DB transactions, idempotency keys and a `version` column (optimistic concurrency).
-  Stale preview → invalidate and replan, require fresh approval.
-- Never blindly retry a financial action after an ambiguous timeout: reconcile first.
-- Every executed step writes an audit event with before/after state and verification result.
-- UI composer is deterministic: goal + plan → declarative workspace spec → rendered from a component registry.
-  The compiler never emits JSX/HTML.
-- All payment operations hit a clearly labeled **sandbox gateway** with controllable fault injection.
+- Modular monolith. The engine lives in `src/engine/`: compiler, registry, goals, planner, policy, pipeline,
+  runtime (execute, verify, recover), counterfactual simulator, UI composer, benchmark.
+- The manual UI and intent execution call **the same** service functions in `src/server/services/`.
+- Authorization comes from the server session only. A role, user id or plan step sent by the client is never trusted.
+- Policy is checked at plan time, at approval time and again immediately before each write.
+- Capabilities declare: id, input schema, preconditions, effects (abstract facts), postconditions, permission, risk,
+  approvalRequired, idempotent, cost and UI components. Predicates are typed functions, never evaluated strings.
+- The planner is a uniform-cost search over abstract fact states. Optimality is claimed only within the modelled
+  state space, registered actions and cost function. The UI shows the alternatives considered and pruned.
+- Writes use database transactions, idempotency keys and a `version` column (optimistic concurrency).
+  A stale preview is invalidated and needs a fresh approval.
+- A financial action is never retried blindly after an ambiguous timeout: it is reconciled with the gateway first.
+- Every executed step writes an audit event with before/after state and its verification result.
+- The UI composer is deterministic: goal + plan → declarative workspace spec → rendered from a component registry.
+  The compiler never emits JSX or HTML.
+- All payment operations go to a clearly labelled **sandbox gateway** with controllable fault injection.
 
 ## Data rules
-- Synthetic data only, INR currency, generated by a seeded script. Document provenance in `datasets/README.md`.
-- Timestamps are generated **relative to now**, so "today's failed payments" exists on every judging day.
-- `POST /api/demo/reset` restores mutable scenario tables quickly (payments state, tasks, approvals, workflow tables).
-  Show a "Reset demo data" control in the UI.
+- Synthetic data only, in INR, generated by a seeded script. Provenance: [datasets/README.md](../datasets/README.md).
+- Timestamps are generated **relative to now**, so "failed payments in the last 24 hours" exists whenever the app
+  is opened.
+- Every visitor works in a private sandbox (a separate Postgres schema). `POST /api/demo/reset` restores it, and the
+  user menu has a "Reset demo data" control.
 
 ## Honesty rules
-- Never hardcode success responses to fake functionality.
-- Never fabricate benchmark numbers. Evaluation Lab shows only results produced by the benchmark runner.
-- Document AI-assisted development and all third-party libraries in `docs/THIRD_PARTY.md`.
-- Unsupported objectives get a clear "not supported" or a clarification question, never a guessed workflow.
-
-## Scope guard
-Out of scope unless every gate below is green: customers module, fulfillment module, settings page,
-admin role, hash-chained audit, PDF engine (use print CSS), Docker, microservices, multi-agent anything.
-
-## Done gates (in order)
-1. Seeded DB + auth (3 roles) + manual Orders/Payments/Products pages, deployed.
-2. Compiler handles paraphrases and context ("this order") and asks for clarification when unsure.
-3. Planner produces different valid plans for different states and permissions.
-4. Approved actions mutate real rows; verifier confirms; audit records written.
-5. Unauthorized writes, stale approvals and duplicate executions are blocked.
-6. Injected gateway failures are reconciled and recovered or escalated.
-7. Dynamic workspace renders from spec for all three flagship workflows.
-8. Benchmark runner produces real results shown in Evaluation Lab.
-9. Deck, ≤5 min video, public repo, live URL, submission form — done by 5 Dec.
+- No hardcoded success responses: every result shown comes from real state.
+- Benchmark numbers come only from the benchmark runner; the Evaluation Lab shows nothing else.
+- Third-party libraries and AI-assisted development are documented in [THIRD_PARTY.md](THIRD_PARTY.md).
+- An unsupported objective gets a clear "not supported" or a clarification question, never a guessed workflow.

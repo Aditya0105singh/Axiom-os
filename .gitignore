@@ -52,7 +52,7 @@ next-env.d.ts
 # demo video recording scripts and output (kept locally, not part of the app)
 /video/
 
-# written by `next dev` for coding agents; not part of the project
+# generated locally by `next dev`; not part of the project
 /AGENTS.md
 
 # crash dumps from Git for Windows tools

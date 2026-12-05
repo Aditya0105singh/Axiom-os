@@ -181,7 +181,7 @@ only uses steps that role is permitted to take.
 | Doing something the user isn't allowed to do | Policy checked at plan, approval and execute time; role from the server session only | `src/engine/security.test.ts`, policy matrix 90/90 |
 | Charging a customer twice | Idempotency keys; reconcile with the gateway ledger before any retry | `flows.test.ts` › recovers from a lost response without charging twice |
 | Acting on an outdated preview | `version` column; if a previewed record changes, the approval expires and nothing is charged | Red-team challenge "stale" |
-| Approving twice, or a crash mid-run | Approving twice, resending a gateway request or recovering a crashed run twice never charges twice | Red-team challenge "duplicate", `phase-c.test.ts` |
+| Approving twice, or a crash mid-run | Approving twice, resending a gateway request or recovering a crashed run twice never charges twice | Red-team challenge "duplicate", `recovery-and-drafts.test.ts` |
 | Guessing what the user meant | Clarification questions with options; refusal for unsupported goals | Holdout set, clarification and unsupported benchmarks |
 | Prompt injection inside data | Record fields are treated as data, never as instructions; a planted malicious customer note has no effect | Red-team challenge "prompt injection" |
 | Claiming success without proof | Independent verifiers re-read the database; evidence pages re-sum the stored records | `/executions/<run>/evidence` |
@@ -193,8 +193,8 @@ only uses steps that role is permitted to take.
   customers and brands: 1,500 customers, 240 products, 5,000 orders, 5,000 payments.
 - **Timestamps are anchored to *now***, so "failed payments in the last 24 hours" exists whenever the app is opened.
   The planted incident is 27 failed payments placed between 20 minutes and 12 hours before the copy was created.
-- **Every visitor gets a private sandbox**: a separate Postgres schema, so one judge's retries never change another
-  judge's data. A sandbox is refreshed automatically once it is older than 6 hours and its visitor has been away for
+- **Every visitor gets a private sandbox**: a separate Postgres schema, so one visitor's retries never change another
+  visitor's data. A sandbox is refreshed automatically once it is older than 6 hours and its visitor has been away for
   20 minutes, and unused sandboxes are removed daily by cron.
 - **Payments never touch real money.** They go to a clearly labelled sandbox gateway.
 

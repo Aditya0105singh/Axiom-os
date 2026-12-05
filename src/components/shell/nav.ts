@@ -52,7 +52,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     section: "System",
     items: [
       { href: "/audit", label: "Activity log", icon: ScrollText, keywords: ["audit", "trail", "log", "history", "events", "trace"] },
-      { href: "/evaluation", label: "Evaluation Lab", icon: FlaskConical, keywords: ["benchmark", "test", "challenge", "evaluate", "judge"] },
+      { href: "/evaluation", label: "Evaluation Lab", icon: FlaskConical, keywords: ["benchmark", "test", "challenge", "evaluate"] },
       { href: "/settings", label: "Settings", icon: Settings, keywords: ["preferences", "theme", "roles", "permissions", "reset"] },
     ],
   },

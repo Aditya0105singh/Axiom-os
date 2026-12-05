@@ -8,7 +8,7 @@ One Next.js app on Vercel and one Postgres database on Neon. There's nothing els
   - `db:ensure` applies pending SQL migrations from `drizzle/`.
   - It seeds the dataset **only if the database is empty**, so a redeploy never wipes a running demo.
 - **Cron:** Vercel Cron calls `GET /api/cron/reset` daily at 19:30 UTC (01:00 IST) with `Authorization: Bearer $CRON_SECRET`.
-  - The reset re-seeds with timestamps anchored to that moment, so "failed payments in the last 24 hours" always exists.
+  - The reset re-seeds the shared database with timestamps anchored to that moment, and removes visitor sandboxes idle for more than 24 hours.
   - It runs in one transaction, so visitors never see empty tables.
   - Benchmark results survive the reset.
 - **Rate limits:** stored in the `rate_limits` table, so they hold across serverless instances (see `src/server/security/rate-limit.ts`).
@@ -22,7 +22,9 @@ One Next.js app on Vercel and one Postgres database on Neon. There's nothing els
 | Name | Required | Value |
 |---|---|---|
 | `DATABASE_URL` | yes | Neon **pooled** connection string (host contains `-pooler`), with `sslmode=require` |
+| `DATABASE_URL_UNPOOLED` | yes | Neon **direct** connection string; visitor sandboxes need it (the Neon integration sets it) |
 | `SESSION_SECRET` | yes | random string, 32+ characters (signs session cookies) |
+| `PASSPORT_SIGNING_KEY` | yes | Ed25519 private key that signs Intent Passports (see `.env.example` for how to generate one) |
 | `CRON_SECRET` | yes | random string; Vercel sends it to the cron route automatically |
 | `GEMINI_API_KEY` | no | enables the optional language-model fallback; rules always run first |
 | `GEMINI_MODEL` | no | defaults to `gemini-2.5-flash` |
@@ -39,7 +41,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 1. **Push** the repository to GitHub.
 2. **Create a Neon project** (region close to Mumbai, e.g. AWS ap-south-1) and copy the pooled connection string.
    - Alternative: add Neon from the Vercel Marketplace (Storage tab), which sets `DATABASE_URL` for you.
-3. **Import the repository in Vercel** (framework: Next.js, root: `axiom-os` if the repo root is above it).
+3. **Import the repository in Vercel** (framework: Next.js).
    - Add the environment variables above.
    - Deploy. The build log should show `✓ migrations applied; empty database seeded`.
 4. **Fill in the benchmark numbers** shown on the landing page and in the Evaluation Lab. Do this once, after the deploy is live:

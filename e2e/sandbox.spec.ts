@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 
-/** B5: two visitors, two sandboxes. One visitor's reset never touches the other's runs. Writes only to sandboxes. */
+/** Two visitors, two sandboxes. One visitor's reset never touches the other's runs. Writes only to sandboxes. */
 
 async function visitor(browser: Browser, who: string) {
   const ctx = await browser.newContext();

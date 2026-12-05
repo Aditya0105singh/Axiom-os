@@ -95,7 +95,7 @@ export const COVERAGE_MAP: CoverageRequirement[] = [
     proves: "Ledger reconciliation without double charges, exactly-once resume, and clarification for unclear objectives.",
     tests: [
       { runner: "vitest", file: "src/engine/flows.test.ts", name: "recovers from a lost gateway response" },
-      { runner: "vitest", file: "src/engine/phase-c.test.ts" },
+      { runner: "vitest", file: "src/engine/recovery-and-drafts.test.ts" },
       { runner: "vitest", file: "src/engine/edge-cases.test.ts" },
     ],
     evidence: { label: "Tasks", href: "/tasks" },

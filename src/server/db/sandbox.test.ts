@@ -1,5 +1,5 @@
 /**
- * B5: every visitor has a private copy of the scenario data. A reset or a retry in one sandbox never changes
+ * Every visitor has a private copy of the scenario data. A reset or a retry in one sandbox never changes
  * another sandbox or the shared database, and a sandboxed request never silently falls back to shared data.
  */
 import { beforeAll, describe, expect, it } from "vitest";
