@@ -156,14 +156,14 @@ sequenceDiagram
     E->>E: compile → typed goal (last 24 h, retry + escalate)
     E->>DB: find failed payments, diagnose causes, check eligibility
     E->>E: plan: the shortest valid workflow for this role
-    E-->>Analyst: preview: 20 eligible, 7 need review; retry needs Finance
+    E-->>Analyst: preview: 20 eligible, 7 need review, retry needs Finance
     E->>DB: create review tasks, hand the retry to Finance
     Finance->>E: approve the previewed records
     E->>E: policy re-check right before each write
     E->>GW: retry each eligible payment (idempotency key)
     GW--xE: injected fault: lost response
     E->>GW: reconcile against the ledger before retrying
-    E->>DB: write outcomes; declined retries become review tasks
+    E->>DB: write outcomes, declined retries become review tasks
     E->>DB: verify every postcondition, write audit events
     E-->>Analyst: workspace + signed Intent Passport
 ```
