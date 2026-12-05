@@ -333,7 +333,7 @@ datasets/                   dataset provenance
 
 More detail: [docs/ENGINEERING.md](docs/ENGINEERING.md) (engineering contract) ·
 [docs/EVALUATION.md](docs/EVALUATION.md) (benchmark method) · [docs/COMPLIANCE.md](docs/COMPLIANCE.md)
-(requirement matrix) · [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) (libraries and AI-assisted development).
+(requirement matrix) · [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) (third-party libraries and licences).
 
 ## 13. Tech stack
 

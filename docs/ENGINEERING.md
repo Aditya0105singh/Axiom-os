@@ -61,5 +61,5 @@ Where each one is implemented and tested: [COMPLIANCE.md](COMPLIANCE.md).
 ## Honesty rules
 - No hardcoded success responses: every result shown comes from real state.
 - Benchmark numbers come only from the benchmark runner; the Evaluation Lab shows nothing else.
-- Third-party libraries and AI-assisted development are documented in [THIRD_PARTY.md](THIRD_PARTY.md).
+- Third-party libraries and their licences are documented in [THIRD_PARTY.md](THIRD_PARTY.md).
 - An unsupported objective gets a clear "not supported" or a clarification question, never a guessed workflow.
