@@ -11,7 +11,9 @@ Built solo for **SNH'26 (Web Development track)**, problem statement
 | | |
 |---|---|
 | **Live app** | https://axiom-os-one.vercel.app (pick a demo account; every visitor gets a private sandbox) |
-| **Demo video** | https://youtu.be/prLIMw-un5s (4:57) |
+| **Demo video** | [YouTube](https://youtu.be/prLIMw-un5s) (4:57) · [MP4 on Google Drive](https://drive.google.com/file/d/1CHepVElN2aD7P1-qM3rZTbOGn7ilkVEm/view?usp=sharing) |
+| **Presentation** | [AXIOM_OS_SNH_WD_05_Presentation](https://docs.google.com/presentation/d/1uidncj_7Ow0KMPsA-mG-vbwcQVuGpjiA/edit?usp=sharing) (Google Slides) |
+| **Source code** | https://github.com/Aditya0105singh/Axiom-os |
 | **Requirement evidence** | [docs/COMPLIANCE.md](docs/COMPLIANCE.md): each requirement → code → test → result |
 
 ---
